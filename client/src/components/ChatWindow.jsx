@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
+import Background3D from './Background3D';
 import { fileUrl } from '../api';
 import { callLabel, dayLabel, lastSeenText, timeOf } from '../utils';
 import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, PhoneIcon, SendIcon, Ticks, VideoIcon } from './Icons';
@@ -105,6 +106,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
   if (!peer) {
     return (
       <section className="chat-window empty">
+        <Background3D points={150} particles={70} scale={0.34} opacity={0.75} />
         <div className="welcome">
           <img src="/logo.svg" alt="" width="96" height="96" />
           <h2>Chat Net for Web</h2>
