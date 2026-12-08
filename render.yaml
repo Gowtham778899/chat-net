@@ -15,5 +15,9 @@ services:
         generateValue: true
       - key: GIPHY_API_KEY
         sync: false # free key from https://developers.giphy.com
+      - key: METERED_APP
+        sync: false # TURN server for calls (see README)
+      - key: METERED_API_KEY
+        sync: false
       - key: NODE_VERSION
         value: "20"

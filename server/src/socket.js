@@ -173,11 +173,13 @@ module.exports = function setupSocket(io) {
       finishCall(call, 'declined');
     });
 
-    socket.on('call:end', ({ callId }) => {
+    socket.on('call:end', ({ callId, reason }) => {
       const call = calls.get(callId);
       if (!call || (call.from !== me && call.to !== me)) return;
       const other = call.from === me ? call.to : call.from;
-      io.to(other).emit('call:ended', { callId, reason: 'hangup' });
+      // pass on why the call ended, so both people see the same message
+      const why = ['failed', 'lost'].includes(reason) ? reason : 'hangup';
+      io.to(other).emit('call:ended', { callId, reason: why });
       socket.to(me).emit('call:ended', { callId, reason: 'hangup' });
       finishCall(call, 'missed');
     });
