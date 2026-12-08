@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
+import Background3D from './Background3D';
 import { formatDuration } from '../utils';
 import { EndCallIcon, MicIcon, MicOffIcon, PhoneIcon, VideoIcon, VideoOffIcon } from './Icons';
 
@@ -41,6 +42,7 @@ export default function CallScreen({ c }) {
   if (status === 'incoming') {
     return (
       <div className="call-screen incoming" role="dialog" aria-label="Incoming call">
+        <Background3D points={140} particles={80} scale={0.4} offsetY={-0.12} opacity={0.7} />
         <div className="call-info">
           <div className="pulse-ring"><Avatar user={peer} size={112} /></div>
           <h2>{peer.name}</h2>
@@ -70,6 +72,7 @@ export default function CallScreen({ c }) {
     <div className={`call-screen ${isVideo ? 'video' : 'voice'}`} role="dialog" aria-label="Call">
       {isVideo && <video ref={remoteRef} className={`remote-video ${hasRemoteVideo ? '' : 'hidden'}`} autoPlay playsInline />}
       {!isVideo && <audio ref={audioRef} autoPlay />}
+      {!hasRemoteVideo && <Background3D points={140} particles={80} scale={0.4} offsetY={-0.12} opacity={0.6} />}
 
       {!hasRemoteVideo && (
         <div className="call-info">
