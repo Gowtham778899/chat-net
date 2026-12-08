@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { makeId } from '../utils';
+import { api } from '../api';
 
 // Public STUN servers let two browsers find each other.
 // For calls across strict mobile/office networks, add a TURN server (see README).
@@ -16,13 +17,32 @@ const ICE_SERVERS = [
     : []),
 ];
 
+// Ask our server for STUN + TURN servers (TURN relays calls when a direct path is blocked)
+let iceCache = { at: 0, servers: null };
+async function getIceServers() {
+  if (iceCache.servers && Date.now() - iceCache.at < 30 * 60 * 1000) return iceCache.servers;
+  try {
+    const { iceServers } = await api('/ice');
+    if (Array.isArray(iceServers) && iceServers.length) {
+      iceCache = { at: Date.now(), servers: iceServers };
+      return iceServers;
+    }
+  } catch {
+    /* fall back to the built-in list */
+  }
+  return ICE_SERVERS;
+}
+
+const CONNECT_TIMEOUT_MS = 30 * 1000;
+
 const END_MESSAGES = {
   declined: 'Call declined',
   busy: 'User is on another call',
   'no-answer': 'No answer',
   disconnected: 'Call ended',
   hangup: 'Call ended',
-  failed: 'Connection lost',
+  failed: 'Could not connect. The network may be blocking calls',
+  lost: 'Connection lost',
   media: 'Could not access microphone/camera',
 };
 
@@ -103,6 +123,7 @@ export default function useCall(socket) {
   const localRef = useRef(null);
   const offerRef = useRef(null);
   const ringer = useRef(null);
+  const connectTimer = useRef(null);
   if (!ringer.current) ringer.current = createRinger();
 
   const update = useCallback((patch) => {
@@ -114,6 +135,7 @@ export default function useCall(socket) {
   }, []);
 
   const cleanup = useCallback(() => {
+    clearTimeout(connectTimer.current);
     ringer.current.stop();
     pcRef.current?.close();
     pcRef.current = null;
@@ -150,8 +172,8 @@ export default function useCall(socket) {
   );
 
   const createPeer = useCallback(
-    (stream) => {
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    (stream, iceServers) => {
+      const pc = new RTCPeerConnection({ iceServers: iceServers || ICE_SERVERS });
       stream.getTracks().forEach((t) => pc.addTrack(t, stream));
       const remote = new MediaStream();
       pc.ontrack = (e) => {
@@ -162,18 +184,34 @@ export default function useCall(socket) {
       pc.onconnectionstatechange = () => {
         if (pc !== pcRef.current) return;
         if (pc.connectionState === 'connected' && callRef.current?.status !== 'connected') {
+          clearTimeout(connectTimer.current);
           ringer.current.stop();
           update({ status: 'connected', startedAt: Date.now() });
         } else if (pc.connectionState === 'failed') {
+          const wasConnected = callRef.current?.status === 'connected';
           const id = callRef.current?.id;
-          if (id) socket.emit('call:end', { callId: id });
-          finish('failed');
+          if (id) socket.emit('call:end', { callId: id, reason: wasConnected ? 'lost' : 'failed' });
+          finish(wasConnected ? 'lost' : 'failed');
         }
       };
       pcRef.current = pc;
       return pc;
     },
     [socket, update, finish]
+  );
+
+  // If the browsers can't reach each other, don't stay on "Connecting…" forever
+  const startConnectTimer = useCallback(
+    (id) => {
+      clearTimeout(connectTimer.current);
+      connectTimer.current = setTimeout(() => {
+        if (callRef.current?.id === id && callRef.current.status === 'connecting') {
+          socket.emit('call:end', { callId: id, reason: 'failed' });
+          finish('failed');
+        }
+      }, CONNECT_TIMEOUT_MS);
+    },
+    [socket, finish]
   );
 
   // ---------- Actions ----------
@@ -198,7 +236,8 @@ export default function useCall(socket) {
 
       localRef.current = stream;
       setLocalStream(stream);
-      const pc = createPeer(stream);
+      const pc = createPeer(stream, await getIceServers());
+      if (callRef.current?.id !== id) return;
       await pc.setLocalDescription(await pc.createOffer());
       await waitForIce(pc);
       if (callRef.current?.id !== id) return;
@@ -231,13 +270,15 @@ export default function useCall(socket) {
 
     localRef.current = stream;
     setLocalStream(stream);
-    const pc = createPeer(stream);
+    startConnectTimer(current.id);
+    const pc = createPeer(stream, await getIceServers());
+    if (callRef.current?.id !== current.id) return;
     await pc.setRemoteDescription(offerRef.current);
     await pc.setLocalDescription(await pc.createAnswer());
     await waitForIce(pc);
     if (callRef.current?.id !== current.id) return;
     socket.emit('call:answer', { callId: current.id, answer: pc.localDescription.toJSON() });
-  }, [socket, createPeer, update, finish]);
+  }, [socket, createPeer, update, finish, startConnectTimer]);
 
   const decline = useCallback(() => {
     const current = callRef.current;
@@ -289,6 +330,7 @@ export default function useCall(socket) {
       if (callRef.current?.id !== callId || !pcRef.current) return;
       ringer.current.stop();
       update({ status: 'connecting' });
+      startConnectTimer(callId);
       try {
         await pcRef.current.setRemoteDescription(answer);
       } catch (err) {
@@ -317,7 +359,7 @@ export default function useCall(socket) {
       socket.off('call:answered', onAnswered);
       socket.off('call:ended', onEnded);
     };
-  }, [socket, update, finish, cleanup]);
+  }, [socket, update, finish, cleanup, startConnectTimer]);
 
   // Hang up if the tab is closed mid-call
   useEffect(() => {

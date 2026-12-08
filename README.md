@@ -75,13 +75,16 @@ The server also serves the built React app, so the whole project deploys as **on
 ## 3. Important notes about calls
 
 - **Browsers only allow the microphone and camera on `https://` or `localhost`.** If you open the app from another device on your Wi-Fi (`http://192.168.x.x:5173`), calls won't start. Use the deployed HTTPS link to test between a phone and a laptop.
-- Calls use free public **STUN** servers, which works on most home and office networks. On some strict mobile or corporate networks, calls connect but you get no audio or video. For those you need a **TURN** server (for example the free tier at https://www.metered.ca/tools/openrelay/). Add these to `client/.env` and rebuild:
-
-  ```
-  VITE_TURN_URL=turn:your-turn-server:443?transport=tcp
-  VITE_TURN_USERNAME=xxxx
-  VITE_TURN_CREDENTIAL=xxxx
-  ```
+- Calls first try to connect the two browsers **directly** (free STUN servers). On mobile data and many Wi-Fi networks that is blocked, and the call would stay on "Connecting…". A **TURN server** relays the call in that case. Set one up for free:
+  1. Sign up at https://www.metered.ca/tools/openrelay/ and create an app. Its name is the part before `.metered.live`.
+  2. In the dashboard: **TURN Server → Add Credential**, then copy that credential's **API key**.
+  3. Add to `server/.env` **and** to Render → Environment, then redeploy:
+     ```
+     METERED_APP=yourappname
+     METERED_API_KEY=the-api-key
+     ```
+  (Cloudflare Realtime TURN works too: set `CF_TURN_KEY_ID` and `CF_TURN_API_TOKEN` instead. See `server/src/routes/ice.js`.)
+- If a call still can't connect after 30 seconds, both people see "Could not connect" instead of waiting forever.
 - If no one answers, a call rings for 45 seconds, then it's logged as a **missed call**.
 
 ---
