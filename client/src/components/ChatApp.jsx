@@ -30,7 +30,12 @@ export default function ChatApp({ me, onLogout }) {
 
   // ---------- Connect ----------
   useEffect(() => {
-    const s = io(API_BASE || undefined, { auth: { token: getToken() }, transports: ['websocket', 'polling'] });
+    const isActive = () => document.visibilityState === 'visible';
+    const s = io(API_BASE || undefined, {
+      // `active` tells the server whether the app is on screen, so "online" is accurate
+      auth: (cb) => cb({ token: getToken(), active: isActive() }),
+      transports: ['websocket', 'polling'],
+    });
     s.on('connect', () => setConnected(true));
     s.on('disconnect', () => setConnected(false));
     s.on('connect_error', (err) => {
@@ -40,6 +45,21 @@ export default function ChatApp({ me, onLogout }) {
     setSocket(s);
     return () => s.disconnect();
   }, [onLogout]);
+
+  // Tell the server when this tab is hidden/shown → others see "online" or "last seen"
+  useEffect(() => {
+    if (!socket) return;
+    const report = () => socket.emit('presence:state', { active: document.visibilityState === 'visible' });
+    const away = () => socket.emit('presence:state', { active: false });
+    document.addEventListener('visibilitychange', report);
+    window.addEventListener('pagehide', away);
+    window.addEventListener('pageshow', report);
+    return () => {
+      document.removeEventListener('visibilitychange', report);
+      window.removeEventListener('pagehide', away);
+      window.removeEventListener('pageshow', report);
+    };
+  }, [socket]);
 
   // ---------- Load chat list ----------
   const loadConversations = useCallback(async () => {
@@ -186,7 +206,13 @@ export default function ChatApp({ me, onLogout }) {
   const openChat = useCallback(
     async (user) => {
       setPeer(user);
-      if (user.online !== undefined) setOnline((o) => ({ ...o, [user._id]: user.online }));
+      // Get the latest online / last seen status (the list may be out of date)
+      api(`/users/${user._id}`)
+        .then(({ user: fresh }) => {
+          setOnline((o) => ({ ...o, [fresh._id]: fresh.online }));
+          setLastSeen((l) => ({ ...l, [fresh._id]: fresh.lastSeen }));
+        })
+        .catch(() => {});
       setMessages([]);
       setLoadingMsgs(true);
       try {
@@ -229,6 +255,20 @@ export default function ChatApp({ me, onLogout }) {
     // the server pushes the new message to us via socket ('message:new')
   };
 
+  const sendMedia = (payload) =>
+    new Promise((resolve) => {
+      if (!socket || !peer) return resolve();
+      socket.emit('message:send', { to: peer._id, ...payload }, (res) => {
+        if (res?.message) {
+          setMessages((ms) => (ms.some((m) => m._id === res.message._id) ? ms : [...ms, res.message]));
+          bumpConversation(res.message);
+        } else alert(res?.error || 'Not sent');
+        resolve();
+      });
+    });
+  const sendGif = (gif) => sendMedia({ type: 'gif', gif: { url: gif.url, width: gif.width, height: gif.height } });
+  const sendSticker = (id) => sendMedia({ type: 'sticker', sticker: id });
+
   const sendTyping = (isTyping) => peer && socket?.emit('typing', { to: peer._id, isTyping });
 
   const peerWithSeen = peer ? { ...peer, lastSeen: lastSeen[peer._id] || peer.lastSeen } : null;
@@ -255,6 +295,8 @@ export default function ChatApp({ me, onLogout }) {
         typing={peer ? !!typing[peer._id] : false}
         onSend={sendText}
         onSendImage={sendImage}
+        onSendGif={sendGif}
+        onSendSticker={sendSticker}
         onTyping={sendTyping}
         onCall={(kind) => peer && callApi.startCall(peer, kind)}
         onBack={() => setPeer(null)}

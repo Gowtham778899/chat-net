@@ -16,6 +16,7 @@ const { Server } = require('socket.io');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const messageRoutes = require('./routes/messages');
+const gifRoutes = require('./routes/gifs');
 const { requireAuth } = require('./middleware/auth');
 const setupSocket = require('./socket');
 
@@ -31,7 +32,8 @@ if (!process.env.JWT_SECRET) {
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: CLIENT_URLS } });
+// pingInterval/pingTimeout: notice closed phones/laptops within ~20 seconds
+const io = new Server(server, { cors: { origin: CLIENT_URLS }, pingInterval: 10000, pingTimeout: 10000 });
 app.set('io', io);
 
 app.use(cors({ origin: CLIENT_URLS }));
@@ -41,6 +43,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', requireAuth, userRoutes);
 app.use('/api/messages', requireAuth, messageRoutes);
+app.use('/api/gifs', requireAuth, gifRoutes);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));
 
 // In production, the same server also serves the built React app

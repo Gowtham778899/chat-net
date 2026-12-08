@@ -12,6 +12,9 @@ A real-time **1-on-1 messaging web app** with **voice and video calls**, in the 
 - **Message ticks:** 🕓 sending → ✓ sent → ✓✓ delivered → <span style="color:#0ea5e9">✓✓</span> read
 - **Typing…** indicator, **online** status and **last seen**
 - **Photo sharing** with a full-screen viewer
+- **Emoji picker**, **GIFs** (GIPHY search) and Chat Net's own **animated stickers**; emoji-only messages show big
+- **Accurate online / last seen**: online only while the app is open on screen
+- **3D animated network globe** on the login, welcome, call screens and chat list
 - **Voice calls** and **video calls** (WebRTC, peer-to-peer) with ringing, accept/decline, mute, camera on/off and a call timer
 - **Call history** in the chat (completed, missed, declined, with duration)
 - Works on **desktop and phones** (responsive layout)
@@ -80,6 +83,19 @@ The server also serves the built React app, so the whole project deploys as **on
   VITE_TURN_CREDENTIAL=xxxx
   ```
 - If no one answers, a call rings for 45 seconds, then it's logged as a **missed call**.
+
+---
+
+## GIFs (optional, free)
+
+GIF search uses GIPHY. Without a key, everything else works and the GIF tab says it isn't set up.
+
+1. Sign up at https://developers.giphy.com → **Create an App** → choose **API** → copy the **API key**.
+2. Add it to `server/.env`:
+   ```
+   GIPHY_API_KEY=your-key-here
+   ```
+3. On Render: **Environment** → **Add variable** → `GIPHY_API_KEY` → **Save, rebuild, and deploy**.
 
 ---
 

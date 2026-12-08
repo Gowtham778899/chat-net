@@ -4,9 +4,11 @@ const messageSchema = new mongoose.Schema(
   {
     from: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     to: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    type: { type: String, enum: ['text', 'image', 'call'], default: 'text' },
+    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker'], default: 'text' },
     text: { type: String, default: '', maxlength: 4000 },
-    imageUrl: { type: String },
+    imageUrl: { type: String }, // photo, or GIF link
+    media: { width: Number, height: Number },
+    sticker: { type: String },
     call: {
       kind: { type: String, enum: ['voice', 'video'] },
       status: { type: String, enum: ['completed', 'missed', 'declined'] },
