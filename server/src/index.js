@@ -1,4 +1,9 @@
-require('dotenv').config();require('dns').setServers(['8.8.8.8', '1.1.1.1']);
+require('dotenv').config();
+
+// Some internet providers' DNS can't look up MongoDB Atlas "mongodb+srv" addresses
+// (error: querySrv EBADRESP). Try Google + Cloudflare DNS first, then the computer's own DNS.
+const dns = require('dns');
+dns.setServers([...new Set(['8.8.8.8', '1.1.1.1', ...dns.getServers()])]);
 
 const path = require('path');
 const fs = require('fs');
