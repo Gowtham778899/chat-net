@@ -7,11 +7,17 @@ export default function AuthPage({ onAuth }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [confirm, setConfirm] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   async function submit(e) {
     e.preventDefault();
     setError('');
+    if (mode === 'register' && form.password !== confirm) {
+      setError('');
+      document.querySelector('input[autocomplete="new-password"].mismatch, input[placeholder="Type your password again"]')?.focus();
+      return;
+    }
     setBusy(true);
     try {
       const data = await api(`/auth/${mode}`, { method: 'POST', body: form });
@@ -39,10 +45,10 @@ export default function AuthPage({ onAuth }) {
         </div>
 
         <div className="auth-tabs">
-          <button className={!isRegister ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }} type="button">
+          <button className={!isRegister ? 'active' : ''} onClick={() => { setMode('login'); setError(''); setConfirm(''); }} type="button">
             Log in
           </button>
-          <button className={isRegister ? 'active' : ''} onClick={() => { setMode('register'); setError(''); }} type="button">
+          <button className={isRegister ? 'active' : ''} onClick={() => { setMode('register'); setError(''); setConfirm(''); }} type="button">
             Create account
           </button>
         </div>
@@ -76,6 +82,21 @@ export default function AuthPage({ onAuth }) {
               required
             />
           </label>
+          {isRegister && (
+            <label>
+              Confirm password
+              <input
+                type="password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                placeholder="Type your password again"
+                autoComplete="new-password"
+                required
+                className={confirm && confirm !== form.password ? 'mismatch' : ''}
+              />
+              {confirm && confirm !== form.password && <span className="field-hint">Passwords do not match</span>}
+            </label>
+          )}
           {error && <div className="auth-error">{error}</div>}
           <button className="btn-primary" disabled={busy}>
             {busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}

@@ -216,3 +216,5 @@ input { font: inherit; color: inherit; }
 .msg-row.mine .call-sub { color: rgba(233, 237, 239, 0.65); }
 ::placeholder { color: var(--muted); }
 * { scrollbar-color: #374248 transparent; }
+.auth-form input.mismatch { border-color: var(--danger); }
+.field-hint { color: #fca5a5; font-weight: 400; font-size: 12.5px; }
