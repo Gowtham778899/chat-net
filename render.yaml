@@ -1,0 +1,17 @@
+# One-click deploy on Render (https://render.com) as a single web service.
+# The Node server serves the API, the sockets AND the built React app.
+services:
+  - type: web
+    name: chat-net
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false # paste your MongoDB Atlas connection string in the Render dashboard
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_VERSION
+        value: "20"

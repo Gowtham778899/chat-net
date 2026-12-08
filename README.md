@@ -1,0 +1,127 @@
+# Chat Net 💬📞🎥
+
+A real-time **1-on-1 messaging web app** with **voice and video calls**, in the style of WhatsApp Web.
+
+**Stack:** React (Vite) · Node.js + Express · Socket.io · WebRTC · MongoDB (Mongoose) · JWT auth
+
+## Features
+
+- **Login and sign-up** with a username and password (passwords hashed with bcrypt, JWT sessions)
+- **1-on-1 chats** with a chat list, last message preview, unread badges and search
+- **Real-time messages** over Socket.io
+- **Message ticks:** 🕓 sending → ✓ sent → ✓✓ delivered → <span style="color:#0ea5e9">✓✓</span> read
+- **Typing…** indicator, **online** status and **last seen**
+- **Photo sharing** with a full-screen viewer
+- **Voice calls** and **video calls** (WebRTC, peer-to-peer) with ringing, accept/decline, mute, camera on/off and a call timer
+- **Call history** in the chat (completed, missed, declined, with duration)
+- Works on **desktop and phones** (responsive layout)
+
+---
+
+## 1. Run it on your laptop
+
+### You need
+- **Node.js 18+** → https://nodejs.org
+- **MongoDB**, either:
+  - installed locally (https://www.mongodb.com/try/download/community), **or**
+  - a free cloud database on **MongoDB Atlas** (https://www.mongodb.com/atlas). Create a free cluster and copy its connection string.
+
+### Steps
+
+```bash
+# 1. Install everything
+cd chat-net
+npm run install-all
+
+# 2. Create the server settings file
+cd server
+cp .env.example .env        # on Windows: copy .env.example .env
+#    → open server/.env and set MONGO_URI and JWT_SECRET
+
+# 3. Start the backend (terminal 1)
+npm run dev                 # → http://localhost:3001
+
+# 4. Start the frontend (terminal 2)
+cd ../client
+npm run dev                 # → http://localhost:5173
+```
+
+Open **http://localhost:5173**, create an account, then open a **second browser** (or an Incognito window) and create a second account. Start a new chat and try messaging and calling each other.
+
+> 💡 Two normal tabs of the same browser share one login. Use Incognito or a different browser for the second user.
+
+---
+
+## 2. Put it online (Render + MongoDB Atlas, free)
+
+The server also serves the built React app, so the whole project deploys as **one web service**.
+
+1. Push the `chat-net` folder to a GitHub repo.
+2. Create a free MongoDB Atlas cluster. Under **Network Access**, allow `0.0.0.0/0`. Copy the connection string.
+3. On https://render.com choose **New → Blueprint**, pick your repo (it reads `render.yaml`), and paste your `MONGO_URI` when asked.
+   *Or* choose **New → Web Service** with:
+   - Build command: `npm run build`
+   - Start command: `npm start`
+   - Environment variables: `MONGO_URI`, `JWT_SECRET` (any long random text)
+4. Open your `https://….onrender.com` link. Calls work there because Render uses HTTPS.
+
+> ⚠️ Render's free plan doesn't keep uploaded photos after a restart. For permanent photo storage, move uploads to Cloudinary or S3.
+
+---
+
+## 3. Important notes about calls
+
+- **Browsers only allow the microphone and camera on `https://` or `localhost`.** If you open the app from another device on your Wi-Fi (`http://192.168.x.x:5173`), calls won't start. Use the deployed HTTPS link to test between a phone and a laptop.
+- Calls use free public **STUN** servers, which works on most home and office networks. On some strict mobile or corporate networks, calls connect but you get no audio or video. For those you need a **TURN** server (for example the free tier at https://www.metered.ca/tools/openrelay/). Add these to `client/.env` and rebuild:
+
+  ```
+  VITE_TURN_URL=turn:your-turn-server:443?transport=tcp
+  VITE_TURN_USERNAME=xxxx
+  VITE_TURN_CREDENTIAL=xxxx
+  ```
+- If no one answers, a call rings for 45 seconds, then it's logged as a **missed call**.
+
+---
+
+## Project structure
+
+```
+chat-net/
+├── server/                 Node + Express + Socket.io
+│   └── src/
+│       ├── index.js        app setup, serves client/dist in production
+│       ├── socket.js       real-time chat, ticks, typing, presence, call signaling
+│       ├── presence.js     who is online
+│       ├── models/         User, Message (Mongoose)
+│       ├── routes/         auth, users, messages (+ photo upload)
+│       └── middleware/     JWT auth
+├── client/                 React + Vite
+│   └── src/
+│       ├── components/     AuthPage, ChatApp, Sidebar, ChatWindow, CallScreen…
+│       ├── hooks/useCall.js  WebRTC voice/video call logic
+│       ├── api.js, utils.js, styles.css
+├── render.yaml             one-click deploy config
+└── package.json            install/build/start scripts
+```
+
+## How a call works
+
+1. The caller's browser takes the mic (and camera), creates a WebRTC **offer** and sends it through Socket.io (`call:invite`).
+2. The other person sees the incoming call screen. On **Accept**, their browser creates an **answer** (`call:answer`).
+3. The two browsers then connect **directly to each other**. Audio and video don't pass through the server.
+4. When either side hangs up (`call:end`), the server saves a call log message in the chat.
+
+## Socket events
+
+| Event | Direction | Purpose |
+|---|---|---|
+| `message:send` | client → server | send a text message (with ack) |
+| `message:new` | server → client | new message (text / image / call log) |
+| `messages:read` | both | mark a chat as read / blue ticks for the sender |
+| `messages:delivered` | server → client | the other person came online, so show 2 grey ticks |
+| `typing` | both | typing indicator |
+| `presence` | server → client | online / last seen |
+| `call:invite`, `call:incoming`, `call:answer`, `call:answered`, `call:reject`, `call:end`, `call:ended` | both | call signaling |
+
+## Ideas to add next
+Group chats · voice notes · status/stories · emoji picker · message delete/reply · profile photos · push notifications

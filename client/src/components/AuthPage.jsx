@@ -1,0 +1,87 @@
+import { useState } from 'react';
+import { api, setToken } from '../api';
+
+export default function AuthPage({ onAuth }) {
+  const [mode, setMode] = useState('login');
+  const [form, setForm] = useState({ name: '', username: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const data = await api(`/auth/${mode}`, { method: 'POST', body: form });
+      setToken(data.token);
+      onAuth(data.user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const isRegister = mode === 'register';
+
+  return (
+    <div className="auth-page">
+      <div className="auth-band" />
+      <div className="auth-card">
+        <div className="auth-brand">
+          <img src="/logo.svg" alt="" width="48" height="48" />
+          <div>
+            <h1>Chat Net</h1>
+            <p>Simple, private messaging and calls</p>
+          </div>
+        </div>
+
+        <div className="auth-tabs">
+          <button className={!isRegister ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }} type="button">
+            Log in
+          </button>
+          <button className={isRegister ? 'active' : ''} onClick={() => { setMode('register'); setError(''); }} type="button">
+            Create account
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="auth-form">
+          {isRegister && (
+            <label>
+              Your name
+              <input value={form.name} onChange={set('name')} placeholder="e.g. Priya Sharma" autoComplete="name" required maxLength={40} />
+            </label>
+          )}
+          <label>
+            Username
+            <input
+              value={form.username}
+              onChange={set('username')}
+              placeholder="e.g. priya_s"
+              autoComplete="username"
+              autoCapitalize="none"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={form.password}
+              onChange={set('password')}
+              placeholder={isRegister ? 'At least 6 characters' : 'Your password'}
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              required
+            />
+          </label>
+          {error && <div className="auth-error">{error}</div>}
+          <button className="btn-primary" disabled={busy}>
+            {busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

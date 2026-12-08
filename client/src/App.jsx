@@ -1,0 +1,28 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, getToken, setToken } from './api';
+import AuthPage from './components/AuthPage';
+import ChatApp from './components/ChatApp';
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(!!getToken());
+
+  useEffect(() => {
+    if (!getToken()) return;
+    api('/auth/me')
+      .then((d) => setUser(d.user))
+      .catch((err) => {
+        if (err.status === 401) setToken(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  if (loading) return <div className="splash"><img src="/logo.svg" alt="" width="72" height="72" /><span>Chat Net</span></div>;
+  if (!user) return <AuthPage onAuth={setUser} />;
+  return <ChatApp me={user} onLogout={logout} onUserUpdate={setUser} />;
+}

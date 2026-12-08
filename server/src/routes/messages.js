@@ -1,0 +1,99 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const multer = require('multer');
+const mongoose = require('mongoose');
+const Message = require('../models/Message');
+const User = require('../models/User');
+const { isOnline } = require('../presence');
+
+const router = express.Router();
+
+const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase().slice(0, 6) || '.jpg';
+      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
+});
+
+// Chat list: one row per person I've talked to, with last message and unread count
+router.get('/conversations', async (req, res) => {
+  const me = new mongoose.Types.ObjectId(req.userId);
+  const rows = await Message.aggregate([
+    { $match: { $or: [{ from: me }, { to: me }] } },
+    { $sort: { createdAt: -1 } },
+    {
+      $group: {
+        _id: { $cond: [{ $eq: ['$from', me] }, '$to', '$from'] },
+        lastMessage: { $first: '$$ROOT' },
+        unread: {
+          $sum: {
+            $cond: [{ $and: [{ $eq: ['$to', me] }, { $ne: ['$status', 'read'] }] }, 1, 0],
+          },
+        },
+      },
+    },
+    { $sort: { 'lastMessage.createdAt': -1 } },
+  ]);
+
+  const users = await User.find({ _id: { $in: rows.map((r) => r._id) } });
+  const byId = new Map(users.map((u) => [u._id.toString(), u]));
+
+  res.json({
+    conversations: rows
+      .filter((r) => byId.has(r._id.toString()))
+      .map((r) => ({
+        user: { ...byId.get(r._id.toString()).toPublic(), online: isOnline(r._id) },
+        lastMessage: r.lastMessage,
+        unread: r.unread,
+      })),
+  });
+});
+
+// Messages between me and another user (latest 300)
+router.get('/with/:userId', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.userId))
+    return res.status(404).json({ error: 'Not found' });
+  const other = req.params.userId;
+  const messages = await Message.find({
+    $or: [
+      { from: req.userId, to: other },
+      { from: other, to: req.userId },
+    ],
+  })
+    .sort({ createdAt: -1 })
+    .limit(300);
+  res.json({ messages: messages.reverse() });
+});
+
+// Send a photo
+router.post('/image', upload.single('image'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Please choose an image file (max 10 MB)' });
+  const to = req.body.to;
+  if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
+    return res.status(400).json({ error: 'Unknown recipient' });
+
+  const message = await Message.create({
+    from: req.userId,
+    to,
+    type: 'image',
+    imageUrl: `/uploads/${req.file.filename}`,
+    text: (req.body.caption || '').slice(0, 1000),
+    status: isOnline(to) ? 'delivered' : 'sent',
+  });
+
+  const io = req.app.get('io');
+  io.to(to).to(req.userId).emit('message:new', message);
+  res.status(201).json({ message });
+});
+
+module.exports = router;

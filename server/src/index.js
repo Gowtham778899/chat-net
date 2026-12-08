@@ -1,0 +1,62 @@
+require('dotenv').config();require('dns').setServers(['8.8.8.8', '1.1.1.1']);
+
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const express = require('express');
+const cors = require('cors');
+const mongoose = require('mongoose');
+const { Server } = require('socket.io');
+
+const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/users');
+const messageRoutes = require('./routes/messages');
+const { requireAuth } = require('./middleware/auth');
+const setupSocket = require('./socket');
+
+const PORT = process.env.PORT || 3001;
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/chatnet';
+const CLIENT_URLS = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((s) => s.trim());
+
+if (!process.env.JWT_SECRET) {
+  console.warn('⚠️  JWT_SECRET is not set. Using an insecure default — set it in .env before deploying.');
+}
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: CLIENT_URLS } });
+app.set('io', io);
+
+app.use(cors({ origin: CLIENT_URLS }));
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.use('/api/auth', authRoutes);
+app.use('/api/users', requireAuth, userRoutes);
+app.use('/api/messages', requireAuth, messageRoutes);
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));
+
+// In production, the same server also serves the built React app
+const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^\/(?!api|uploads|socket\.io).*/, (req, res) =>
+    res.sendFile(path.join(clientDist, 'index.html'))
+  );
+}
+
+setupSocket(io);
+
+mongoose
+  .connect(MONGO_URI)
+  .then(() => {
+    console.log('✅ Connected to MongoDB');
+    server.listen(PORT, () => console.log(`🚀 Chat Net server running on http://localhost:${PORT}`));
+  })
+  .catch((err) => {
+    console.error('❌ Could not connect to MongoDB:', err.message);
+    console.error('   Check MONGO_URI in server/.env');
+    process.exit(1);
+  });

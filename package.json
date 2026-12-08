@@ -1,0 +1,13 @@
+{
+  "name": "chat-net",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chat Net - real-time 1-on-1 chat with voice and video calls (React + Node + Socket.io + WebRTC + MongoDB)",
+  "scripts": {
+    "install-all": "npm install --prefix server && npm install --prefix client",
+    "build": "npm run install-all && npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client"
+  }
+}
