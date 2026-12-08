@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Background3D from './Background3D';
+import Shapes3D from './Shapes3D';
+import Logo3D from './Logo3D';
 import MediaPicker from './MediaPicker';
 import Sticker from './Sticker';
 import { bigEmojiCount } from '../emojis';
@@ -172,8 +174,9 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
     return (
       <section className="chat-window empty">
         <Background3D points={150} particles={70} scale={0.34} opacity={0.75} />
+        <Shapes3D count={5} scale={0.8} />
         <div className="welcome">
-          <img src="/logo.svg" alt="" width="96" height="96" />
+          <Logo3D size={88} />
           <h2>Chat Net for Web</h2>
           <p>Send messages, photos, and make voice & video calls.<br />Pick a chat on the left or start a new one.</p>
           <small>🔒 Your calls go directly between browsers.</small>
@@ -201,6 +204,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         </div>
       </header>
 
+      <div className="chat-floor" aria-hidden="true"><div className="chat-floor-plane" /></div>
       <div className="messages">
         {loading && <div className="system-pill">Loading messages…</div>}
         {!loading && messages.length === 0 && (
