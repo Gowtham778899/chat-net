@@ -6,7 +6,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const User = require('../models/User');
-const { isOnline } = require('../presence');
+const { isOnline, isConnected } = require('../presence');
 
 const router = express.Router();
 
@@ -88,7 +88,7 @@ router.post('/image', upload.single('image'), async (req, res) => {
     type: 'image',
     imageUrl: `/uploads/${req.file.filename}`,
     text: (req.body.caption || '').slice(0, 1000),
-    status: isOnline(to) ? 'delivered' : 'sent',
+    status: isConnected(to) ? 'delivered' : 'sent',
   });
 
   const io = req.app.get('io');

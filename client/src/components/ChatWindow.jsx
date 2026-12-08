@@ -1,9 +1,12 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Background3D from './Background3D';
+import MediaPicker from './MediaPicker';
+import Sticker from './Sticker';
+import { bigEmojiCount } from '../emojis';
 import { fileUrl } from '../api';
 import { callLabel, dayLabel, lastSeenText, timeOf } from '../utils';
-import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, PhoneIcon, SendIcon, Ticks, VideoIcon } from './Icons';
+import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, PhoneIcon, SendIcon, SmileIcon, Ticks, VideoIcon } from './Icons';
 
 function Bubble({ m, mine, myId, onImage }) {
   if (m.type === 'call') {
@@ -23,6 +26,46 @@ function Bubble({ m, mine, myId, onImage }) {
     );
   }
 
+  const meta = (
+    <span className="meta">
+      {timeOf(m.createdAt)}
+      {mine && <Ticks status={m.status} />}
+    </span>
+  );
+
+  // Stickers and GIFs float without a bubble, like WhatsApp
+  if (m.type === 'sticker' || m.type === 'gif') {
+    return (
+      <div className={`msg-row ${mine ? 'mine' : ''}`}>
+        <div className={`media-msg ${m.type}`}>
+          {m.type === 'sticker' ? (
+            <Sticker id={m.sticker} size={150} />
+          ) : (
+            <img
+              src={m.imageUrl}
+              alt="GIF"
+              loading="lazy"
+              style={m.media?.width ? { aspectRatio: `${m.media.width} / ${m.media.height}` } : undefined}
+            />
+          )}
+          {meta}
+        </div>
+      </div>
+    );
+  }
+
+  const big = m.type === 'text' ? bigEmojiCount(m.text) : 0;
+  if (big) {
+    return (
+      <div className={`msg-row ${mine ? 'mine' : ''}`}>
+        <div className={`media-msg big-emoji n${big}`}>
+          <span className="big-emoji-text">{m.text}</span>
+          {meta}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`msg-row ${mine ? 'mine' : ''}`}>
       <div className={`bubble ${m.type === 'image' ? 'image-bubble' : ''}`}>
@@ -30,16 +73,13 @@ function Bubble({ m, mine, myId, onImage }) {
           <img src={fileUrl(m.imageUrl)} alt="Photo" loading="lazy" onClick={() => onImage(fileUrl(m.imageUrl))} />
         )}
         {m.text && <span className="text">{m.text}</span>}
-        <span className="meta">
-          {timeOf(m.createdAt)}
-          {mine && <Ticks status={m.status} />}
-        </span>
+        {meta}
       </div>
     </div>
   );
 }
 
-export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onTyping, onCall, onBack, callBusy }) {
+export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onSendGif, onSendSticker, onTyping, onCall, onBack, callBusy }) {
   const [text, setText] = useState('');
   const [viewer, setViewer] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -48,6 +88,14 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
   const inputRef = useRef(null);
   const typingTimer = useRef(null);
   const isTypingRef = useRef(false);
+  const [picker, setPicker] = useState(false);
+  const [, setTick] = useState(0);
+
+  // Refresh "last seen today at …" text every minute
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 60000);
+    return () => clearInterval(t);
+  }, []);
 
   useLayoutEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -55,8 +103,24 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
 
   useEffect(() => {
     setText('');
+    setPicker(false);
     inputRef.current?.focus();
   }, [peer?._id]);
+
+  // Put the emoji where the cursor is
+  const insertEmoji = (emoji) => {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? text.length;
+    const end = input?.selectionEnd ?? text.length;
+    const next = text.slice(0, start) + emoji + text.slice(end);
+    setText(next);
+    requestAnimationFrame(() => {
+      if (!input) return;
+      input.focus();
+      const pos = start + emoji.length;
+      input.setSelectionRange(pos, pos);
+    });
+  };
 
   const stopTyping = () => {
     clearTimeout(typingTimer.current);
@@ -84,6 +148,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
     if (!t) return;
     onSend(t);
     setText('');
+    setPicker(false);
     stopTyping();
     inputRef.current?.focus();
   };
@@ -128,7 +193,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         <Avatar user={peer} size={40} />
         <div className="chat-title">
           <strong>{peer.name}</strong>
-          <small className={typing ? 'typing' : ''}>{status}</small>
+          <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
         </div>
         <div className="header-actions">
           <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>
@@ -160,7 +225,31 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         <div ref={bottomRef} />
       </div>
 
+      {picker && (
+        <MediaPicker
+          onEmoji={insertEmoji}
+          onGif={(g) => {
+            onSendGif(g);
+            setPicker(false);
+          }}
+          onSticker={(id) => {
+            onSendSticker(id);
+            setPicker(false);
+          }}
+          onClose={() => setPicker(false)}
+        />
+      )}
+
       <form className="composer" onSubmit={send}>
+        <button
+          type="button"
+          className={`icon-btn picker-toggle ${picker ? 'on' : ''}`}
+          onClick={() => setPicker((v) => !v)}
+          aria-label="Emoji, GIFs and stickers"
+          title="Emoji, GIFs and stickers"
+        >
+          <SmileIcon />
+        </button>
         <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Send photo" title="Send photo">
           <AttachIcon />
         </button>

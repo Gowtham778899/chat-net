@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
+import Background3D from './Background3D';
 import { api } from '../api';
 import { listTime, previewText } from '../utils';
 import { BackIcon, LogoutIcon, NewChatIcon, SearchIcon, Ticks } from './Icons';
@@ -63,6 +64,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
 
   return (
     <aside className={`sidebar ${hidden ? 'mobile-hidden' : ''}`}>
+      <div className="sidebar-3d"><Background3D points={110} particles={40} scale={0.42} offsetY={0.22} opacity={0.35} /></div>
       {showNew ? (
         <NewChatPanel
           online={online}

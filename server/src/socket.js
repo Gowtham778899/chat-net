@@ -1,7 +1,11 @@
 const Message = require('./models/Message');
 const User = require('./models/User');
 const { verifyToken } = require('./middleware/auth');
-const { addSocket, removeSocket, isOnline } = require('./presence');
+const { addSocket, setActive, removeSocket, isConnected } = require('./presence');
+
+const STICKER_ID = /^[a-z0-9-]{1,30}$/;
+// Only allow GIF links from GIPHY's media servers
+const GIF_URL = /^https:\/\/media\d*\.giphy\.com\/[^\s"'<>]+$/;
 
 const RING_TIMEOUT_MS = 45 * 1000;
 
@@ -34,7 +38,7 @@ module.exports = function setupSocket(io) {
         to: call.to,
         type: 'call',
         call: { kind: call.kind, status: call.startedAt ? 'completed' : outcome, duration },
-        status: isOnline(call.to) ? 'delivered' : 'sent',
+        status: isConnected(call.to) ? 'delivered' : 'sent',
       });
       io.to(call.from).to(call.to).emit('message:new', message);
     } catch (err) {
@@ -46,10 +50,23 @@ module.exports = function setupSocket(io) {
     const me = socket.userId;
     socket.join(me);
 
-    const cameOnline = addSocket(me, socket.id);
-    if (cameOnline) {
-      socket.broadcast.emit('presence', { userId: me, online: true });
+    const wasConnected = isConnected(me);
+    const visible = socket.handshake.auth?.active !== false;
+    const p = addSocket(me, socket.id, visible);
+    if (!p.before && p.after) socket.broadcast.emit('presence', { userId: me, online: true });
 
+    // Tell everyone when I go "away" (app hidden) or come back
+    const announce = async ({ before, after }) => {
+      if (before === after) return;
+      if (after) return io.emit('presence', { userId: me, online: true });
+      const lastSeen = new Date();
+      await User.updateOne({ _id: me }, { lastSeen }).catch(() => {});
+      io.emit('presence', { userId: me, online: false, lastSeen });
+    };
+
+    socket.on('presence:state', ({ active } = {}) => announce(setActive(me, socket.id, !!active)));
+
+    if (!wasConnected) {
       // Everything waiting for me is now delivered (2 grey ticks for the sender)
       const pending = await Message.find({ to: me, status: 'sent' }).distinct('from');
       if (pending.length) {
@@ -61,19 +78,29 @@ module.exports = function setupSocket(io) {
     }
 
     // ---------- Chat ----------
-    socket.on('message:send', async ({ to, text }, ack = () => {}) => {
+    socket.on('message:send', async ({ to, text, type = 'text', gif, sticker }, ack = () => {}) => {
       try {
-        text = (text || '').toString().trim().slice(0, 4000);
-        if (!text || !to) return ack({ error: 'Empty message' });
+        if (!to) return ack({ error: 'No recipient' });
+        const data = { from: me, to, type: 'text' };
+
+        if (type === 'gif') {
+          if (!gif || !GIF_URL.test(gif.url || '')) return ack({ error: 'Invalid GIF' });
+          data.type = 'gif';
+          data.imageUrl = gif.url;
+          data.media = { width: Number(gif.width) || 0, height: Number(gif.height) || 0 };
+        } else if (type === 'sticker') {
+          if (!STICKER_ID.test(sticker || '')) return ack({ error: 'Invalid sticker' });
+          data.type = 'sticker';
+          data.sticker = sticker;
+        } else {
+          text = (text || '').toString().trim().slice(0, 4000);
+          if (!text) return ack({ error: 'Empty message' });
+          data.text = text;
+        }
         if (!(await User.exists({ _id: to }))) return ack({ error: 'Unknown user' });
 
-        const message = await Message.create({
-          from: me,
-          to,
-          type: 'text',
-          text,
-          status: isOnline(to) ? 'delivered' : 'sent',
-        });
+        data.status = isConnected(to) ? 'delivered' : 'sent';
+        const message = await Message.create(data);
         io.to(to).emit('message:new', message);
         socket.to(me).emit('message:new', message); // my other open tabs
         ack({ message });
@@ -126,7 +153,7 @@ module.exports = function setupSocket(io) {
       }, RING_TIMEOUT_MS);
 
       io.to(to).emit('call:incoming', { callId, from: caller.toPublic(), kind, offer });
-      ack({ ok: true, ringing: isOnline(to) });
+      ack({ ok: true, ringing: isConnected(to) });
     });
 
     socket.on('call:answer', ({ callId, answer }) => {
@@ -157,12 +184,9 @@ module.exports = function setupSocket(io) {
 
     // ---------- Disconnect ----------
     socket.on('disconnect', async () => {
-      const wentOffline = removeSocket(me, socket.id);
-      if (!wentOffline) return;
-
-      const lastSeen = new Date();
-      await User.updateOne({ _id: me }, { lastSeen }).catch(() => {});
-      io.emit('presence', { userId: me, online: false, lastSeen });
+      const r = removeSocket(me, socket.id);
+      await announce(r);
+      if (r.stillConnected) return;
 
       const callId = userCall.get(me);
       const call = callId && calls.get(callId);
