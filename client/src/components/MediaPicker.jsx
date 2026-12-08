@@ -50,7 +50,14 @@ function EmojiTab({ onEmoji }) {
             <div className="picker-title">{c.name}</div>
             <div className="emoji-grid">
               {c.emojis.map((e, i) => (
-                <button key={e + i} type="button" onClick={() => pick(e)} aria-label={e}>
+                <button
+                  key={e + i}
+                  type="button"
+                  // keep the typing cursor in the message box, so Enter sends
+                  onMouseDown={(ev) => ev.preventDefault()}
+                  onClick={() => pick(e)}
+                  aria-label={e}
+                >
                   {e}
                 </button>
               ))}

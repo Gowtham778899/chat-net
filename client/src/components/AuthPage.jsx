@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react';
 import Background3D from './Background3D';
+import Shapes3D from './Shapes3D';
+import Logo3D from './Logo3D';
+import Watermark from './Watermark';
 import { api, setToken } from '../api';
 
 export default function AuthPage({ onAuth }) {
@@ -47,9 +50,11 @@ export default function AuthPage({ onAuth }) {
   return (
     <div className="auth-page" onPointerMove={tilt} onPointerLeave={resetTilt}>
       <Background3D points={190} particles={120} scale={0.42} />
+      <Shapes3D />
+      <Watermark />
       <div className="auth-card" ref={cardRef}>
         <div className="auth-brand">
-          <img src="/logo.svg" alt="" width="48" height="48" />
+          <Logo3D size={48} />
           <div>
             <h1>Chat Net</h1>
             <p>Simple, private messaging and calls</p>

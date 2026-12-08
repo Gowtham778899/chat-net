@@ -44,7 +44,7 @@ export default function CallScreen({ c }) {
       <div className="call-screen incoming" role="dialog" aria-label="Incoming call">
         <Background3D points={140} particles={80} scale={0.4} offsetY={-0.12} opacity={0.7} />
         <div className="call-info">
-          <div className="pulse-ring"><Avatar user={peer} size={112} /></div>
+          <div className="orbit3d"><i /><i /><i /><div className="pulse-ring"><Avatar user={peer} size={112} /></div></div>
           <h2>{peer.name}</h2>
           <p>Incoming {isVideo ? 'video' : 'voice'} call</p>
         </div>
@@ -76,8 +76,10 @@ export default function CallScreen({ c }) {
 
       {!hasRemoteVideo && (
         <div className="call-info">
-          <div className={status === 'connected' || status === 'ended' ? '' : 'pulse-ring'}>
-            <Avatar user={peer} size={112} />
+          <div className="orbit3d"><i /><i /><i />
+            <div className={status === 'connected' || status === 'ended' ? '' : 'pulse-ring'}>
+              <Avatar user={peer} size={112} />
+            </div>
           </div>
           <h2>{peer.name}</h2>
           <p className="call-status">{statusLine}</p>

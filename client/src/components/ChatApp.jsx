@@ -6,6 +6,7 @@ import Sidebar from './Sidebar';
 import ChatWindow from './ChatWindow';
 import CallScreen from './CallScreen';
 import useCall from '../hooks/useCall';
+import Watermark from './Watermark';
 
 const otherId = (m, myId) => (m.from === myId ? m.to : m.from);
 
@@ -302,6 +303,7 @@ export default function ChatApp({ me, onLogout }) {
         onBack={() => setPeer(null)}
         callBusy={!!callApi.call}
       />
+      <Watermark raised />
       <CallScreen c={callApi} />
     </div>
   );
