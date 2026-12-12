@@ -58,9 +58,9 @@ export default function Background3D({ bubbles = 14, dots = 40, opacity = 1, glo
     const items = Array.from({ length: bubbles }, () => makeBubble(true)).sort((a, b) => a.z - b.z);
     const specks = Array.from({ length: dots }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), s: rand(0.6, 1.8) }));
     const glows = [
-      { hue: 'rgba(232, 150, 58,', r: 0.55, px: 0.2, py: 0.25, sx: 0.00021, sy: 0.00017 },
-      { hue: 'rgba(240, 160, 64,', r: 0.45, px: 0.8, py: 0.7, sx: 0.00016, sy: 0.00023 },
-      { hue: 'rgba(143, 84, 24,', r: 0.6, px: 0.6, py: 0.15, sx: 0.00013, sy: 0.00011 },
+      { hue: 'rgba(163, 36, 63,', r: 0.55, px: 0.2, py: 0.25, sx: 0.00021, sy: 0.00017 },
+      { hue: 'rgba(194, 58, 85,', r: 0.45, px: 0.8, py: 0.7, sx: 0.00016, sy: 0.00023 },
+      { hue: 'rgba(74, 14, 28,', r: 0.6, px: 0.6, py: 0.15, sx: 0.00013, sy: 0.00011 },
     ];
 
     const resize = () => {
@@ -110,7 +110,7 @@ export default function Background3D({ bubbles = 14, dots = 40, opacity = 1, glo
         }
         const px = (d.x - mouse.x * (0.01 + d.z * 0.03)) * w;
         const py = (d.y - mouse.y * (0.01 + d.z * 0.03)) * h;
-        ctx.fillStyle = `rgba(255, 205, 130, ${0.08 + d.z * 0.22})`;
+        ctx.fillStyle = `rgba(238, 159, 176, ${0.08 + d.z * 0.22})`;
         ctx.beginPath();
         ctx.arc(px, py, d.s * (0.6 + d.z), 0, TAU);
         ctx.fill();
@@ -138,8 +138,8 @@ export default function Background3D({ bubbles = 14, dots = 40, opacity = 1, glo
         bubblePath(ctx, px, py, bw, size, b.mine);
         const fill = ctx.createLinearGradient(px, py - size / 2, px, py + size / 2);
         if (b.mine) {
-          fill.addColorStop(0, `rgba(232, 150, 58, ${alpha * 1.6})`);
-          fill.addColorStop(1, `rgba(143, 84, 24, ${alpha * 1.6})`);
+          fill.addColorStop(0, `rgba(163, 36, 63, ${alpha * 1.6})`);
+          fill.addColorStop(1, `rgba(74, 14, 28, ${alpha * 1.6})`);
         } else {
           fill.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
           fill.addColorStop(1, `rgba(255, 255, 255, ${alpha * 0.45})`);
