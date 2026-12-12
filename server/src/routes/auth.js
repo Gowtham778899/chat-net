@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { OAuth2Client } = require('google-auth-library');
 const { signToken, requireAuth } = require('../middleware/auth');
+const { createCaptcha, checkCaptcha } = require('../captcha');
 
 // Google sign-in: set GOOGLE_CLIENT_ID in server/.env and on Render (see README)
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
@@ -21,8 +22,17 @@ async function freeUsername(base) {
 
 const router = express.Router();
 
+// New captcha image for the log in / sign up form
+router.get('/captcha', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(createCaptcha());
+});
+
 router.post('/register', async (req, res) => {
   try {
+    const captchaError = checkCaptcha(req.body.captchaId, req.body.captcha);
+    if (captchaError) return res.status(400).json({ error: captchaError, captcha: true });
+
     const name = (req.body.name || '').trim();
     const username = (req.body.username || '').trim().toLowerCase();
     const password = req.body.password || '';
@@ -52,6 +62,9 @@ router.post('/register', async (req, res) => {
 
 router.post('/login', async (req, res) => {
   try {
+    const captchaError = checkCaptcha(req.body.captchaId, req.body.captcha);
+    if (captchaError) return res.status(400).json({ error: captchaError, captcha: true });
+
     const username = (req.body.username || '').trim().toLowerCase();
     const user = await User.findOne({ username });
     if (user && !user.passwordHash)

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import Background3D from './Background3D';
 import Logo3D from './Logo3D';
 import GoogleButton from './GoogleButton';
+import Captcha from './Captcha';
 import { api, setToken } from '../api';
 
 export default function AuthPage({ onAuth }) {
@@ -11,6 +12,9 @@ export default function AuthPage({ onAuth }) {
   const [busy, setBusy] = useState(false);
 
   const [confirm, setConfirm] = useState('');
+  const [captcha, setCaptcha] = useState('');
+  const [captchaId, setCaptchaId] = useState('');
+  const captchaRef = useRef(null);
   const cardRef = useRef(null);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -25,11 +29,12 @@ export default function AuthPage({ onAuth }) {
     }
     setBusy(true);
     try {
-      const data = await api(`/auth/${mode}`, { method: 'POST', body: form });
+      const data = await api(`/auth/${mode}`, { method: 'POST', body: { ...form, captcha, captchaId } });
       setToken(data.token);
       onAuth(data.user);
     } catch (err) {
       setError(err.message);
+      captchaRef.current?.refresh(); // every code works only once
     } finally {
       setBusy(false);
     }
@@ -116,6 +121,7 @@ export default function AuthPage({ onAuth }) {
               {confirm && confirm !== form.password && <span className="field-hint">Passwords do not match</span>}
             </label>
           )}
+          <Captcha ref={captchaRef} value={captcha} onChange={setCaptcha} onId={setCaptchaId} />
           {error && <div className="auth-error">{error}</div>}
           <button className="btn-primary" disabled={busy}>
             {busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}
