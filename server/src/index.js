@@ -18,6 +18,8 @@ const userRoutes = require('./routes/users');
 const messageRoutes = require('./routes/messages');
 const gifRoutes = require('./routes/gifs');
 const iceRoutes = require('./routes/ice');
+const aiRoutes = require('./routes/ai');
+const mediaRoutes = require('./routes/media');
 const { requireAuth } = require('./middleware/auth');
 const setupSocket = require('./socket');
 
@@ -46,6 +48,8 @@ app.use('/api/users', requireAuth, userRoutes);
 app.use('/api/messages', requireAuth, messageRoutes);
 app.use('/api/gifs', requireAuth, gifRoutes);
 app.use('/api/ice', requireAuth, iceRoutes);
+app.use('/api/ai', requireAuth, aiRoutes);
+app.use('/api/media', mediaRoutes);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));
 
 // In production, the same server also serves the built React app

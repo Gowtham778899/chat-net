@@ -4,12 +4,15 @@ import Background3D from './Background3D';
 import Logo3D from './Logo3D';
 import MediaPicker from './MediaPicker';
 import Sticker from './Sticker';
+import VoicePlayer from './VoicePlayer';
+import AIAgent from './AIAgent';
+import useVoiceRecorder, { MAX_SECONDS } from '../hooks/useVoiceRecorder';
 import { bigEmojiCount } from '../emojis';
 import { fileUrl } from '../api';
-import { callLabel, dayLabel, lastSeenText, timeOf } from '../utils';
-import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, PhoneIcon, SendIcon, SmileIcon, Ticks, VideoIcon } from './Icons';
+import { callLabel, dayLabel, formatDuration, lastSeenText, timeOf } from '../utils';
+import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, MicIcon, PhoneIcon, SendIcon, SmileIcon, Ticks, TrashIcon, VideoIcon } from './Icons';
 
-function Bubble({ m, mine, myId, onImage }) {
+function Bubble({ m, mine, myId, onImage, sender }) {
   if (m.type === 'call') {
     const c = callLabel(m, myId);
     return (
@@ -55,6 +58,17 @@ function Bubble({ m, mine, myId, onImage }) {
     );
   }
 
+  if (m.type === 'audio') {
+    return (
+      <div className={`msg-row ${mine ? 'mine' : ''}`}>
+        <div className="bubble voice-bubble">
+          <VoicePlayer m={m} sender={sender} mine={mine} />
+          {meta}
+        </div>
+      </div>
+    );
+  }
+
   const big = m.type === 'text' ? bigEmojiCount(m.text) : 0;
   if (big) {
     return (
@@ -80,7 +94,7 @@ function Bubble({ m, mine, myId, onImage }) {
   );
 }
 
-export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onSendGif, onSendSticker, onTyping, onCall, onBack, callBusy }) {
+export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy }) {
   const [text, setText] = useState('');
   const [viewer, setViewer] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -91,6 +105,40 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
   const isTypingRef = useRef(false);
   const [picker, setPicker] = useState(false);
   const [, setTick] = useState(0);
+  const voice = useVoiceRecorder();
+  const [sendingVoice, setSendingVoice] = useState(false);
+
+  const startVoice = async () => {
+    try {
+      setPicker(false);
+      stopTyping();
+      await voice.start();
+    } catch (err) {
+      alert(err.name === 'NotAllowedError' ? 'Please allow the microphone to send voice messages.' : err.message);
+    }
+  };
+
+  const finishVoice = async () => {
+    const res = await voice.stop();
+    if (!res || res.duration < 0.8) return; // too short, ignore
+    setSendingVoice(true);
+    try {
+      await onSendVoice(res.blob, res.duration);
+    } catch (err) {
+      alert(err.message || 'Voice message not sent');
+    } finally {
+      setSendingVoice(false);
+    }
+  };
+
+  // Send automatically at the maximum length
+  useEffect(() => {
+    if (voice.recording && voice.seconds >= MAX_SECONDS) finishVoice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice.seconds]);
+
+  // Stop recording if you switch chats
+  useEffect(() => voice.cancel, [peer?._id, voice.cancel]);
 
   // Refresh "last seen today at …" text every minute
   useEffect(() => {
@@ -214,7 +262,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
           return (
             <Fragment key={m._id}>
               {showDay && <div className="day-pill">{day}</div>}
-              <Bubble m={m} mine={m.from === me._id} myId={me._id} onImage={setViewer} />
+              <Bubble m={m} mine={m.from === me._id} myId={me._id} onImage={setViewer} sender={m.from === me._id ? me : peer} />
             </Fragment>
           );
         })}
@@ -241,29 +289,65 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         />
       )}
 
-      <form className="composer" onSubmit={send}>
-        <button
-          type="button"
-          className={`icon-btn picker-toggle ${picker ? 'on' : ''}`}
-          onClick={() => setPicker((v) => !v)}
-          aria-label="Emoji, GIFs and stickers"
-          title="Emoji, GIFs and stickers"
-        >
-          <SmileIcon />
-        </button>
-        <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Send photo" title="Send photo">
-          <AttachIcon />
-        </button>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
-        <input
-          ref={inputRef}
-          className="composer-input"
-          value={text}
-          onChange={handleChange}
-          placeholder={uploading ? 'Sending photo…' : 'Type a message'}
-          maxLength={4000}
-        />
-        <button className="send-btn" disabled={!text.trim()} aria-label="Send"><SendIcon /></button>
+      <AIAgent
+        peer={peer}
+        messages={messages}
+        myId={me._id}
+        onUse={(t) => {
+          setText(t);
+          requestAnimationFrame(() => inputRef.current?.focus());
+        }}
+        onSend={(t) => onSend(t)}
+      />
+
+      <form className={`composer ${voice.recording ? 'recording' : ''}`} onSubmit={send}>
+        {voice.recording ? (
+          <>
+            <button type="button" className="icon-btn rec-cancel" onClick={voice.cancel} aria-label="Delete recording" title="Delete"><TrashIcon /></button>
+            <div className="rec-bar">
+              <span className="rec-dot" style={{ transform: `scale(${1 + Math.min(voice.level, 1) * 0.6})` }} />
+              <span className="rec-time">{formatDuration(voice.seconds)}</span>
+              <div className="rec-wave" aria-hidden="true">
+                {Array.from({ length: 24 }, (_, i) => (
+                  <i key={i} style={{ animationDelay: `${(i % 8) * 0.09}s`, height: `${30 + Math.min(voice.level, 1) * 70 * (0.4 + ((i * 37) % 10) / 16)}%` }} />
+                ))}
+              </div>
+              <span className="rec-hint">Recording…</span>
+            </div>
+            <button type="button" className="send-btn" onClick={finishVoice} aria-label="Send voice message"><SendIcon /></button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={`icon-btn picker-toggle ${picker ? 'on' : ''}`}
+              onClick={() => setPicker((v) => !v)}
+              aria-label="Emoji, GIFs and stickers"
+              title="Emoji, GIFs and stickers"
+            >
+              <SmileIcon />
+            </button>
+            <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Send photo" title="Send photo">
+              <AttachIcon />
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
+            <input
+              ref={inputRef}
+              className="composer-input"
+              value={text}
+              onChange={handleChange}
+              placeholder={uploading ? 'Sending photo…' : sendingVoice ? 'Sending voice message…' : 'Type a message'}
+              maxLength={4000}
+            />
+            {text.trim() ? (
+              <button className="send-btn" aria-label="Send"><SendIcon /></button>
+            ) : (
+              <button type="button" className="send-btn mic" onClick={startVoice} disabled={sendingVoice} aria-label="Record voice message" title="Voice message">
+                <MicIcon size={22} />
+              </button>
+            )}
+          </>
+        )}
       </form>
 
       {viewer && (

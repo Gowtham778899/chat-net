@@ -62,6 +62,7 @@ export function previewText(msg, myId) {
   if (msg.type === 'image') return `📷 ${msg.text || 'Photo'}`;
   if (msg.type === 'gif') return '🎞️ GIF';
   if (msg.type === 'sticker') return '✨ Sticker';
+  if (msg.type === 'audio') return `🎤 Voice message (${formatDuration(msg.media?.duration || 0)})`;
   if (msg.type === 'call') {
     const c = callLabel(msg, myId);
     return `${msg.call?.kind === 'video' ? '🎥' : '📞'} ${c.text}`;

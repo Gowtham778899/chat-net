@@ -6,6 +6,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const User = require('../models/User');
+const VoiceNote = require('../models/VoiceNote');
 const { isOnline, isConnected } = require('../presence');
 
 const router = express.Router();
@@ -105,6 +106,37 @@ router.post('/image', upload.single('image'), async (req, res) => {
     type: 'image',
     imageUrl: `/uploads/${req.file.filename}`,
     text: (req.body.caption || '').slice(0, 1000),
+    status: isConnected(to) ? 'delivered' : 'sent',
+  });
+
+  const io = req.app.get('io');
+  io.to(to).to(req.userId).emit('message:new', message);
+  res.status(201).json({ message });
+});
+
+// Send a voice message (recorded in the browser)
+const voiceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 6 * 1024 * 1024 }, // ~5+ minutes of voice
+  fileFilter: (req, file, cb) => cb(null, /^(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|m4a|wav)/.test(file.mimetype)),
+});
+
+router.post('/voice', voiceUpload.single('audio'), async (req, res) => {
+  if (!req.file || !req.file.size) return res.status(400).json({ error: 'No recording received' });
+  const to = req.body.to;
+  if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
+    return res.status(400).json({ error: 'Unknown recipient' });
+
+  const key = crypto.randomBytes(18).toString('hex');
+  await VoiceNote.create({ key, owner: req.userId, mime: req.file.mimetype.replace(/^video\//, 'audio/'), data: req.file.buffer });
+  const duration = Math.max(1, Math.min(600, Math.round(Number(req.body.duration) || 1)));
+
+  const message = await Message.create({
+    from: req.userId,
+    to,
+    type: 'audio',
+    audioUrl: `/api/media/voice/${key}`,
+    media: { duration },
     status: isConnected(to) ? 'delivered' : 'sent',
   });
 
