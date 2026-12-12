@@ -156,3 +156,23 @@ export const SmileIcon = ({ size = 22 }) => (
     <line x1="15" y1="9" x2="15.01" y2="9" />
   </svg>
 );
+
+export const UserIcon = ({ size = 22 }) => (
+  <svg {...base(size)}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+  </svg>
+);
+
+export const EditIcon = ({ size = 18 }) => (
+  <svg {...base(size)}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+  </svg>
+);
+
+export const CheckIcon = ({ size = 18 }) => (
+  <svg {...base(size)} strokeWidth={2.4}>
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
