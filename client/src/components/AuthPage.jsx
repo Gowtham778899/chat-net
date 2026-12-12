@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import Background3D from './Background3D';
-import Shapes3D from './Shapes3D';
 import Logo3D from './Logo3D';
 import Watermark from './Watermark';
 import { api, setToken } from '../api';
@@ -14,15 +13,6 @@ export default function AuthPage({ onAuth }) {
   const [confirm, setConfirm] = useState('');
   const cardRef = useRef(null);
 
-  // Tilt the card slightly toward the mouse for a 3D feel
-  const tilt = (e) => {
-    const card = cardRef.current;
-    if (!card || window.matchMedia?.('(pointer: coarse)').matches) return;
-    const rx = (e.clientY / window.innerHeight - 0.5) * -6;
-    const ry = (e.clientX / window.innerWidth - 0.5) * 8;
-    card.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg)`;
-  };
-  const resetTilt = () => cardRef.current && (cardRef.current.style.transform = '');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   async function submit(e) {
@@ -48,9 +38,8 @@ export default function AuthPage({ onAuth }) {
   const isRegister = mode === 'register';
 
   return (
-    <div className="auth-page" onPointerMove={tilt} onPointerLeave={resetTilt}>
-      <Background3D points={190} particles={120} scale={0.42} />
-      <Shapes3D />
+    <div className="auth-page">
+      <Background3D bubbles={18} dots={50} />
       <Watermark />
       <div className="auth-card" ref={cardRef}>
         <div className="auth-brand">
