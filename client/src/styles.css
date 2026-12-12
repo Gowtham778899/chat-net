@@ -670,3 +670,18 @@ body { background: #050506; }
 /* Google profile photos in avatars */
 .avatar.has-photo { background-image: none !important; }
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+
+/* =========================================================
+   FIXED SCREEN: the page itself never scrolls or bounces.
+   Only the chat list and the messages scroll, inside their own areas.
+   ========================================================= */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; }
+#root { height: 100%; overflow: hidden; }
+.app { height: 100%; height: 100dvh; min-height: 0; }
+@media (min-width: 1440px) { .app { height: calc(100dvh - 38px); } }
+.sidebar, .chat-window { min-height: 0; height: 100%; overflow: hidden; }
+.sidebar .list, .panel .list { min-height: 0; overscroll-behavior: contain; }
+.panel { min-height: 0; }
+.chat-header, .composer { flex-shrink: 0; }
+.messages { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 14px; }
+.auth-page { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
