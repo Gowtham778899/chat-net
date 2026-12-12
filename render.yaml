@@ -26,5 +26,9 @@ services:
         sync: false # optional: use Claude for the AI helper instead
       - key: GOOGLE_CLIENT_ID
         sync: false # Google sign-in (see README)
+      - key: BREVO_API_KEY
+        sync: false # email OTP codes (see README)
+      - key: MAIL_FROM
+        sync: false # the Gmail address you verified in Brevo
       - key: NODE_VERSION
         value: "20"

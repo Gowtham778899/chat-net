@@ -4,6 +4,10 @@ const User = require('../models/User');
 const { OAuth2Client } = require('google-auth-library');
 const { signToken, requireAuth } = require('../middleware/auth');
 const { createCaptcha, checkCaptcha } = require('../captcha');
+const { emailReady } = require('../mailer');
+const { startOtp, resendOtp, verifyOtp, maskEmail } = require('../otp');
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // Google sign-in: set GOOGLE_CLIENT_ID in server/.env and on Render (see README)
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
@@ -28,6 +32,7 @@ router.get('/captcha', (req, res) => {
   res.json(createCaptcha());
 });
 
+// Step 1 of sign up: check the details, then email a 6-digit code
 router.post('/register', async (req, res) => {
   try {
     const captchaError = checkCaptcha(req.body.captchaId, req.body.captcha);
@@ -35,28 +40,103 @@ router.post('/register', async (req, res) => {
 
     const name = (req.body.name || '').trim();
     const username = (req.body.username || '').trim().toLowerCase();
+    const email = (req.body.email || '').trim().toLowerCase();
     const password = req.body.password || '';
 
     if (!name) return res.status(400).json({ error: 'Please enter your name' });
     if (!/^[a-z0-9_.]{3,20}$/.test(username))
-      return res
-        .status(400)
-        .json({ error: 'Username must be 3-20 characters: letters, numbers, _ or .' });
-    if (password.length < 6)
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      return res.status(400).json({ error: 'Username must be 3-20 characters: letters, numbers, _ or .' });
+    if (!EMAIL_RE.test(email) || email.length > 120) return res.status(400).json({ error: 'Please enter a valid email address' });
+    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
-    if (await User.exists({ username }))
-      return res.status(409).json({ error: 'That username is already taken' });
+    if (await User.exists({ username })) return res.status(409).json({ error: 'That username is already taken' });
+    if (await User.exists({ email })) return res.status(409).json({ error: 'An account with this email already exists. Try logging in or "Forgot password".' });
 
-    const user = await User.create({
-      name,
-      username,
-      passwordHash: await bcrypt.hash(password, 10),
-    });
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // Email not set up on the server yet → create the account straight away
+    if (!emailReady()) {
+      const user = await User.create({ name, username, email, passwordHash });
+      return res.status(201).json({ token: signToken(user._id), user: user.toPublic() });
+    }
+
+    const otp = await startOtp({ purpose: 'signup', email, payload: { name, username, email, passwordHash } });
+    res.json({ otpRequired: true, otpId: otp._id, email: maskEmail(email) });
+  } catch (err) {
+    console.error('register:', err.message);
+    res.status(500).json({ error: err.message?.includes('Brevo') || err.message?.includes('mail') ? 'Could not send the email code. Please try again in a minute.' : 'Could not create account' });
+  }
+});
+
+// Step 2 of sign up: check the code and create the account
+router.post('/register/verify', async (req, res) => {
+  try {
+    const { otp, error, status } = await verifyOtp(req.body.otpId, req.body.code, 'signup');
+    if (error) return res.status(status).json({ error });
+    const p = otp.payload || {};
+    if (await User.exists({ username: p.username })) return res.status(409).json({ error: 'That username was just taken. Please pick another one.' });
+    if (await User.exists({ email: p.email })) return res.status(409).json({ error: 'An account with this email already exists.' });
+    const user = await User.create({ name: p.name, username: p.username, email: p.email, passwordHash: p.passwordHash, emailVerified: true });
     res.status(201).json({ token: signToken(user._id), user: user.toPublic() });
   } catch (err) {
-    console.error(err);
+    console.error('register/verify:', err.message);
     res.status(500).json({ error: 'Could not create account' });
+  }
+});
+
+// Send the code again (sign up or reset)
+router.post('/otp/resend', async (req, res) => {
+  try {
+    const r = await resendOtp(req.body.otpId);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('otp/resend:', err.message);
+    res.status(500).json({ error: 'Could not send the code. Please try again.' });
+  }
+});
+
+// Forgot password, step 1: email a code to the account's address
+router.post('/forgot', async (req, res) => {
+  try {
+    if (!emailReady()) return res.status(503).json({ error: 'Password reset by email is not set up yet.' });
+    const captchaError = checkCaptcha(req.body.captchaId, req.body.captcha);
+    if (captchaError) return res.status(400).json({ error: captchaError, captcha: true });
+
+    const id = (req.body.identifier || '').trim().toLowerCase();
+    if (!id) return res.status(400).json({ error: 'Enter your username or email' });
+    const user = await User.findOne(id.includes('@') ? { email: id } : { username: id });
+
+    // Same answer whether or not the account exists, so nobody can test which accounts are real
+    const email = user?.email || null;
+    const otp = await startOtp({ purpose: 'reset', email, payload: { userId: user?._id?.toString() || null } });
+    res.json({
+      otpId: otp._id,
+      message: 'If that account has an email address, we sent a 6-digit code to it.',
+      email: email ? maskEmail(email) : null,
+    });
+  } catch (err) {
+    console.error('forgot:', err.message);
+    res.status(500).json({ error: 'Could not send the code. Please try again in a minute.' });
+  }
+});
+
+// Forgot password, step 2: check the code, save the new password, log in
+router.post('/forgot/verify', async (req, res) => {
+  try {
+    const password = req.body.password || '';
+    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    const { otp, error, status } = await verifyOtp(req.body.otpId, req.body.code, 'reset');
+    if (error) return res.status(status).json({ error });
+    const user = otp.payload?.userId ? await User.findById(otp.payload.userId) : null;
+    if (!user) return res.status(400).json({ error: 'Wrong code.' });
+    user.passwordHash = await bcrypt.hash(password, 10);
+    user.emailVerified = true;
+    await user.save();
+    res.json({ token: signToken(user._id), user: user.toPublic() });
+  } catch (err) {
+    console.error('forgot/verify:', err.message);
+    res.status(500).json({ error: 'Could not reset the password' });
   }
 });
 
@@ -66,7 +146,7 @@ router.post('/login', async (req, res) => {
     if (captchaError) return res.status(400).json({ error: captchaError, captcha: true });
 
     const username = (req.body.username || '').trim().toLowerCase();
-    const user = await User.findOne({ username });
+    const user = await User.findOne(username.includes('@') ? { email: username } : { username });
     if (user && !user.passwordHash)
       return res.status(401).json({ error: 'This account uses Google sign-in. Tap "Continue with Google".' });
     if (!user || !(await bcrypt.compare(req.body.password || '', user.passwordHash)))
@@ -79,7 +159,7 @@ router.post('/login', async (req, res) => {
 });
 
 // Tells the app whether Google sign-in is switched on
-router.get('/config', (req, res) => res.json({ googleClientId: GOOGLE_CLIENT_ID || null }));
+router.get('/config', (req, res) => res.json({ googleClientId: GOOGLE_CLIENT_ID || null, emailOtp: emailReady() }));
 
 // Sign in (or sign up) with Google. The browser sends the ID token Google gave it;
 // we check it with Google's keys so nobody can fake it.
@@ -111,6 +191,7 @@ router.post('/google', async (req, res) => {
       });
     }
     if (payload.picture) user.avatarUrl = payload.picture;
+    user.emailVerified = true;
     await user.save();
     res.json({ token: signToken(user._id), user: user.toPublic(), isNew: user.createdAt?.getTime() > Date.now() - 10000 });
   } catch (err) {
