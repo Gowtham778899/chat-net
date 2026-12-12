@@ -90,3 +90,22 @@ export function memberNames(group, myId) {
   const mine = ms.filter((u) => u._id === myId).map(() => 'You');
   return [...ms.filter((u) => u._id !== myId).map((u) => u.name.split(' ')[0]), ...mine].join(', ');
 }
+
+// Make big photos smaller before uploading (keeps uploads fast and the database small)
+export async function shrinkImage(file, max = 1600, quality = 0.85) {
+  if (!file || !/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 900 * 1024) { bmp.close?.(); return file; }
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', quality));
+    return blob && blob.size < file.size ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file;
+  }
+}

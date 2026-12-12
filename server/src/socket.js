@@ -6,6 +6,7 @@ const activity = require('./admin/activity');
 const { blockedBetween } = require('./blocking');
 const Group = require('./models/Group');
 const VoiceNote = require('./models/VoiceNote');
+const Photo = require('./models/Photo');
 const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat, sid } = require('./chat');
 const mongoose = require('mongoose');
 
@@ -216,9 +217,11 @@ module.exports = function setupSocket(io) {
         if (m.type === 'call' || m.type === 'system') return ack({ error: 'This can’t be deleted for everyone.' });
         if (Date.now() - new Date(m.createdAt) > DELETE_WINDOW_MS) return ack({ error: 'Messages older than 2 days can only be deleted for you.' });
         const voiceKey = m.audioUrl && !m.forwarded ? m.audioUrl.split('/').pop() : null;
+        const photoUrl = m.type === 'image' && m.imageUrl?.startsWith('/api/media/photo/') ? m.imageUrl : null;
         m.deleted = true;
         m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.reactions = []; m.replyTo = undefined;
         await m.save();
+        if (photoUrl && !(await Message.exists({ imageUrl: photoUrl }))) Photo.deleteOne({ key: photoUrl.split('/').pop() }).catch(() => {});
         if (voiceKey && !(await Message.exists({ audioUrl: `/api/media/voice/${voiceKey}` }))) VoiceNote.deleteOne({ key: voiceKey }).catch(() => {});
         emitTo(io, m, 'message:patch', patchOf(m));
         ack({ ok: true });

@@ -240,3 +240,10 @@ Passkeys only work on the site where they were created (e.g. `chat-net.onrender.
 - Tap to view: left/right moves between statuses, holding pauses.
 - On your own status you can see "Viewed by". People with blue ticks turned off don't appear there.
 - People you've chatted with, or share a group with, can see your status. Blocked people can't.
+
+## Camera
+
+- Tap 📷 in a chat to take a photo with the front or back camera, add a caption, and send it. The 🖼️ button picks from the gallery instead.
+- The camera is also in Status (📷) and in Profile → photo → Take photo.
+- Chat photos are now stored in MongoDB and resized to 1600 px, so they survive Render restarts. Photos sent before this change were saved on Render's disk and may already be gone.
+- The camera needs HTTPS. Render provides it, and so does localhost.
