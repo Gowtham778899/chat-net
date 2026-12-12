@@ -256,6 +256,17 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     // the server pushes the new message to us via socket ('message:new')
   };
 
+  const sendVoice = async (blob, duration) => {
+    const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+    const form = new FormData();
+    form.append('audio', blob, `voice.${ext}`);
+    form.append('to', peer._id);
+    form.append('duration', String(Math.round(duration)));
+    const { message } = await api('/messages/voice', { method: 'POST', form });
+    setMessages((ms) => (ms.some((m) => m._id === message._id) ? ms : [...ms, message]));
+    bumpConversation(message);
+  };
+
   const sendMedia = (payload) =>
     new Promise((resolve) => {
       if (!socket || !peer) return resolve();
@@ -301,6 +312,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onSendImage={sendImage}
         onSendGif={sendGif}
         onSendSticker={sendSticker}
+        onSendVoice={sendVoice}
         onTyping={sendTyping}
         onCall={(kind) => peer && callApi.startCall(peer, kind)}
         onBack={() => setPeer(null)}

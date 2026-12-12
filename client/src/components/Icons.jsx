@@ -176,3 +176,41 @@ export const CheckIcon = ({ size = 18 }) => (
     <polyline points="20 6 9 17 4 12" />
   </svg>
 );
+
+export const TrashIcon = ({ size = 22 }) => (
+  <svg {...base(size)}>
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6M14 11v6" />
+    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+  </svg>
+);
+
+export const PlayIcon = ({ size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
+);
+
+export const PauseIcon = ({ size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2" /><rect x="13.5" y="4" width="4.5" height="16" rx="1.2" /></svg>
+);
+
+export const SparkleIcon = ({ size = 24 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12 2.5l1.9 5.6a3 3 0 0 0 1.9 1.9l5.7 2-5.7 2a3 3 0 0 0-1.9 1.9L12 21.5l-1.9-5.6a3 3 0 0 0-1.9-1.9L2.5 12l5.7-2a3 3 0 0 0 1.9-1.9z" />
+    <path d="M19 2l.7 2 2 .7-2 .7L19 7.4l-.7-2-2-.7 2-.7z" opacity=".75" />
+  </svg>
+);
+
+export const CopyIcon = ({ size = 16 }) => (
+  <svg {...base(size)}>
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+  </svg>
+);
+
+export const RefreshIcon = ({ size = 16 }) => (
+  <svg {...base(size)}>
+    <polyline points="23 4 23 10 17 10" />
+    <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
+  </svg>
+);

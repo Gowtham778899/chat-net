@@ -16,6 +16,8 @@ A real-time **1-on-1 messaging web app** with **voice and video calls**, in the 
 - **Accurate online / last seen**: online only while the app is open on screen
 - **3D animated network globe** on the login, welcome, call screens and chat list
 - **Voice calls** and **video calls** (WebRTC, peer-to-peer) with ringing, accept/decline, mute, camera on/off and a call timer
+- **Voice messages**: tap the mic, record, send. Playback with a waveform and 1×/1.5×/2× speed (stored in MongoDB, so they survive restarts)
+- **AI message helper** (✨ button, bottom-right of a chat): flirty lines, polite requests, reply ideas, apologies, wishes and formal messages, for a boy or a girl. Tap *Use* to put a line in the typing box or ➤ to send it
 - **Call history** in the chat (completed, missed, declined, with duration)
 - Works on **desktop and phones** (responsive layout)
 
@@ -72,7 +74,17 @@ The server also serves the built React app, so the whole project deploys as **on
 
 ---
 
-## 3. Important notes about calls
+## 3. AI message helper (optional key)
+
+It works without any setup using built-in message ideas. For AI suggestions that read your conversation, add **one** key to `server/.env` and to Render → Environment:
+
+```
+GEMINI_API_KEY=...        # free: https://aistudio.google.com/apikey
+# or
+ANTHROPIC_API_KEY=...     # https://console.anthropic.com
+```
+
+## 4. Important notes about calls
 
 - **Browsers only allow the microphone and camera on `https://` or `localhost`.** If you open the app from another device on your Wi-Fi (`http://192.168.x.x:5173`), calls won't start. Use the deployed HTTPS link to test between a phone and a laptop.
 - Calls first try to connect the two browsers **directly** (free STUN servers). On mobile data and many Wi-Fi networks that is blocked, and the call would stay on "Connecting…". A **TURN server** relays the call in that case. Set one up for free:
