@@ -12,7 +12,7 @@ const otherId = (m, myId) => (m.from === myId ? m.to : m.from);
 
 export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const [socket, setSocket] = useState(null);
-  const [connected, setConnected] = useState(true);
+  const [, setConnected] = useState(true); // connection state (no banner shown)
   const [conversations, setConversations] = useState([]);
   const [peer, setPeer] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -287,7 +287,6 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
 
   return (
     <div className="app">
-      {!connected && <div className="conn-banner">Connecting to Chat Net…</div>}
       <Sidebar
         me={me}
         conversations={conversations}
