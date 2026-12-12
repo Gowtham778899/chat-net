@@ -11,6 +11,17 @@ const { isOnline, isConnected } = require('../presence');
 
 const router = express.Router();
 
+// Muted users (spam or admin action) can't send anything
+async function notMuted(req, res, next) {
+  const me = await User.findById(req.userId).select('mutedUntil').lean();
+  if (me?.mutedUntil && me.mutedUntil > new Date()) {
+    const mins = Math.ceil((me.mutedUntil - Date.now()) / 60000);
+    return res.status(403).json({ error: `You can't send messages for ${mins} more minute${mins === 1 ? '' : 's'}.`, muted: true });
+  }
+  next();
+}
+
+
 const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -94,7 +105,7 @@ router.get('/with/:userId', async (req, res) => {
 });
 
 // Send a photo
-router.post('/image', upload.single('image'), async (req, res) => {
+router.post('/image', notMuted, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Please choose an image file (max 10 MB)' });
   const to = req.body.to;
   if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
@@ -121,7 +132,7 @@ const voiceUpload = multer({
   fileFilter: (req, file, cb) => cb(null, /^(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|m4a|wav)/.test(file.mimetype)),
 });
 
-router.post('/voice', voiceUpload.single('audio'), async (req, res) => {
+router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) => {
   if (!req.file || !req.file.size) return res.status(400).json({ error: 'No recording received' });
   const to = req.body.to;
   if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 // One-time codes for sign up and password reset. MongoDB deletes them automatically when they expire.
 const otpSchema = new mongoose.Schema(
   {
-    purpose: { type: String, enum: ['signup', 'reset'], required: true },
+    purpose: { type: String, enum: ['signup', 'reset', 'admin'], required: true },
     email: { type: String, lowercase: true, trim: true },
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0 },

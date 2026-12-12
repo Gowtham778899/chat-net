@@ -7,6 +7,7 @@ import { BackIcon, SearchIcon, Ticks } from './Icons';
 import Dock from './Dock';
 import CallsPanel from './CallsPanel';
 import ProfilePanel from './ProfilePanel';
+import SupportPanel from './SupportPanel';
 
 function NewChatPanel({ onClose, onPick, online }) {
   const [q, setQ] = useState('');
@@ -56,7 +57,7 @@ function NewChatPanel({ onClose, onPick, online }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate }) {
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey }) {
   const [filter, setFilter] = useState('');
   const [view, setView] = useState('chats'); // chats | new | calls | profile
   const showNew = view === 'new';
@@ -81,8 +82,10 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           callBusy={callBusy}
           refreshKey={callBusy}
         />
+      ) : view === 'support' ? (
+        <SupportPanel onClose={() => setView('profile')} refreshKey={supportKey} />
       ) : view === 'profile' ? (
-        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} />
+        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} />
       ) : showNew ? (
         <NewChatPanel
           online={online}

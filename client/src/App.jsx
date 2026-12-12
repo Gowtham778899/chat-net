@@ -12,7 +12,8 @@ export default function App() {
     api('/auth/me')
       .then((d) => setUser(d.user))
       .catch((err) => {
-        if (err.status === 401) setToken(null);
+        if (err.status === 401 || err.status === 403) setToken(null);
+        if (err.status === 403) alert(err.message);
       })
       .finally(() => setLoading(false));
   }, []);

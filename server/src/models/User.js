@@ -24,6 +24,14 @@ const userSchema = new mongoose.Schema(
       default: () => COLORS[Math.floor(Math.random() * COLORS.length)],
     },
     lastSeen: { type: Date, default: Date.now },
+    // Admin controls
+    banned: { type: Boolean, default: false },
+    bannedReason: { type: String, maxlength: 300 },
+    bannedAt: { type: Date },
+    mutedUntil: { type: Date },
+    tokenVersion: { type: Number, default: 0 }, // bump to log the user out everywhere
+    lastLoginAt: { type: Date },
+    lastIp: { type: String },
   },
   { timestamps: true }
 );

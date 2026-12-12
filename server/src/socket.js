@@ -1,6 +1,8 @@
 const Message = require('./models/Message');
 const User = require('./models/User');
-const { verifyToken } = require('./middleware/auth');
+const { verifyToken, checkUser } = require('./middleware/auth');
+const { scanMessage } = require('./admin/moderation');
+const activity = require('./admin/activity');
 const { addSocket, setActive, removeSocket, isConnected } = require('./presence');
 
 const STICKER_ID = /^[a-z0-9-]{1,30}$/;
@@ -15,9 +17,12 @@ const calls = new Map();
 const userCall = new Map();
 
 module.exports = function setupSocket(io) {
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
-      socket.userId = verifyToken(socket.handshake.auth?.token).id;
+      const payload = verifyToken(socket.handshake.auth?.token);
+      const r = await checkUser(payload);
+      if (!r.ok) return next(new Error(r.banned ? 'banned' : 'unauthorized'));
+      socket.userId = payload.id;
       next();
     } catch {
       next(new Error('unauthorized'));
@@ -53,12 +58,19 @@ module.exports = function setupSocket(io) {
     const wasConnected = isConnected(me);
     const visible = socket.handshake.auth?.active !== false;
     const p = addSocket(me, socket.id, visible);
-    if (!p.before && p.after) socket.broadcast.emit('presence', { userId: me, online: true });
+    if (!p.before && p.after) {
+      socket.broadcast.emit('presence', { userId: me, online: true });
+      activity.wentOnline(me);
+    }
 
     // Tell everyone when I go "away" (app hidden) or come back
     const announce = async ({ before, after }) => {
       if (before === after) return;
-      if (after) return io.emit('presence', { userId: me, online: true });
+      if (after) {
+        activity.wentOnline(me);
+        return io.emit('presence', { userId: me, online: true });
+      }
+      activity.wentOffline(me);
       const lastSeen = new Date();
       await User.updateOne({ _id: me }, { lastSeen }).catch(() => {});
       io.emit('presence', { userId: me, online: false, lastSeen });
@@ -81,6 +93,12 @@ module.exports = function setupSocket(io) {
     socket.on('message:send', async ({ to, text, type = 'text', gif, sticker }, ack = () => {}) => {
       try {
         if (!to) return ack({ error: 'No recipient' });
+        const self = await User.findById(me).select('banned mutedUntil').lean();
+        if (!self || self.banned) return ack({ error: 'Your account has been banned.' });
+        if (self.mutedUntil && self.mutedUntil > new Date()) {
+          const mins = Math.ceil((self.mutedUntil - Date.now()) / 60000);
+          return ack({ error: `You can't send messages for ${mins} more minute${mins === 1 ? '' : 's'}.`, muted: true, until: self.mutedUntil });
+        }
         const data = { from: me, to, type: 'text' };
 
         if (type === 'gif') {
@@ -104,6 +122,7 @@ module.exports = function setupSocket(io) {
         io.to(to).emit('message:new', message);
         socket.to(me).emit('message:new', message); // my other open tabs
         ack({ message });
+        scanMessage(io, message); // safety checks (never blocks sending)
       } catch (err) {
         console.error(err);
         ack({ error: 'Could not send' });

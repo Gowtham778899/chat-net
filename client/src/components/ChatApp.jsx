@@ -10,6 +10,7 @@ import useCall from '../hooks/useCall';
 const otherId = (m, myId) => (m.from === myId ? m.to : m.from);
 
 export default function ChatApp({ me, onLogout, onUserUpdate }) {
+  const [supportKey, setSupportKey] = useState(0); // bumps when support replies
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(true);
   const [conversations, setConversations] = useState([]);
@@ -40,7 +41,14 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     s.on('disconnect', () => setConnected(false));
     s.on('connect_error', (err) => {
       setConnected(false);
-      if (err.message === 'unauthorized') onLogout();
+      if (err.message === 'banned') { alert('Your account has been banned by the Chat Net team.'); onLogout(); }
+      else if (err.message === 'unauthorized') onLogout();
+    });
+    s.on('account:banned', ({ reason } = {}) => { alert(`Your account has been banned${reason ? `: ${reason}` : '.'}`); onLogout(); });
+    s.on('account:logout', () => { alert('You were logged out by the Chat Net team. Please log in again.'); onLogout(); });
+    s.on('account:muted', ({ until, reason } = {}) => {
+      const t = until ? new Date(until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '';
+      alert(`You can't send messages until ${t}.${reason ? `\n${reason}` : ''}`);
     });
     setSocket(s);
     return () => s.disconnect();
@@ -181,7 +189,16 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     socket.on('presence', onPresence);
     socket.on('typing', onTyping);
     socket.on('conversation:read', onConvRead);
+    const onRemoved = ({ _id }) => {
+      setMessages((ms) => ms.map((m) => (m._id === _id ? { ...m, removedByAdmin: true, text: '', type: 'text' } : m)));
+      setConversations((cs) => cs.map((c) => (c.lastMessage?._id === _id ? { ...c, lastMessage: { ...c.lastMessage, removedByAdmin: true } } : c)));
+    };
+    const onSupport = () => setSupportKey((k) => k + 1);
+    socket.on('message:removed', onRemoved);
+    socket.on('support:update', onSupport);
     return () => {
+      socket.off('message:removed', onRemoved);
+      socket.off('support:update', onSupport);
       socket.off('message:new', onNew);
       socket.off('messages:delivered', onDelivered);
       socket.off('messages:read', onRead);
@@ -299,6 +316,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onCall={(user, kind) => callApi.startCall(user, kind)}
         callBusy={!!callApi.call}
         onUserUpdate={onUserUpdate}
+        supportKey={supportKey}
       />
       <ChatWindow
         me={me}

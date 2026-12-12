@@ -53,7 +53,7 @@ function EditableField({ label, value, maxLength, onSave }) {
   );
 }
 
-export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout }) {
+export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSupport }) {
   const update = async (body) => {
     const { user } = await api('/users/me', { method: 'PATCH', body });
     onUserUpdate?.(user);
@@ -77,6 +77,7 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout }) {
           <label>Username</label>
           <div className="profile-value"><span>@{me.username}</span></div>
         </div>
+        <button className="profile-support" onClick={onSupport}>🎧 Help &amp; support<span>Report a problem or ask the Chat Net team</span></button>
         <button className="profile-logout" onClick={onLogout}><LogoutIcon /> Log out</button>
       </div>
     </div>
