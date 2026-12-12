@@ -27,17 +27,13 @@ async function notMuted(req, res, next) {
 const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
+// Chat photos are stored in MongoDB (Render's disk is wiped on every restart)
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname || '').toLowerCase().slice(0, 6) || '.jpg';
-      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
-    },
-  }),
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.mimetype)),
 });
+const Photo = require('../models/Photo');
 
 // Chat list: one row per person / group, with last message and unread count
 router.get('/conversations', async (req, res) => {
@@ -158,15 +154,17 @@ function sendOut(req, message, t) {
 
 // Send a photo
 router.post('/image', notMuted, upload.single('image'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Please choose an image file (max 10 MB)' });
+  if (!req.file) return res.status(400).json({ error: 'Please choose a photo (max 8 MB)' });
   const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
-  if (t.error) { fs.unlink(req.file.path, () => {}); return res.status(t.blocked ? 403 : 400).json({ error: t.error }); }
+  if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });
+  const key = crypto.randomBytes(16).toString('hex');
+  await Photo.create({ key, owner: req.userId, mime: req.file.mimetype, data: req.file.buffer });
 
   const message = await Message.create({
     from: req.userId,
     ...(t.group ? { group: t.group } : { to: t.to }),
     type: 'image',
-    imageUrl: `/uploads/${req.file.filename}`,
+    imageUrl: `/api/media/photo/${key}`,
     text: (req.body.caption || '').slice(0, 1000),
     status: t.group || isConnected(t.to) ? 'delivered' : 'sent',
   });

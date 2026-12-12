@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
+import Camera from './Camera';
 import { api, fileUrl } from '../api';
 import { listTime, timeOf } from '../utils';
 import { BackIcon, CloseIcon, EditIcon, SendIcon, TrashIcon } from './Icons';
@@ -166,6 +167,7 @@ export default function StatusPanel({ me, onClose, refreshKey, onSeenAll }) {
   const [error, setError] = useState('');
   const [compose, setCompose] = useState(null); // 'text' | File
   const [open, setOpen] = useState(null); // { who: 'mine' } | { idx }
+  const [camera, setCamera] = useState(false);
   const fileRef = useRef(null);
   const load = useCallback(() => api('/status').then(setData).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load, refreshKey]);
@@ -196,7 +198,7 @@ export default function StatusPanel({ me, onClose, refreshKey, onSeenAll }) {
       <div className="list status-list">
         {error && <div className="auth-error acc-pad">{error}</div>}
         <div className="row my-status">
-          <button className="my-status-main" onClick={() => (data?.mine.length ? setOpen({ who: 'mine' }) : fileRef.current?.click())}>
+          <button className="my-status-main" onClick={() => (data?.mine.length ? setOpen({ who: 'mine' }) : setCamera(true))}>
             {data?.mine.length ? (
               <Ring count={data.mine.length} seenCount={data.mine.length}><Avatar user={me} size={46} /></Ring>
             ) : (
@@ -209,7 +211,7 @@ export default function StatusPanel({ me, onClose, refreshKey, onSeenAll }) {
           </button>
           <div className="status-add">
             <button className="icon-btn" onClick={() => setCompose('text')} aria-label="Text status" title="Text status"><EditIcon size={18} /></button>
-            <button className="icon-btn" onClick={() => fileRef.current?.click()} aria-label="Photo status" title="Photo status">📷</button>
+            <button className="icon-btn" onClick={() => setCamera(true)} aria-label="Camera status" title="Camera">📷</button>
           </div>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (f.size > 5 * 1024 * 1024) alert('Please pick a photo under 5 MB.'); else setCompose(f); } }} />
         </div>
@@ -235,6 +237,21 @@ export default function StatusPanel({ me, onClose, refreshKey, onSeenAll }) {
       </div>
 
       {createPortal(<>
+      {camera && (
+        <Camera
+          title="New status"
+          sendLabel="Post status"
+          onClose={() => setCamera(false)}
+          onDone={async (file, caption) => {
+            const form = new FormData();
+            form.append('photo', file);
+            if (caption) form.append('text', caption);
+            await api('/status', { method: 'POST', form });
+            setCamera(false);
+            load();
+          }}
+        />
+      )}
       {compose === 'text' && <TextComposer onClose={() => setCompose(null)} onPosted={posted} />}
       {compose instanceof File && <PhotoComposer file={compose} onClose={() => setCompose(null)} onPosted={posted} />}
       {open?.who === 'mine' && data?.mine.length > 0 && (

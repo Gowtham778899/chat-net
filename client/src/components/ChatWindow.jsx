@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import Avatar from './Avatar';
 import Bubble from './MessageBubble';
 import GroupInfo from './GroupInfo';
+import Camera from './Camera';
 import { ForwardDialog, MessageMenu, ReactionsSheet } from './ChatDialogs';
 import Background3D from './Background3D';
 import Logo3D from './Logo3D';
@@ -10,8 +11,8 @@ import { api } from '../api';
 import AIAgent from './AIAgent';
 import ReportDialog from './ReportDialog';
 import useVoiceRecorder, { MAX_SECONDS } from '../hooks/useVoiceRecorder';
-import { dayLabel, formatDuration, lastSeenText, memberNames, nameColor } from '../utils';
-import { AttachIcon, BackIcon, ChevronIcon, CloseIcon, EditIcon, MicIcon, PhoneIcon, ReplyIcon, SearchIcon, SendIcon, SmileIcon, TrashIcon, VideoIcon } from './Icons';
+import { dayLabel, formatDuration, lastSeenText, memberNames, nameColor, shrinkImage } from '../utils';
+import { AttachIcon, CameraIcon, BackIcon, ChevronIcon, CloseIcon, EditIcon, MicIcon, PhoneIcon, ReplyIcon, SearchIcon, SendIcon, SmileIcon, TrashIcon, VideoIcon } from './Icons';
 
 export default function ChatWindow({ me, peer, messages, loading, online, onlineMap = {}, typing, conversations = [], jumpTo, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate, actions, onOpenChat, onGroupUpdate, onLeftGroup }) {
   const isGroup = !!peer?.isGroup;
@@ -21,6 +22,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
   const [info, setInfo] = useState(false);
+  const [camera, setCamera] = useState(false);
   const [search, setSearch] = useState(null); // { q, idx }
   const [flashId, setFlashId] = useState(null);
   // Everyone we might need a name / photo for
@@ -215,7 +217,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
     if (!file) return;
     setUploading(true);
     try {
-      await onSendImage(file, text.trim());
+      await onSendImage(await shrinkImage(file), text.trim());
       setText('');
     } catch (err) {
       alert(err.message);
@@ -410,6 +412,9 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
               <AttachIcon />
             </button>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
+            {!text.trim() && !editing && <button type="button" className="icon-btn cam-open" onClick={() => { setPicker(false); stopTyping(); setCamera(true); }} disabled={uploading} aria-label="Camera" title="Camera">
+              <CameraIcon />
+            </button>}
             <input
               ref={inputRef}
               className="composer-input"
@@ -431,6 +436,13 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
       </form>
       )}
 
+      {camera && (
+        <Camera
+          title={`Send to ${peer.name}`}
+          onClose={() => setCamera(false)}
+          onDone={async (file, caption) => { await onSendImage(file, caption); setCamera(false); }}
+        />
+      )}
       {menu && (
         <MessageMenu
           m={menu.m} anchor={menu.anchor} me={me}

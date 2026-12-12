@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import PhotoCropper from './PhotoCropper';
+import Camera from './Camera';
 import { BlockedPanel, PrivacyPanel, SecurityPanel } from './AccountPanels';
 import Avatar from './Avatar';
 import { api } from '../api';
@@ -59,6 +60,7 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
   const [sub, setSub] = useState(null); // privacy | blocked | security
   const [file, setFile] = useState(null);
   const [menu, setMenu] = useState(false);
+  const [camera, setCamera] = useState(false);
   const [photoErr, setPhotoErr] = useState('');
   const fileRef = useRef(null);
 
@@ -107,7 +109,8 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
             <button className="avatar-cam" onClick={() => setMenu((m) => !m)} aria-label="Change profile photo">📷</button>
             {menu && (
               <div className="avatar-menu">
-                <button onClick={() => { setMenu(false); fileRef.current?.click(); }}>{me.avatarUrl ? 'Change photo' : 'Upload photo'}</button>
+                <button onClick={() => { setMenu(false); setCamera(true); }}>📷 Take photo</button>
+                <button onClick={() => { setMenu(false); fileRef.current?.click(); }}>🖼️ {me.avatarUrl ? 'Choose new photo' : 'Choose from gallery'}</button>
                 {me.avatarUrl && <button className="danger" onClick={removePhoto}>Remove photo</button>}
               </div>
             )}
@@ -134,6 +137,7 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
         </div>
         <button className="profile-logout" onClick={onLogout}><LogoutIcon /> Log out</button>
       </div>
+      {camera && <Camera title="Profile photo" withCaption={false} sendLabel="Use photo" onClose={() => setCamera(false)} onDone={async (f) => { setCamera(false); setFile(f); }} />}
       {file && <PhotoCropper file={file} onCancel={() => setFile(null)} onSave={uploadPhoto} />}
     </div>
   );
