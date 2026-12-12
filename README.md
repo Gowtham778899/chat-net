@@ -9,6 +9,8 @@ A real-time **1-on-1 messaging web app** with **voice and video calls**, in the 
 - **Login and sign-up** with a username and password (passwords hashed with bcrypt, JWT sessions)
 - **Email OTP**: a 6-digit code verifies your email when you sign up, and lets you reset a forgotten password
 - **Captcha** on log in, sign up and password reset
+- **Admin site** at `/admin`: dashboard, users (ban / mute / log out / delete), read chats, message search, automatic safety flags with live pop-ups, reports, support tickets, online hours, activity log, admin team with roles
+- **Report a user** and **Help & support** inside the app
 - **Continue with Google** sign-in (uses your Google name and photo)
 - **1-on-1 chats** with a chat list, last message preview, unread badges and search
 - **Real-time messages** over Socket.io
@@ -118,7 +120,22 @@ On your laptop you can use the same two lines in `server/.env`, or a Gmail app p
 
 Until one of these is set, sign up works without a code and "Forgot password?" is hidden.
 
-## 6. Important notes about calls
+## 6. Admin site (`/admin`)
+
+1. On Render → Environment add:
+   ```
+   ADMIN_EMAIL=you@gmail.com
+   ADMIN_PASSWORD=Something#Strong2026     (10+ chars, letter, number, symbol)
+   ```
+   When the server starts with no admins, it creates you as the **owner**. After your first login, delete `ADMIN_PASSWORD` from Render (it's never used again).
+2. Open **https://chat-net.onrender.com/admin** → email + password + captcha → 6-digit code sent to your email.
+3. In **Admin team** you can add **moderators** (review users, chats, flags, reports, tickets) and **admins** (also delete accounts). They get a temporary password and must change it.
+
+**Security:** captcha + email code on every login; 5 wrong passwords lock the account for 15 minutes; sessions last 2 hours, end when the tab closes and after 30 minutes idle; disabling an admin or changing a password logs them out everywhere; every action — including reading a chat or searching messages — is written to the activity log with the admin's email and IP.
+
+**Safety flags** are automatic warnings (terrorism, violence, scams, abuse, adult content, spam). They pop up live on the admin site; a person decides what to do. The only automatic action is a 10-minute mute for someone flooding messages.
+
+## 7. Important notes about calls
 
 - **Browsers only allow the microphone and camera on `https://` or `localhost`.** If you open the app from another device on your Wi-Fi (`http://192.168.x.x:5173`), calls won't start. Use the deployed HTTPS link to test between a phone and a laptop.
 - Calls first try to connect the two browsers **directly** (free STUN servers). On mobile data and many Wi-Fi networks that is blocked, and the call would stay on "Connecting…". A **TURN server** relays the call in that case. Set one up for free:

@@ -1,0 +1,388 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const Message = require('../models/Message');
+const Admin = require('../models/Admin');
+const AuditLog = require('../models/AuditLog');
+const Ticket = require('../models/Ticket');
+const Report = require('../models/Report');
+const Flag = require('../models/Flag');
+const Activity = require('../models/Activity');
+const VoiceNote = require('../models/VoiceNote');
+const Otp = require('../models/Otp');
+const { isOnline, listOnline, connectedCount } = require('../presence');
+const { requireAdmin, requireRole, audit } = require('./auth');
+const { strongPassword } = require('./loginRoutes');
+const { dayKey } = require('./activity');
+
+const router = express.Router();
+router.use(requireAdmin);
+
+const oid = (id) => (mongoose.isValidObjectId(id) ? new mongoose.Types.ObjectId(String(id)) : null);
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const page = (req, def = 25) => {
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || def));
+  const p = Math.max(1, Number(req.query.page) || 1);
+  return { limit, skip: (p - 1) * limit, page: p };
+};
+const userCard = (u) => u && ({
+  _id: String(u._id), name: u.name, username: u.username, email: u.email, avatarColor: u.avatarColor, avatarUrl: u.avatarUrl,
+  banned: !!u.banned, bannedReason: u.bannedReason, mutedUntil: u.mutedUntil && u.mutedUntil > new Date() ? u.mutedUntil : null,
+  emailVerified: !!u.emailVerified, google: !!u.googleId, createdAt: u.createdAt, lastSeen: u.lastSeen,
+  lastLoginAt: u.lastLoginAt, lastIp: u.lastIp, online: isOnline(u._id),
+});
+const USER_FIELDS = 'name username email avatarColor avatarUrl banned bannedReason mutedUntil emailVerified googleId createdAt lastSeen lastLoginAt lastIp';
+const days = (n) => Array.from({ length: n }, (_, i) => dayKey(Date.now() - (n - 1 - i) * 86400000));
+const startOfDayIST = (key) => new Date(`${key}T00:00:00+05:30`);
+
+// ---------- Dashboard ----------
+router.get('/stats', async (req, res) => {
+  const today = dayKey();
+  const d14 = days(14);
+  const since14 = startOfDayIST(d14[0]);
+  const since7 = new Date(Date.now() - 7 * 86400000);
+  const todayStart = startOfDayIST(today);
+  const tz = '+05:30';
+  const [users, newToday, new7, banned, msgsToday, msgs7, callsToday, openTickets, openReports, openFlags, highFlags,
+    msgDaily, signupDaily, hoursDaily, flagKinds, topSenders] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({ createdAt: { $gte: todayStart } }),
+    User.countDocuments({ createdAt: { $gte: since7 } }),
+    User.countDocuments({ banned: true }),
+    Message.countDocuments({ createdAt: { $gte: todayStart } }),
+    Message.countDocuments({ createdAt: { $gte: since7 } }),
+    Message.countDocuments({ type: 'call', createdAt: { $gte: todayStart } }),
+    Ticket.countDocuments({ status: { $ne: 'closed' } }),
+    Report.countDocuments({ status: { $in: ['open', 'reviewing'] } }),
+    Flag.countDocuments({ status: 'open' }),
+    Flag.countDocuments({ status: 'open', severity: 'high' }),
+    Message.aggregate([{ $match: { createdAt: { $gte: since14 } } }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: tz } }, n: { $sum: 1 } } }]),
+    User.aggregate([{ $match: { createdAt: { $gte: since14 } } }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: tz } }, n: { $sum: 1 } } }]),
+    Activity.aggregate([{ $match: { day: { $gte: d14[0] } } }, { $group: { _id: '$day', s: { $sum: '$seconds' }, u: { $sum: 1 } } }]),
+    Flag.aggregate([{ $match: { createdAt: { $gte: since7 } } }, { $group: { _id: '$kind', n: { $sum: 1 } } }]),
+    Message.aggregate([{ $match: { createdAt: { $gte: since7 } } }, { $group: { _id: '$from', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 5 },
+      { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u' } }, { $unwind: '$u' }]),
+  ]);
+  const map = (arr, key = 'n') => Object.fromEntries(arr.map((x) => [x._id, x[key]]));
+  const m = map(msgDaily), s = map(signupDaily), h = map(hoursDaily, 's'), au = map(hoursDaily, 'u');
+  res.json({
+    totals: { users, newToday, new7, banned, onlineNow: listOnline().length, connected: connectedCount(), msgsToday, msgs7, callsToday, openTickets, openReports, openFlags, highFlags },
+    daily: d14.map((d) => ({ day: d, messages: m[d] || 0, signups: s[d] || 0, hours: +((h[d] || 0) / 3600).toFixed(1), activeUsers: au[d] || 0 })),
+    flagKinds: map(flagKinds),
+    topSenders: topSenders.map((t) => ({ user: userCard(t.u), messages: t.n })),
+  });
+});
+
+router.get('/online', async (req, res) => {
+  const ids = listOnline().map(oid).filter(Boolean);
+  const users = await User.find({ _id: { $in: ids } }).select(USER_FIELDS).lean();
+  const today = await Activity.find({ user: { $in: ids }, day: dayKey() }).lean();
+  const secs = Object.fromEntries(today.map((a) => [String(a.user), a.seconds]));
+  res.json({ users: users.map((u) => ({ ...userCard(u), todaySeconds: secs[String(u._id)] || 0 })) });
+});
+
+// ---------- Users ----------
+router.get('/users', async (req, res) => {
+  const { limit, skip, page: p } = page(req);
+  const q = String(req.query.q || '').trim();
+  const filter = {};
+  if (q) {
+    const re = new RegExp(escapeRe(q), 'i');
+    filter.$or = [{ name: re }, { username: re }, { email: re }];
+    if (oid(q)) filter.$or.push({ _id: oid(q) });
+  }
+  const f = req.query.filter;
+  if (f === 'banned') filter.banned = true;
+  if (f === 'muted') filter.mutedUntil = { $gt: new Date() };
+  if (f === 'new') filter.createdAt = { $gte: new Date(Date.now() - 7 * 86400000) };
+  if (f === 'online') filter._id = { $in: listOnline().map(oid).filter(Boolean) };
+  const sort = req.query.sort === 'lastSeen' ? { lastSeen: -1 } : { createdAt: -1 };
+  const [list, total] = await Promise.all([User.find(filter).select(USER_FIELDS).sort(sort).skip(skip).limit(limit).lean(), User.countDocuments(filter)]);
+  const ids = list.map((u) => u._id);
+  const [sent, flags, reports] = await Promise.all([
+    Message.aggregate([{ $match: { from: { $in: ids } } }, { $group: { _id: '$from', n: { $sum: 1 } } }]),
+    Flag.aggregate([{ $match: { user: { $in: ids }, status: 'open' } }, { $group: { _id: '$user', n: { $sum: 1 } } }]),
+    Report.aggregate([{ $match: { reported: { $in: ids }, status: { $in: ['open', 'reviewing'] } } }, { $group: { _id: '$reported', n: { $sum: 1 } } }]),
+  ]);
+  const by = (a) => Object.fromEntries(a.map((x) => [String(x._id), x.n]));
+  const S = by(sent), F = by(flags), R = by(reports);
+  res.json({ total, page: p, pages: Math.ceil(total / limit), users: list.map((u) => ({ ...userCard(u), messages: S[u._id] || 0, openFlags: F[u._id] || 0, openReports: R[u._id] || 0 })) });
+});
+
+router.get('/users/:id', async (req, res) => {
+  const id = oid(req.params.id);
+  const u = id && (await User.findById(id).select(USER_FIELDS + ' about').lean());
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  const d30 = days(30);
+  const [sent, received, partners, act, flags, reportsAgainst, reportsBy, tickets] = await Promise.all([
+    Message.countDocuments({ from: id }),
+    Message.countDocuments({ to: id }),
+    Message.aggregate([{ $match: { $or: [{ from: id }, { to: id }] } }, { $project: { other: { $cond: [{ $eq: ['$from', id] }, '$to', '$from'] } } }, { $group: { _id: '$other' } }, { $count: 'n' }]),
+    Activity.find({ user: id, day: { $gte: d30[0] } }).lean(),
+    Flag.find({ user: id }).sort({ createdAt: -1 }).limit(20).lean(),
+    Report.find({ reported: id }).sort({ createdAt: -1 }).limit(20).populate('reporter', 'name username').lean(),
+    Report.countDocuments({ reporter: id }),
+    Ticket.find({ user: id }).sort({ lastActivity: -1 }).limit(10).select('subject status priority lastActivity').lean(),
+  ]);
+  const a = Object.fromEntries(act.map((x) => [x.day, x]));
+  const activity = d30.map((d) => ({ day: d, hours: +(((a[d]?.seconds) || 0) / 3600).toFixed(2), sessions: a[d]?.sessions || 0 }));
+  await audit(req, 'view_user', 'user', id);
+  res.json({
+    user: { ...userCard(u), about: u.about },
+    stats: { sent, received, contacts: partners[0]?.n || 0, reportsBy, hours30: +activity.reduce((s, x) => s + x.hours, 0).toFixed(1), hours7: +activity.slice(-7).reduce((s, x) => s + x.hours, 0).toFixed(1) },
+    activity, flags, reportsAgainst, tickets,
+  });
+});
+
+router.get('/users/:id/conversations', async (req, res) => {
+  const id = oid(req.params.id);
+  if (!id) return res.status(404).json({ error: 'User not found' });
+  const convs = await Message.aggregate([
+    { $match: { $or: [{ from: id }, { to: id }] } },
+    { $sort: { createdAt: -1 } },
+    { $group: { _id: { $cond: [{ $eq: ['$from', id] }, '$to', '$from'] }, last: { $first: '$$ROOT' }, count: { $sum: 1 } } },
+    { $sort: { 'last.createdAt': -1 } }, { $limit: 200 },
+    { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u' } }, { $unwind: '$u' },
+  ]);
+  res.json({ conversations: convs.map((c) => ({ user: userCard(c.u), count: c.count, last: c.last })) });
+});
+
+// ---- account actions ----
+const target = async (req, res) => {
+  const u = oid(req.params.id) && (await User.findById(req.params.id));
+  if (!u) res.status(404).json({ error: 'User not found' });
+  return u;
+};
+const kick = (req, userId, event, data) => {
+  const io = req.app.get('io');
+  io.to(String(userId)).emit(event, data);
+  setTimeout(() => io.in(String(userId)).disconnectSockets(true), 300);
+};
+
+router.post('/users/:id/ban', async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  const reason = String(req.body.reason || '').trim().slice(0, 300);
+  if (!reason) return res.status(400).json({ error: 'Please write a reason (the user will see it).' });
+  u.banned = true; u.bannedReason = reason; u.bannedAt = new Date(); u.tokenVersion = (u.tokenVersion || 0) + 1;
+  await u.save();
+  kick(req, u._id, 'account:banned', { reason });
+  await audit(req, 'ban_user', 'user', u._id, { reason, username: u.username });
+  res.json({ ok: true });
+});
+router.post('/users/:id/unban', async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  u.banned = false; u.bannedReason = undefined; u.bannedAt = undefined;
+  await u.save();
+  await audit(req, 'unban_user', 'user', u._id, { username: u.username });
+  res.json({ ok: true });
+});
+router.post('/users/:id/mute', async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  const minutes = Math.min(60 * 24 * 30, Math.max(1, Number(req.body.minutes) || 60));
+  u.mutedUntil = new Date(Date.now() + minutes * 60000);
+  await u.save();
+  req.app.get('io').to(String(u._id)).emit('account:muted', { until: u.mutedUntil, reason: String(req.body.reason || '').slice(0, 200) });
+  await audit(req, 'mute_user', 'user', u._id, { minutes, reason: req.body.reason, username: u.username });
+  res.json({ ok: true, mutedUntil: u.mutedUntil });
+});
+router.post('/users/:id/unmute', async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  u.mutedUntil = undefined;
+  await u.save();
+  await audit(req, 'unmute_user', 'user', u._id, { username: u.username });
+  res.json({ ok: true });
+});
+router.post('/users/:id/logout', async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  u.tokenVersion = (u.tokenVersion || 0) + 1;
+  await u.save();
+  kick(req, u._id, 'account:logout', {});
+  await audit(req, 'force_logout_user', 'user', u._id, { username: u.username });
+  res.json({ ok: true });
+});
+router.delete('/users/:id', requireRole('admin'), async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  if (String(req.body?.confirm || '').toLowerCase() !== u.username) return res.status(400).json({ error: `Type the username "${u.username}" to confirm.` });
+  kick(req, u._id, 'account:banned', { reason: 'Account deleted' });
+  const [msgs] = await Promise.all([
+    Message.deleteMany({ $or: [{ from: u._id }, { to: u._id }] }),
+    VoiceNote.deleteMany({ owner: u._id }),
+    Activity.deleteMany({ user: u._id }),
+    Ticket.deleteMany({ user: u._id }),
+    Otp.deleteMany({ email: u.email }).catch(() => {}),
+  ]);
+  await User.deleteOne({ _id: u._id });
+  await audit(req, 'delete_user', 'user', u._id, { username: u.username, email: u.email, messagesDeleted: msgs.deletedCount });
+  res.json({ ok: true });
+});
+
+// ---------- Chats ----------
+router.get('/chats/:a/:b', async (req, res) => {
+  const a = oid(req.params.a), b = oid(req.params.b);
+  if (!a || !b) return res.status(400).json({ error: 'Bad users' });
+  const filter = { $or: [{ from: a, to: b }, { from: b, to: a }] };
+  if (req.query.before) filter.createdAt = { $lt: new Date(req.query.before) };
+  const limit = Math.min(200, Number(req.query.limit) || 100);
+  const [msgs, users] = await Promise.all([
+    Message.find(filter).sort({ createdAt: -1 }).limit(limit).lean(),
+    User.find({ _id: { $in: [a, b] } }).select(USER_FIELDS).lean(),
+  ]);
+  if (!req.query.before) await audit(req, 'view_chat', 'chat', `${a}:${b}`, { users: users.map((u) => u.username) });
+  res.json({ users: users.map(userCard), messages: msgs.reverse(), more: msgs.length === limit });
+});
+
+router.get('/messages/search', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.status(400).json({ error: 'Type at least 2 characters.' });
+  const { limit, skip } = page(req, 30);
+  const filter = { type: 'text', text: new RegExp(escapeRe(q), 'i') };
+  const [msgs, total] = await Promise.all([
+    Message.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('from', USER_FIELDS).populate('to', USER_FIELDS).lean(),
+    Message.countDocuments(filter),
+  ]);
+  await audit(req, 'search_messages', 'message', null, { q, results: total });
+  res.json({ total, messages: msgs.map((m) => ({ ...m, from: userCard(m.from), to: userCard(m.to) })) });
+});
+
+router.delete('/messages/:id', async (req, res) => {
+  const m = oid(req.params.id) && (await Message.findById(req.params.id));
+  if (!m) return res.status(404).json({ error: 'Message not found' });
+  const before = m.text;
+  m.removedByAdmin = true; m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.type = 'text';
+  await m.save();
+  req.app.get('io').to(String(m.from)).to(String(m.to)).emit('message:removed', { _id: String(m._id) });
+  await audit(req, 'remove_message', 'message', m._id, { text: before?.slice(0, 300), from: String(m.from), to: String(m.to) });
+  res.json({ ok: true });
+});
+
+// ---------- Flags ----------
+router.get('/flags', async (req, res) => {
+  const { limit, skip } = page(req, 30);
+  const filter = {};
+  if (req.query.status && req.query.status !== 'all') filter.status = req.query.status;
+  if (req.query.kind) filter.kind = req.query.kind;
+  const [flags, total] = await Promise.all([
+    Flag.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('user', USER_FIELDS).populate('to', USER_FIELDS).lean(),
+    Flag.countDocuments(filter),
+  ]);
+  res.json({ total, flags: flags.map((f) => ({ ...f, user: userCard(f.user), to: userCard(f.to) })) });
+});
+router.patch('/flags/:id', async (req, res) => {
+  const status = ['open', 'reviewed', 'dismissed'].includes(req.body.status) ? req.body.status : null;
+  if (!status) return res.status(400).json({ error: 'Bad status' });
+  const f = await Flag.findByIdAndUpdate(req.params.id, { status, note: String(req.body.note || '').slice(0, 500), handledBy: req.admin._id }, { new: true });
+  if (!f) return res.status(404).json({ error: 'Not found' });
+  await audit(req, `flag_${status}`, 'flag', f._id, { kind: f.kind, note: req.body.note });
+  res.json({ ok: true });
+});
+
+// ---------- Reports ----------
+router.get('/reports', async (req, res) => {
+  const { limit, skip } = page(req, 30);
+  const filter = {};
+  if (req.query.status && req.query.status !== 'all') filter.status = req.query.status;
+  const [reports, total] = await Promise.all([
+    Report.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('reporter', USER_FIELDS).populate('reported', USER_FIELDS).populate('message').populate('handledBy', 'name email').lean(),
+    Report.countDocuments(filter),
+  ]);
+  res.json({ total, reports: reports.map((r) => ({ ...r, reporter: userCard(r.reporter), reported: userCard(r.reported) })) });
+});
+router.patch('/reports/:id', async (req, res) => {
+  const status = ['open', 'reviewing', 'resolved', 'dismissed'].includes(req.body.status) ? req.body.status : null;
+  if (!status) return res.status(400).json({ error: 'Bad status' });
+  const r = await Report.findByIdAndUpdate(req.params.id, { status, resolution: String(req.body.resolution || '').slice(0, 500), handledBy: req.admin._id }, { new: true });
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  await audit(req, `report_${status}`, 'report', r._id, { resolution: req.body.resolution });
+  res.json({ ok: true });
+});
+
+// ---------- Support tickets ----------
+router.get('/tickets', async (req, res) => {
+  const { limit, skip } = page(req, 30);
+  const filter = {};
+  if (req.query.status && req.query.status !== 'all') filter.status = req.query.status;
+  if (req.query.q) filter.subject = new RegExp(escapeRe(req.query.q), 'i');
+  const [tickets, total] = await Promise.all([
+    Ticket.find(filter).sort({ lastActivity: -1 }).skip(skip).limit(limit).populate('user', USER_FIELDS).lean(),
+    Ticket.countDocuments(filter),
+  ]);
+  res.json({ total, tickets: tickets.map((t) => ({ ...t, user: userCard(t.user), messages: undefined, count: t.messages.length, lastFrom: t.messages.at(-1)?.from })) });
+});
+router.get('/tickets/:id', async (req, res) => {
+  const t = oid(req.params.id) && (await Ticket.findById(req.params.id).populate('user', USER_FIELDS).lean());
+  if (!t) return res.status(404).json({ error: 'Ticket not found' });
+  res.json({ ticket: { ...t, user: userCard(t.user) } });
+});
+router.post('/tickets/:id/reply', async (req, res) => {
+  const text = String(req.body.text || '').trim().slice(0, 4000);
+  if (!text) return res.status(400).json({ error: 'Write a reply first.' });
+  const t = await Ticket.findById(req.params.id);
+  if (!t) return res.status(404).json({ error: 'Ticket not found' });
+  t.messages.push({ from: 'admin', adminName: req.admin.name, text });
+  t.status = ['open', 'pending', 'closed'].includes(req.body.status) ? req.body.status : 'pending';
+  t.unreadForUser = true;
+  t.lastActivity = new Date();
+  await t.save();
+  req.app.get('io').to(String(t.user)).emit('support:update', { ticketId: String(t._id), status: t.status });
+  await audit(req, 'ticket_reply', 'ticket', t._id, { status: t.status });
+  res.json({ ok: true });
+});
+router.patch('/tickets/:id', async (req, res) => {
+  const update = {};
+  if (['open', 'pending', 'closed'].includes(req.body.status)) update.status = req.body.status;
+  if (['low', 'normal', 'high', 'urgent'].includes(req.body.priority)) update.priority = req.body.priority;
+  const t = await Ticket.findByIdAndUpdate(req.params.id, update, { new: true });
+  if (!t) return res.status(404).json({ error: 'Ticket not found' });
+  if (update.status) req.app.get('io').to(String(t.user)).emit('support:update', { ticketId: String(t._id), status: t.status });
+  await audit(req, 'ticket_update', 'ticket', t._id, update);
+  res.json({ ok: true });
+});
+
+// ---------- Activity log ----------
+router.get('/audit', async (req, res) => {
+  const { limit, skip } = page(req, 50);
+  const filter = {};
+  if (req.query.action) filter.action = req.query.action;
+  if (req.query.admin) filter.adminEmail = String(req.query.admin).toLowerCase();
+  const [logs, total] = await Promise.all([AuditLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(), AuditLog.countDocuments(filter)]);
+  res.json({ total, logs });
+});
+
+// ---------- Admin team (owner manages) ----------
+router.get('/admins', requireRole('admin'), async (req, res) => {
+  res.json({ admins: (await Admin.find().sort({ createdAt: 1 })).map((a) => a.toPublic()) });
+});
+router.post('/admins', requireRole('owner'), async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  const role = ['admin', 'moderator'].includes(req.body.role) ? req.body.role : 'moderator';
+  const password = String(req.body.password || '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !name) return res.status(400).json({ error: 'Enter a name and a valid email.' });
+  if (!strongPassword(password)) return res.status(400).json({ error: 'Temporary password needs 10+ characters with a letter, a number and a symbol.' });
+  if (await Admin.exists({ email })) return res.status(409).json({ error: 'That email is already an admin.' });
+  const a = await Admin.create({ email, name, role, passwordHash: await bcrypt.hash(password, 12), mustChangePassword: true });
+  await audit(req, 'admin_created', 'admin', a._id, { email, role });
+  res.status(201).json({ admin: a.toPublic() });
+});
+router.patch('/admins/:id', requireRole('owner'), async (req, res) => {
+  const a = oid(req.params.id) && (await Admin.findById(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Admin not found' });
+  if (String(a._id) === String(req.admin._id)) return res.status(400).json({ error: "You can't change your own role or disable yourself." });
+  const changes = {};
+  if (['owner', 'admin', 'moderator'].includes(req.body.role)) { a.role = req.body.role; changes.role = a.role; }
+  if (typeof req.body.active === 'boolean') { a.active = req.body.active; changes.active = a.active; a.sessionVersion += 1; }
+  await a.save();
+  await audit(req, 'admin_updated', 'admin', a._id, { email: a.email, ...changes });
+  res.json({ admin: a.toPublic() });
+});
+router.post('/admins/:id/logout', requireRole('owner'), async (req, res) => {
+  const a = oid(req.params.id) && (await Admin.findById(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Admin not found' });
+  a.sessionVersion += 1;
+  await a.save();
+  await audit(req, 'admin_force_logout', 'admin', a._id, { email: a.email });
+  res.json({ ok: true });
+});
+
+module.exports = router;

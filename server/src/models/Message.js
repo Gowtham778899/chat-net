@@ -10,6 +10,7 @@ const messageSchema = new mongoose.Schema(
     audioUrl: { type: String }, // voice message
     media: { width: Number, height: Number, duration: Number },
     sticker: { type: String },
+    removedByAdmin: { type: Boolean, default: false },
     call: {
       kind: { type: String, enum: ['voice', 'video'] },
       status: { type: String, enum: ['completed', 'missed', 'declined'] },

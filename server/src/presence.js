@@ -47,4 +47,10 @@ function removeSocket(userId, socketId) {
   return { before, after: isOnline(id), stillConnected: users.has(id) };
 }
 
-module.exports = { addSocket, setActive, removeSocket, isOnline, isConnected };
+// For the admin dashboard
+function listOnline() {
+  return [...users.entries()].filter(([, s]) => anyActive(s)).map(([id]) => id);
+}
+const connectedCount = () => users.size;
+
+module.exports = { addSocket, setActive, removeSocket, isOnline, isConnected, listOnline, connectedCount };

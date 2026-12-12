@@ -57,7 +57,7 @@ router.post('/register', async (req, res) => {
     // Email not set up on the server yet → create the account straight away
     if (!emailReady()) {
       const user = await User.create({ name, username, email, passwordHash });
-      return res.status(201).json({ token: signToken(user._id), user: user.toPublic() });
+      return res.status(201).json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toPublic() });
     }
 
     const otp = await startOtp({ purpose: 'signup', email, payload: { name, username, email, passwordHash } });
@@ -77,7 +77,7 @@ router.post('/register/verify', async (req, res) => {
     if (await User.exists({ username: p.username })) return res.status(409).json({ error: 'That username was just taken. Please pick another one.' });
     if (await User.exists({ email: p.email })) return res.status(409).json({ error: 'An account with this email already exists.' });
     const user = await User.create({ name: p.name, username: p.username, email: p.email, passwordHash: p.passwordHash, emailVerified: true });
-    res.status(201).json({ token: signToken(user._id), user: user.toPublic() });
+    res.status(201).json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toPublic() });
   } catch (err) {
     console.error('register/verify:', err.message);
     res.status(500).json({ error: 'Could not create account' });
@@ -133,7 +133,7 @@ router.post('/forgot/verify', async (req, res) => {
     user.passwordHash = await bcrypt.hash(password, 10);
     user.emailVerified = true;
     await user.save();
-    res.json({ token: signToken(user._id), user: user.toPublic() });
+    res.json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toPublic() });
   } catch (err) {
     console.error('forgot/verify:', err.message);
     res.status(500).json({ error: 'Could not reset the password' });
@@ -151,7 +151,9 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'This account uses Google sign-in. Tap "Continue with Google".' });
     if (!user || !(await bcrypt.compare(req.body.password || '', user.passwordHash)))
       return res.status(401).json({ error: 'Wrong username or password' });
-    res.json({ token: signToken(user._id), user: user.toPublic() });
+    if (user.banned) return res.status(403).json({ error: `This account has been banned${user.bannedReason ? `: ${user.bannedReason}` : '.'}`, banned: true });
+    User.updateOne({ _id: user._id }, { lastLoginAt: new Date(), lastIp: req.ip }).catch(() => {});
+    res.json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toPublic() });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Could not log in' });
@@ -190,10 +192,13 @@ router.post('/google', async (req, res) => {
         email: payload.email.toLowerCase(),
       });
     }
+    if (user.banned) return res.status(403).json({ error: `This account has been banned${user.bannedReason ? `: ${user.bannedReason}` : '.'}`, banned: true });
+    user.lastLoginAt = new Date();
+    user.lastIp = req.ip;
     if (payload.picture) user.avatarUrl = payload.picture;
     user.emailVerified = true;
     await user.save();
-    res.json({ token: signToken(user._id), user: user.toPublic(), isNew: user.createdAt?.getTime() > Date.now() - 10000 });
+    res.json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toPublic(), isNew: user.createdAt?.getTime() > Date.now() - 10000 });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Could not sign in with Google' });

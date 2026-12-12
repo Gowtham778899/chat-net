@@ -59,6 +59,7 @@ export function callLabel(msg, myId) {
 
 export function previewText(msg, myId) {
   if (!msg) return '';
+  if (msg.removedByAdmin) return '🚫 Message removed';
   if (msg.type === 'image') return `📷 ${msg.text || 'Photo'}`;
   if (msg.type === 'gif') return '🎞️ GIF';
   if (msg.type === 'sticker') return '✨ Sticker';

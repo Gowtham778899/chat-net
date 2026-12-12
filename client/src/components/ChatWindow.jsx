@@ -6,6 +6,7 @@ import MediaPicker from './MediaPicker';
 import Sticker from './Sticker';
 import VoicePlayer from './VoicePlayer';
 import AIAgent from './AIAgent';
+import ReportDialog from './ReportDialog';
 import useVoiceRecorder, { MAX_SECONDS } from '../hooks/useVoiceRecorder';
 import { bigEmojiCount } from '../emojis';
 import { fileUrl } from '../api';
@@ -13,6 +14,13 @@ import { callLabel, dayLabel, formatDuration, lastSeenText, timeOf } from '../ut
 import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, MicIcon, PhoneIcon, SendIcon, SmileIcon, Ticks, TrashIcon, VideoIcon } from './Icons';
 
 function Bubble({ m, mine, myId, onImage, sender }) {
+  if (m.removedByAdmin) {
+    return (
+      <div className={`msg-row ${mine ? 'mine' : ''}`}>
+        <div className="bubble removed-bubble"><em>🚫 This message was removed by the Chat Net team</em><span className="meta"><span className="time">{timeOf(m.createdAt)}</span></span></div>
+      </div>
+    );
+  }
   if (m.type === 'call') {
     const c = callLabel(m, myId);
     return (
@@ -106,6 +114,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
   const [picker, setPicker] = useState(false);
   const [, setTick] = useState(0);
   const voice = useVoiceRecorder();
+  const [reporting, setReporting] = useState(false);
   const [sendingVoice, setSendingVoice] = useState(false);
 
   const startVoice = async () => {
@@ -260,6 +269,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
 
   return (
     <section className="chat-window">
+      {reporting && <ReportDialog user={peer} onClose={() => setReporting(false)} />}
       <header className="chat-header">
         <button className="icon-btn back-btn" onClick={onBack} aria-label="Back to chats"><BackIcon /></button>
         <Avatar user={peer} size={40} />
@@ -268,6 +278,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
           <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
         </div>
         <div className="header-actions">
+          <button className="icon-btn" onClick={() => setReporting(true)} aria-label={`Report ${peer.name}`} title="Report"><span aria-hidden="true" className="report-flag">⚑</span></button>
           <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>
           <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>
         </div>

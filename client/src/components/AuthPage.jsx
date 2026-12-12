@@ -219,6 +219,7 @@ export default function AuthPage({ onAuth }) {
             <button className="btn-primary" disabled={busy}>
               {busy ? 'Please wait…' : isRegister ? (emailOtp ? 'Send code to my email' : 'Create account') : 'Log in'}
             </button>
+            {isRegister && <p className="auth-legal">By creating an account you agree that messages may be reviewed by the Chat Net team to keep people safe (for example after a report, or if spam or threats are detected).</p>}
           </form>
         )}
 

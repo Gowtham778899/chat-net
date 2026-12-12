@@ -20,6 +20,10 @@ const gifRoutes = require('./routes/gifs');
 const iceRoutes = require('./routes/ice');
 const aiRoutes = require('./routes/ai');
 const mediaRoutes = require('./routes/media');
+const supportRoutes = require('./routes/support');
+const adminLogin = require('./admin/loginRoutes');
+const adminRoutes = require('./admin/routes');
+const setupAdminSocket = require('./admin/socket');
 const { requireAuth } = require('./middleware/auth');
 const setupSocket = require('./socket');
 
@@ -39,6 +43,19 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: CLIENT_URLS }, pingInterval: 10000, pingTimeout: 10000 });
 app.set('io', io);
 
+app.set('trust proxy', 1); // Render sits in front: use the real visitor IP
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  // Basic security headers
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Permissions-Policy': 'geolocation=()',
+  });
+  if (req.path.startsWith('/api/admin')) res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(cors({ origin: CLIENT_URLS }));
 app.use(express.json({ limit: '1mb' }));
 
@@ -50,6 +67,9 @@ app.use('/api/gifs', requireAuth, gifRoutes);
 app.use('/api/ice', requireAuth, iceRoutes);
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/media', mediaRoutes);
+app.use('/api/support', requireAuth, supportRoutes);
+app.use('/api/admin/auth', adminLogin.router);
+app.use('/api/admin', adminRoutes);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));
 
 // In production, the same server also serves the built React app
@@ -62,11 +82,13 @@ if (fs.existsSync(clientDist)) {
 }
 
 setupSocket(io);
+setupAdminSocket(io);
 
 mongoose
   .connect(MONGO_URI)
   .then(() => {
     console.log('✅ Connected to MongoDB');
+    adminLogin.bootstrapOwner();
     server.listen(PORT, () => console.log(`🚀 Chat Net server running on http://localhost:${PORT}`));
   })
   .catch((err) => {
