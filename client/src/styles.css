@@ -862,3 +862,135 @@ body, html { background: #262243; }
 .auth-page { background: radial-gradient(ellipse at 50% 30%, #4a4275 0%, #312c51 70%) !important; }
 .auth-card { background: rgba(72, 66, 109, .78) !important; }
 .auth-form input, .auth-tabs { background: #312c51 !important; }
+
+/* =========================================================
+   GLASS DESIGN — same indigo / purple / peach / coral colours,
+   everything made of frosted glass over soft coloured light.
+   ========================================================= */
+:root {
+  --glass: rgba(255, 255, 255, .07);
+  --glass-2: rgba(255, 255, 255, .11);
+  --glass-strong: rgba(72, 66, 109, .45);
+  --glass-line: rgba(255, 255, 255, .14);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .12);
+  --blur: blur(22px) saturate(160%);
+}
+
+/* Soft coloured light behind the glass */
+html, body { background: #2a2548 !important; }
+body::before, body::after, #root::before {
+  content: ''; position: fixed; z-index: 0; border-radius: 50%; pointer-events: none; filter: blur(70px); opacity: .75;
+}
+body::before { width: 52vmax; height: 52vmax; left: -14vmax; top: -16vmax; background: radial-gradient(circle, #f0c38e 0%, rgba(240,195,142,0) 68%); animation: blobA 26s ease-in-out infinite alternate; }
+body::after  { width: 46vmax; height: 46vmax; right: -12vmax; bottom: -14vmax; background: radial-gradient(circle, #f1aa9b 0%, rgba(241,170,155,0) 68%); animation: blobB 30s ease-in-out infinite alternate; }
+#root::before { width: 44vmax; height: 44vmax; left: 38%; top: 30%; background: radial-gradient(circle, #6b5fb5 0%, rgba(107,95,181,0) 70%); opacity: .9; animation: blobC 34s ease-in-out infinite alternate; }
+@keyframes blobA { to { transform: translate(18vmax, 12vmax) scale(1.1); } }
+@keyframes blobB { to { transform: translate(-16vmax, -10vmax) scale(1.15); } }
+@keyframes blobC { to { transform: translate(-20vmax, -14vmax) scale(.9); } }
+#root > * { position: relative; z-index: 1; }
+
+/* The app window itself: a big pane of glass */
+.app {
+  background: rgba(49, 44, 81, .35) !important;
+  border: 1px solid var(--glass-line);
+  box-shadow: 0 30px 80px rgba(16, 12, 36, .55), var(--glass-shine) !important;
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+@media (min-width: 1440px) { .app { border-radius: 28px; margin-top: 19px; } body { background: #2a2548 !important; } }
+
+/* Sidebar + chat area: clear glass so the light shows through */
+.sidebar, .sidebar.mobile-hidden { background: rgba(255, 255, 255, .03) !important; border-right: 1px solid var(--glass-line) !important; }
+.chat-window, .chat-window.empty { background: transparent !important; }
+.chat-window::before { background-image: url('/doodles.svg') !important; opacity: .7; }
+.bg3d { opacity: .55; }
+
+/* Bars: frosted strips */
+.sidebar-header, .chat-header, .panel-header, .composer {
+  background: rgba(255, 255, 255, .06) !important;
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  border-color: var(--glass-line) !important; box-shadow: var(--glass-shine);
+}
+
+/* Glass cards: chat rows, profile fields, AI suggestions, pills */
+.sidebar .row, .profile-field, .ai-item, .day-pill, .system-pill, .ai-cats button, .search-bar, .sidebar .search-bar {
+  background: var(--glass) !important;
+  border: 1px solid var(--glass-line) !important;
+  box-shadow: 0 8px 24px rgba(16, 12, 36, .25), var(--glass-shine) !important;
+  backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%);
+}
+.sidebar .row:hover, .ai-item:hover, .ai-cats button:hover { background: var(--glass-2) !important; }
+/* Selected chat: peach glass */
+.sidebar .row.active {
+  background: linear-gradient(135deg, rgba(240,195,142,.92), rgba(241,170,155,.78)) !important;
+  border-color: rgba(255,255,255,.35) !important;
+  box-shadow: 0 14px 34px rgba(240,195,142,.25), inset 0 1px 0 rgba(255,255,255,.6) !important;
+}
+.ai-cats button.on { background: linear-gradient(135deg, rgba(240,195,142,.95), rgba(241,170,155,.85)) !important; border-color: rgba(255,255,255,.35) !important; }
+
+/* Message bubbles: theirs = clear glass, mine = peach glass */
+.msg-row:not(.mine) .bubble {
+  background: rgba(255, 255, 255, .09) !important; background-image: none !important;
+  border: 1px solid var(--glass-line) !important;
+  box-shadow: 0 6px 18px rgba(16, 12, 36, .22), var(--glass-shine) !important;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.msg-row.mine .bubble {
+  background-image: linear-gradient(135deg, rgba(243,205,159,.94), rgba(240,195,142,.86)) !important;
+  border: 1px solid rgba(255,255,255,.4) !important;
+  box-shadow: 0 8px 22px rgba(240,195,142,.22), inset 0 1px 0 rgba(255,255,255,.6) !important;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+
+/* Typing box, recording bar, AI ask box */
+.composer-input, .rec-bar, .ai-ask {
+  background: rgba(255, 255, 255, .08) !important;
+  border: 1px solid var(--glass-line) !important;
+  box-shadow: var(--glass-shine) !important;
+}
+.composer-input::placeholder { color: rgba(255,255,255,.55); }
+.composer-input:focus { box-shadow: 0 0 0 2px rgba(240,195,142,.5), var(--glass-shine) !important; }
+
+/* Floating glass: dock, AI panel, emoji picker, login card, call screen panels */
+.sidebar > .dock, .ai-panel, .media-picker, .auth-card {
+  background: rgba(72, 66, 109, .32) !important;
+  border: 1px solid rgba(255, 255, 255, .18) !important;
+  box-shadow: 0 24px 60px rgba(16, 12, 36, .5), var(--glass-shine) !important;
+  backdrop-filter: blur(26px) saturate(170%); -webkit-backdrop-filter: blur(26px) saturate(170%);
+}
+.auth-page { background: transparent !important; }
+.auth-form input, .auth-tabs { background: rgba(255,255,255,.08) !important; border: 1px solid var(--glass-line) !important; }
+.auth-form input::placeholder { color: rgba(255,255,255,.5); }
+.call-screen { background: rgba(49, 44, 81, .55) !important; backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%); }
+.ctl { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Peach buttons: glossy glass buttons */
+.btn-primary, .send-btn, .send-btn.mic, .ai-ask button, .ai-actions .ai-send, .ai-seg button.on, .auth-tabs button.active {
+  background-image: linear-gradient(135deg, rgba(243,205,159,.98), rgba(241,170,155,.9)) !important;
+  border: 1px solid rgba(255,255,255,.4);
+  box-shadow: 0 8px 20px rgba(240,195,142,.28), inset 0 1px 0 rgba(255,255,255,.65) !important;
+}
+.icon-btn:hover { background: rgba(255,255,255,.1); }
+.ai-actions button, .ai-seg { background: rgba(255,255,255,.08) !important; }
+.avatar { box-shadow: 0 0 0 2px rgba(255,255,255,.18), 0 4px 12px rgba(16,12,36,.35); }
+
+/* Phones: same glass, lighter blur for speed */
+@media (max-width: 768px) {
+  html, body, .app, .sidebar, .chat-window.empty { background: transparent !important; }
+  html, body { background: #2a2548 !important; }
+  .app { border: none; border-radius: 0; }
+  body::before, body::after, #root::before { filter: blur(50px); }
+  .msg-row:not(.mine) .bubble, .msg-row.mine .bubble { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .msg-row:not(.mine) .bubble { background: rgba(255,255,255,.11) !important; }
+}
+@media (prefers-reduced-motion: reduce) { body::before, body::after, #root::before { animation: none; } }
+/* Floating panels over the chat: thicker frosted glass so messages behind don't show through */
+.ai-panel, .media-picker {
+  background: linear-gradient(160deg, rgba(86, 79, 130, .9), rgba(58, 52, 96, .93)) !important;
+  backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%);
+}
+.ai-panel .ai-item { background: rgba(255,255,255,.07) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Bubbles: glass by transparency only (no per-bubble blur), so panels above them stay clean */
+.msg-row .bubble, .msg-row:not(.mine) .bubble, .msg-row.mine .bubble { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.msg-row:not(.mine) .bubble { background: rgba(255,255,255,.12) !important; }
+.day-pill, .system-pill { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(255,255,255,.1) !important; }
+.ai-panel, .media-picker { background: linear-gradient(160deg, rgba(86, 79, 130, .96), rgba(58, 52, 96, .97)) !important; }
