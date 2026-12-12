@@ -3,7 +3,10 @@ import Avatar from './Avatar';
 import Background3D from './Background3D';
 import { api } from '../api';
 import { listTime, previewText } from '../utils';
-import { BackIcon, LogoutIcon, NewChatIcon, SearchIcon, Ticks } from './Icons';
+import { BackIcon, SearchIcon, Ticks } from './Icons';
+import Dock from './Dock';
+import CallsPanel from './CallsPanel';
+import ProfilePanel from './ProfilePanel';
 
 function NewChatPanel({ onClose, onPick, online }) {
   const [q, setQ] = useState('');
@@ -53,9 +56,12 @@ function NewChatPanel({ onClose, onPick, online }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden }) {
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate }) {
   const [filter, setFilter] = useState('');
-  const [showNew, setShowNew] = useState(false);
+  const [view, setView] = useState('chats'); // chats | new | calls | profile
+  const showNew = view === 'new';
+  const setShowNew = (on) => setView(on ? 'new' : 'chats');
+  const back = () => setView('chats');
 
   const shown = conversations.filter((c) => {
     const f = filter.trim().toLowerCase();
@@ -65,7 +71,19 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
   return (
     <aside className={`sidebar ${hidden ? 'mobile-hidden' : ''}`}>
       <div className="sidebar-3d"><Background3D points={110} particles={40} scale={0.42} offsetY={0.22} opacity={0.35} /></div>
-      {showNew ? (
+      {view === 'calls' ? (
+        <CallsPanel
+          me={me}
+          online={online}
+          onClose={back}
+          onOpenChat={onSelect}
+          onCall={onCall}
+          callBusy={callBusy}
+          refreshKey={callBusy}
+        />
+      ) : view === 'profile' ? (
+        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} />
+      ) : showNew ? (
         <NewChatPanel
           online={online}
           onClose={() => setShowNew(false)}
@@ -77,17 +95,13 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
       ) : (
         <>
           <header className="sidebar-header">
-            <div className="me" title={`@${me.username}`}>
+            <button className="me" title="Profile" onClick={() => setView('profile')}>
               <Avatar user={me} size={40} />
               <div>
                 <strong>{me.name}</strong>
                 <small>@{me.username}</small>
               </div>
-            </div>
-            <div className="header-actions">
-              <button className="icon-btn" onClick={() => setShowNew(true)} aria-label="New chat" title="New chat"><NewChatIcon /></button>
-              <button className="icon-btn" onClick={onLogout} aria-label="Log out" title="Log out"><LogoutIcon /></button>
-            </div>
+            </button>
           </header>
 
           <div className="search-bar">
@@ -131,6 +145,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           </div>
         </>
       )}
+      <Dock view={view} onChange={setView} />
     </aside>
   );
 }

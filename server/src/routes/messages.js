@@ -59,6 +59,23 @@ router.get('/conversations', async (req, res) => {
   });
 });
 
+// Call history: my latest voice/video calls, with the other person
+router.get('/calls', async (req, res) => {
+  const me = String(req.userId);
+  const calls = await Message.find({ type: 'call', $or: [{ from: req.userId }, { to: req.userId }] })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+  const ids = [...new Set(calls.map((c) => (String(c.from) === me ? String(c.to) : String(c.from))))];
+  const users = await User.find({ _id: { $in: ids } });
+  const byId = new Map(users.map((u) => [u._id.toString(), { ...u.toPublic(), online: isOnline(u._id) }]));
+  res.json({
+    calls: calls
+      .map((c) => ({ ...c, user: byId.get(String(c.from) === me ? String(c.to) : String(c.from)) }))
+      .filter((c) => c.user),
+  });
+});
+
 // Messages between me and another user (latest 300)
 router.get('/with/:userId', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.userId))

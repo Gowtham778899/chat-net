@@ -383,3 +383,61 @@ input { font: inherit; color: inherit; }
   .s3d-float, .s3d-spin, .logo3d, .logo3d-shadow, .chat-floor-plane, .orbit3d > i, .watermark .wm-spark { animation: none; }
   .msg-row .bubble, .msg-row .media-msg { animation: none; }
 }
+
+/* ---------- Glass dock (New chat · Calls · Profile) ---------- */
+.sidebar > .dock {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20;
+  display: flex; gap: 6px; padding: 7px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%);
+}
+.dock-item {
+  position: relative; display: grid; justify-items: center; gap: 3px; min-width: 74px; padding: 8px 12px 6px;
+  border-radius: 20px; color: rgba(233, 237, 239, 0.78);
+  transition: background .2s ease, color .2s ease, transform .2s cubic-bezier(.3, 1.6, .5, 1);
+}
+.dock-item:hover { background: rgba(255, 255, 255, 0.08); color: #fff; transform: translateY(-3px) scale(1.06); }
+.dock-item:active { transform: scale(0.94); }
+.dock-item.active {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.38), rgba(13, 148, 136, 0.28));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(13, 148, 136, 0.35);
+}
+.dock-icon { position: relative; display: grid; place-items: center; }
+.dock-label { font-size: 11px; font-weight: 600; letter-spacing: .2px; }
+.dock-badge { position: absolute; top: -6px; right: -10px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; min-width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center; padding: 0 4px; }
+.sidebar .list { padding-bottom: 96px; } /* keep the last chat visible above the dock */
+@media (prefers-reduced-motion: reduce) { .dock-item { transition: none; } .dock-item:hover { transform: none; } }
+
+/* Header profile button */
+button.me { text-align: left; color: inherit; padding: 4px 8px 4px 4px; border-radius: 24px; transition: background .15s; }
+button.me:hover { background: rgba(255, 255, 255, 0.06); }
+
+/* Calls panel */
+.call-row { display: flex; align-items: center; padding-right: 8px; }
+.call-row:hover { background: rgba(32, 44, 51, 0.85); }
+.call-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 15px; text-align: left; color: inherit; }
+.row-name.missed { color: var(--danger); }
+.call-dir svg { color: var(--accent); flex-shrink: 0; }
+.call-dir.missed svg { color: var(--danger); }
+.call-again { color: var(--brand-light); }
+.call-again:disabled { opacity: .4; }
+
+/* Profile panel */
+.list.profile { padding: 28px 0 110px; }
+.profile-avatar { display: grid; place-items: center; margin-bottom: 28px; }
+.profile-avatar .avatar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(45, 212, 191, 0.25); }
+.profile-field { margin: 0 20px 6px; padding: 14px 16px 8px; border-radius: 14px; background: rgba(31, 44, 51, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.profile-field label { display: block; color: var(--brand-light); font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.profile-value, .profile-edit { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.profile-value span { flex: 1; font-size: 16px; overflow-wrap: anywhere; }
+.profile-edit input { flex: 1; min-width: 0; background: transparent; border: none; border-bottom: 2px solid var(--brand-light); color: var(--text); font-size: 16px; padding: 6px 0; outline: none; }
+.profile-count { color: var(--muted); font-size: 12px; }
+.profile-note { color: var(--muted); font-size: 13px; margin: 2px 22px 18px; }
+.profile-logout { margin: 22px 20px 0; width: calc(100% - 40px); display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; border-radius: 14px; color: #fca5a5; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); font-weight: 600; transition: background .15s; }
+.profile-logout:hover { background: rgba(239, 68, 68, 0.18); }
+.dock-label { white-space: nowrap; }
+@media (max-width: 768px) { .watermark.raised { bottom: 96px; } }

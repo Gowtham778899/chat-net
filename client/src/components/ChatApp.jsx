@@ -10,7 +10,7 @@ import Watermark from './Watermark';
 
 const otherId = (m, myId) => (m.from === myId ? m.to : m.from);
 
-export default function ChatApp({ me, onLogout }) {
+export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(true);
   const [conversations, setConversations] = useState([]);
@@ -286,6 +286,9 @@ export default function ChatApp({ me, onLogout }) {
         typing={typing}
         onLogout={onLogout}
         hidden={!!peer}
+        onCall={(user, kind) => callApi.startCall(user, kind)}
+        callBusy={!!callApi.call}
+        onUserUpdate={onUserUpdate}
       />
       <ChatWindow
         me={me}
