@@ -419,3 +419,21 @@ button.me:hover { background: rgba(255, 255, 255, 0.06); }
 .profile-logout:hover { background: rgba(239, 68, 68, 0.18); }
 .dock-label { white-space: nowrap; }
 @media (max-width: 768px) { .watermark.raised { bottom: 96px; } }
+
+/* ---------- Oval message bubbles + oval typing box ---------- */
+.bubble { border-radius: 22px; padding: 8px 14px 9px 15px; }
+.msg-row:not(.mine) .bubble, .msg-row.mine .bubble { border-radius: 22px; }
+.image-bubble { padding: 4px 4px 8px; border-radius: 20px !important; }
+.image-bubble img { border-radius: 17px; }
+.image-bubble .meta { margin-right: 10px; }
+.call-bubble { border-radius: 30px !important; padding: 10px 18px 10px 10px; }
+.typing-bubble { border-radius: 22px !important; padding: 13px 16px; }
+.media-msg.gif img { border-radius: 20px; }
+.media-msg .meta { border-radius: 999px; padding: 2px 9px; }
+.day-pill, .system-pill { border-radius: 999px; padding: 6px 14px; }
+
+.composer { padding: 10px 14px; gap: 6px; }
+.composer-input { border-radius: 999px; padding: 13px 22px; font-size: 15px; background: #2a3942; box-shadow: inset 0 2px 5px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.04); transition: box-shadow .15s; }
+.composer-input:focus { box-shadow: inset 0 2px 5px rgba(0,0,0,.35), 0 0 0 2px rgba(37, 211, 102, .45); }
+.send-btn { width: 48px; height: 48px; }
+.sidebar .search-bar { border-radius: 999px; padding: 0 18px; }
