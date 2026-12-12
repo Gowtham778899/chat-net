@@ -146,9 +146,32 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
     return () => clearInterval(t);
   }, []);
 
+  // Keep the newest message in view by scrolling only the message list (never the page).
+  // If you scrolled up to read old messages, new ones don't yank you down — unless you sent them.
+  const listRef = useRef(null);
+  const nearBottom = useRef(true);
+  const lastPeer = useRef(null);
+  const onListScroll = () => {
+    const el = listRef.current;
+    if (el) nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
   useLayoutEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, peer?._id, typing]);
+    const el = listRef.current;
+    if (!el) return;
+    const changedChat = lastPeer.current !== peer?._id;
+    lastPeer.current = peer?._id;
+    const last = messages[messages.length - 1];
+    if (changedChat || nearBottom.current || last?.from === me._id) {
+      el.scrollTop = el.scrollHeight;
+      nearBottom.current = true;
+    }
+  }, [messages.length, peer?._id, typing, me._id]);
+
+  // Images/GIFs load after render and make the list taller: stay at the bottom
+  const stickOnLoad = () => {
+    const el = listRef.current;
+    if (el && nearBottom.current) el.scrollTop = el.scrollHeight;
+  };
 
   useEffect(() => {
     setText('');
@@ -250,7 +273,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         </div>
       </header>
 
-      <div className="messages">
+      <div className="messages" ref={listRef} onScroll={onListScroll} onLoadCapture={stickOnLoad}>
         {loading && <div className="system-pill">Loading messages…</div>}
         {!loading && messages.length === 0 && (
           <div className="system-pill">Say hi 👋 to {peer.name}. Messages and calls stay between you two.</div>
