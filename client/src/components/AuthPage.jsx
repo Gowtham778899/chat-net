@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import Background3D from './Background3D';
 import Logo3D from './Logo3D';
 import Watermark from './Watermark';
+import GoogleButton from './GoogleButton';
 import { api, setToken } from '../api';
 
 export default function AuthPage({ onAuth }) {
@@ -26,6 +27,20 @@ export default function AuthPage({ onAuth }) {
     setBusy(true);
     try {
       const data = await api(`/auth/${mode}`, { method: 'POST', body: form });
+      setToken(data.token);
+      onAuth(data.user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function google(credential) {
+    setError('');
+    setBusy(true);
+    try {
+      const data = await api('/auth/google', { method: 'POST', body: { credential } });
       setToken(data.token);
       onAuth(data.user);
     } catch (err) {
@@ -108,6 +123,8 @@ export default function AuthPage({ onAuth }) {
             {busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}
           </button>
         </form>
+
+        <GoogleButton onCredential={google} disabled={busy} />
       </div>
     </div>
   );
