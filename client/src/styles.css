@@ -437,3 +437,33 @@ button.me:hover { background: rgba(255, 255, 255, 0.06); }
 .composer-input:focus { box-shadow: inset 0 2px 5px rgba(0,0,0,.35), 0 0 0 2px rgba(37, 211, 102, .45); }
 .send-btn { width: 48px; height: 48px; }
 .sidebar .search-bar { border-radius: 999px; padding: 0 18px; }
+
+/* ---------- "Chat Net" brand, top-left, with 3D glass logo ---------- */
+.sidebar-header { height: 64px; padding: 0 14px 0 14px; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand-logo {
+  position: relative; width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+  display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,.04));
+  border: 1px solid rgba(255,255,255,.28);
+  backdrop-filter: blur(10px) saturate(160%); -webkit-backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 -2px 6px rgba(0,0,0,.25) inset,
+              0 2px 0 rgba(0, 120, 94, .9), 0 4px 0 rgba(0, 92, 75, .85),
+              0 10px 20px rgba(0,0,0,.45), 0 0 22px rgba(37, 211, 102, .28);
+  transition: transform .25s cubic-bezier(.3,1.5,.5,1);
+}
+.brand-logo img { width: 30px; height: 30px; border-radius: 9px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+/* glass shine */
+.brand-logo::before { content: ''; position: absolute; left: -10%; top: -40%; width: 120%; height: 75%; border-radius: 50%; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; z-index: 1; }
+.brand-logo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); background-size: 250% 100%; background-position: 130% 0; animation: glassShine 6s ease-in-out infinite; pointer-events: none; z-index: 2; }
+@keyframes glassShine { 0%, 70% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+.brand:hover .brand-logo { transform: translateY(-2px) scale(1.04); }
+.brand-name {
+  margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .2px; white-space: nowrap;
+  background: linear-gradient(180deg, #ffffff 10%, #86efac 60%, #25d366 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 92, 75, .9)) drop-shadow(0 6px 10px rgba(0,0,0,.45));
+}
+.me-btn { border-radius: 50%; padding: 3px; transition: background .15s, transform .15s; }
+.me-btn:hover { background: rgba(255,255,255,.08); transform: scale(1.05); }
+@media (prefers-reduced-motion: reduce) { .brand-logo::after { animation: none; } }

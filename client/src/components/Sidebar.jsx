@@ -95,12 +95,14 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
       ) : (
         <>
           <header className="sidebar-header">
-            <button className="me" title="Profile" onClick={() => setView('profile')}>
-              <Avatar user={me} size={40} />
-              <div>
-                <strong>{me.name}</strong>
-                <small>@{me.username}</small>
-              </div>
+            <div className="brand">
+              <span className="brand-logo" aria-hidden="true">
+                <img src="/logo.svg" alt="" />
+              </span>
+              <h1 className="brand-name">Chat Net</h1>
+            </div>
+            <button className="me-btn" title={`${me.name} · Profile`} aria-label="Profile" onClick={() => setView('profile')}>
+              <Avatar user={me} size={36} />
             </button>
           </header>
 
