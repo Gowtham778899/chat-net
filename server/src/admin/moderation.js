@@ -88,7 +88,7 @@ async function scanMessage(io, message) {
       if (f.severity !== 'high' && lastFlag.has(key) && Date.now() - lastFlag.get(key) < 10 * 60 * 1000) continue;
       lastFlag.set(key, Date.now());
       const flag = await Flag.create({
-        user: userId, to: message.to, message: message._id, kind: f.kind, severity: f.severity,
+        user: userId, to: message.to, group: message.group, message: message._id, kind: f.kind, severity: f.severity,
         reason: f.reason, snippet: message.text.slice(0, 300),
       });
       const user = await User.findById(userId).select('name username avatarColor avatarUrl').lean();

@@ -176,3 +176,9 @@
 }
 .adm-stat:disabled { color: #fff; opacity: 1; }
 .adm-guest-av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font-size: 16px; }
+.adm-grouphead { flex-wrap: wrap; }
+.adm-groupmembers { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.adm-gm { cursor: pointer; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.07); font-size: 12.5px; display: inline-flex; gap: 5px; align-items: center; }
+.adm-gm:hover { background: rgba(255,255,255,.14); }
+.adm-msg-from { font-weight: 600; font-size: 12.5px; color: #f0c38e; cursor: pointer; margin-bottom: 3px; }
+.adm-sys { align-self: center; margin: 6px auto; font-size: 12px; opacity: .7; text-align: center; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.06); }

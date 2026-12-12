@@ -22,6 +22,8 @@ const aiRoutes = require('./routes/ai');
 const mediaRoutes = require('./routes/media');
 const supportRoutes = require('./routes/support');
 const accountRoutes = require('./routes/account');
+const groupRoutes = require('./routes/groups');
+const statusRoutes = require('./routes/status');
 const adminLogin = require('./admin/loginRoutes');
 const adminRoutes = require('./admin/routes');
 const setupAdminSocket = require('./admin/socket');
@@ -69,6 +71,8 @@ app.use('/api/ice', requireAuth, iceRoutes);
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/account', requireAuth, accountRoutes);
+app.use('/api/groups', requireAuth, groupRoutes);
+app.use('/api/status', requireAuth, statusRoutes);
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin/auth', adminLogin.router);

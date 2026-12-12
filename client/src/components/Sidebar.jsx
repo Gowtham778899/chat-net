@@ -8,8 +8,12 @@ import Dock from './Dock';
 import CallsPanel from './CallsPanel';
 import ProfilePanel from './ProfilePanel';
 import SupportPanel from './SupportPanel';
+import StatusPanel from './StatusPanel';
+import StarredPanel from './StarredPanel';
+import { NewGroupPanel } from './GroupInfo';
+import { GroupIcon } from './Icons';
 
-function NewChatPanel({ onClose, onPick, online }) {
+function NewChatPanel({ onClose, onPick, online, onNewGroup }) {
   const [q, setQ] = useState('');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +44,12 @@ function NewChatPanel({ onClose, onPick, online }) {
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or username" />
       </div>
       <div className="list">
+        {!q && (
+          <button className="row new-group-row" onClick={onNewGroup}>
+            <span className="new-group-ic"><GroupIcon size={22} /></span>
+            <div className="row-body"><div className="row-top"><span className="row-name">New group</span></div><div className="row-bottom"><span className="row-preview">Chat with several people at once</span></div></div>
+          </button>
+        )}
         {!loading && users.length === 0 && (
           <p className="empty-note">{q ? 'No one found with that name.' : 'No other users yet. Ask a friend to create an account!'}</p>
         )}
@@ -57,7 +67,7 @@ function NewChatPanel({ onClose, onPick, online }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, getSocketId }) {
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId }) {
   const [filter, setFilter] = useState('');
   const [view, setView] = useState('chats'); // chats | new | calls | profile
   const showNew = view === 'new';
@@ -65,11 +75,17 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
   const back = () => setView('chats');
   // Red dot on Help when support replied and you haven't looked yet
   const [seenSupport, setSeenSupport] = useState(0);
+  // Dot on Status when there are updates you haven't watched
+  const [statusUnseen, setStatusUnseen] = useState(false);
+  useEffect(() => {
+    if (view === 'status') return;
+    api('/status').then((d) => setStatusUnseen(d.updates.some((u) => !u.allSeen))).catch(() => {});
+  }, [statusKey, view]);
   useEffect(() => { if (view === 'support') setSeenSupport(supportKey); }, [view, supportKey]);
 
   const shown = conversations.filter((c) => {
     const f = filter.trim().toLowerCase();
-    return !f || c.user.name.toLowerCase().includes(f) || c.user.username.includes(f);
+    return !f || c.user.name.toLowerCase().includes(f) || (c.user.username || '').includes(f);
   });
 
   return (
@@ -85,13 +101,20 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           callBusy={callBusy}
           refreshKey={callBusy}
         />
+      ) : view === 'status' ? (
+        <StatusPanel me={me} onClose={back} refreshKey={statusKey} onSeenAll={(all) => setStatusUnseen(!all)} />
+      ) : view === 'starred' ? (
+        <StarredPanel me={me} onClose={() => setView('profile')} onOpen={(chat, id) => onSelect(chat, id)} />
+      ) : view === 'newgroup' ? (
+        <NewGroupPanel online={online} onClose={() => setView('new')} onCreated={(g) => { setView('chats'); onSelect(g); }} />
       ) : view === 'support' ? (
         <SupportPanel onClose={back} refreshKey={supportKey} />
       ) : view === 'profile' ? (
-        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} getSocketId={getSocketId} />
+        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} onStarred={() => setView('starred')} getSocketId={getSocketId} />
       ) : showNew ? (
         <NewChatPanel
           online={online}
+          onNewGroup={() => setView('newgroup')}
           onClose={() => setShowNew(false)}
           onPick={(u) => {
             setShowNew(false);
@@ -127,9 +150,12 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
             {shown.map(({ user, lastMessage, unread }) => {
               const mine = lastMessage?.from === me._id;
               const isTyping = typing[user._id];
+              const typingWho = user.isGroup && isTyping ? user.members?.find((u) => u._id === isTyping)?.name.split(' ')[0] : null;
+              const senderName = user.isGroup && lastMessage && !mine && lastMessage.type !== 'system' && !lastMessage.deleted
+                ? user.members?.find((u) => u._id === lastMessage.from)?.name.split(' ')[0] : null;
               return (
                 <button key={user._id} className={`row ${activeId === user._id ? 'active' : ''}`} onClick={() => onSelect(user)}>
-                  <Avatar user={user} online={online[user._id]} />
+                  <Avatar user={user} online={!user.isGroup && online[user._id]} />
                   <div className="row-body">
                     <div className="row-top">
                       <span className="row-name">{user.name}</span>
@@ -137,11 +163,13 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
                     </div>
                     <div className="row-bottom">
                       {isTyping ? (
-                        <span className="row-preview typing">typing…</span>
+                        <span className="row-preview typing">{typingWho ? `${typingWho} is typing…` : 'typing…'}</span>
                       ) : (
                         <span className="row-preview">
-                          {mine && lastMessage.type !== 'call' && <Ticks status={lastMessage.status} />}
-                          {previewText(lastMessage, me._id)}
+                          {mine && !user.isGroup && lastMessage.type !== 'call' && !lastMessage.deleted && <Ticks status={lastMessage.status} />}
+                          {mine && user.isGroup && lastMessage.type !== 'system' && 'You: '}
+                          {senderName && `${senderName}: `}
+                          {lastMessage ? previewText(lastMessage, me._id) : user.isGroup ? 'Group created' : ''}
                         </span>
                       )}
                       {unread > 0 && <span className="badge">{unread}</span>}
@@ -153,7 +181,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           </div>
         </>
       )}
-      <Dock view={view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} />
+      <Dock view={['newgroup'].includes(view) ? 'new' : view === 'starred' ? 'profile' : view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} statusDot={statusUnseen && view !== 'status'} />
     </aside>
   );
 }

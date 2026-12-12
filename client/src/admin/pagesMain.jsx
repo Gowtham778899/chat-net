@@ -178,11 +178,23 @@ export function UserDetail({ id, go, me, toast }) {
               ))}
             </div>
           )}
+          {convs.data?.groups?.length > 0 && (
+            <>
+              <h3 style={{ marginTop: 18 }}>Groups</h3>
+              <div className="adm-list">
+                {convs.data.groups.map((g) => (
+                  <div key={g._id} className="adm-row clickable" onClick={() => go(`/group/${g._id}`)}>
+                    <UserChip user={{ _id: g._id, name: g.name, username: `${g.members} members`, avatarUrl: g.avatarUrl }} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
         <div className="adm-card">
           <h3>Safety flags</h3>
           {data.flags.length === 0 ? <Empty>No flags.</Empty> : data.flags.map((f) => (
-            <div key={f._id} className="adm-flagline" onClick={() => go(`/chat/${id}/${f.to}?focus=${f.message}`)}>
+            <div key={f._id} className="adm-flagline" onClick={() => go(f.group ? `/group/${f.group}?focus=${f.message}` : `/chat/${id}/${f.to}?focus=${f.message}`)}>
               <Badge tone={KIND_TONE[f.kind]}>{f.kind}</Badge> <Badge tone={SEV_TONE[f.severity]}>{f.severity}</Badge> <span>“{f.snippet}”</span> <small className="adm-muted">{fmtAgo(f.createdAt)} · {f.status}</small>
             </div>
           ))}
@@ -282,13 +294,99 @@ export function SearchMessages({ go }) {
         <div className="adm-card">
           <h3>{res.total} result{res.total === 1 ? '' : 's'}</h3>
           {res.messages.map((m) => (
-            <div key={m._id} className="adm-row clickable" onClick={() => m.from && m.to && go(`/chat/${m.from._id}/${m.to._id}?focus=${m._id}`)}>
-              <UserChip user={m.from} /> <span className="adm-muted">→</span> <UserChip user={m.to} />
+            <div key={m._id} className="adm-row clickable" onClick={() => (m.group ? go(`/group/${m.group}?focus=${m._id}`) : m.from && m.to && go(`/chat/${m.from._id}/${m.to._id}?focus=${m._id}`))}>
+              <UserChip user={m.from} /> <span className="adm-muted">→</span> {m.group ? <Badge tone="blue">group</Badge> : <UserChip user={m.to} />}
               <span className="adm-ellipsis">“{m.text}”</span><span className="adm-muted">{fmtAgo(m.createdAt)}</span>
             </div>
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------- Groups ----------------
+export function Groups({ go }) {
+  const [q, setQ] = useState('');
+  const [pg, setPg] = useState(1);
+  const { data, error } = useLoad(() => adminApi(`/groups?q=${encodeURIComponent(q)}&page=${pg}`), [q, pg]);
+  return (
+    <div className="adm-page">
+      <div className="adm-toolbar"><input className="adm-search" placeholder="Search group name" value={q} onChange={(e) => { setQ(e.target.value); setPg(1); }} /></div>
+      {error && <Empty>{error}</Empty>}
+      <div className="adm-card">
+        {!data ? <Empty>Loading…</Empty> : data.groups.length === 0 ? <Empty>No groups yet.</Empty> : (
+          <table className="adm-table">
+            <thead><tr><th>Group</th><th>Members</th><th>Messages</th><th>Last activity</th><th>Created</th></tr></thead>
+            <tbody>
+              {data.groups.map((g) => (
+                <tr key={g._id} className="clickable" onClick={() => go(`/group/${g._id}`)}>
+                  <td><UserChip user={{ _id: g._id, name: g.name, username: 'group', avatarUrl: g.avatarUrl }} /></td>
+                  <td>{g.members}</td><td>{g.messages}</td><td>{fmtAgo(g.lastAt)}</td><td>{fmtDate(g.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {data && <Pager page={pg} total={data.total} limit={50} onPage={setPg} />}
+      </div>
+    </div>
+  );
+}
+
+export function GroupViewer({ id, go, query, toast }) {
+  const focus = query.get('focus');
+  const [state, setState] = useState(null);
+  const [error, setError] = useState('');
+  const box = useRef(null);
+  const load = useCallback(async (before) => {
+    try {
+      const d = await adminApi(`/groups/${id}${before ? `?before=${encodeURIComponent(before)}` : ''}`);
+      setState((s) => (before && s ? { ...d, messages: [...d.messages, ...s.messages], prepended: true } : d));
+    } catch (e) { setError(e.message); }
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!state) return;
+    const el = focus && document.getElementById(`m-${focus}`);
+    if (el) el.scrollIntoView({ block: 'center' });
+    else if (box.current && !state.prepended) box.current.scrollTop = box.current.scrollHeight;
+  }, [state, focus]);
+  if (error) return <Empty>{error}</Empty>;
+  if (!state) return <Empty>Loading…</Empty>;
+  const people = new Map([...state.members, ...state.others].map((u) => [u._id, u]));
+  const remove = async (m) => {
+    if (!confirm('Remove this message for everyone in the group?')) return;
+    try { await adminApi(`/messages/${m._id}`, { method: 'DELETE' }); toast('Message removed'); setState((s) => ({ ...s, messages: s.messages.map((x) => (x._id === m._id ? { ...x, removedByAdmin: true } : x)) })); }
+    catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <div className="adm-page adm-chatpage">
+      <button className="adm-back" onClick={() => go('/groups')}>‹ All groups</button>
+      <div className="adm-card adm-chathead adm-grouphead">
+        <UserChip user={{ _id: state.group._id, name: state.group.name, username: `${state.members.length} members`, avatarUrl: state.group.avatarUrl }} />
+        <div className="adm-groupmembers">
+          {state.members.map((u) => (
+            <span key={u._id} className="adm-gm" onClick={() => go(`/users/${u._id}`)} title={`@${u.username}`}>{u.name}{state.group.admins.includes(u._id) && <Badge tone="green">admin</Badge>}</span>
+          ))}
+        </div>
+        <span className="adm-muted adm-right">Viewing is recorded in the activity log</span>
+      </div>
+      <div className="adm-card adm-chatbox" ref={box}>
+        {state.more && <button className="adm-more" onClick={() => load(state.messages[0]?.createdAt)}>Load older messages</button>}
+        {state.messages.length === 0 && <Empty>No messages.</Empty>}
+        {state.messages.map((m) => m.type === 'system' ? (
+          <div key={m._id} className="adm-sys">{m.text} · {fmtDate(m.createdAt)}</div>
+        ) : (
+          <div key={m._id} id={`m-${m._id}`} className={`adm-msg left ${focus === m._id ? 'focus' : ''}`}>
+            <div className="adm-msg-bubble">
+              <div className="adm-msg-from" onClick={() => go(`/users/${m.from}`)}>{people.get(String(m.from))?.name || 'Deleted user'} <small className="adm-muted">@{people.get(String(m.from))?.username}</small></div>
+              {m.deleted ? <em className="adm-muted">Deleted by sender</em> : <MsgBody m={m} />}
+              <div className="adm-msg-meta">{fmtDate(m.createdAt)}{m.editedAt ? ' · edited' : ''}{!m.removedByAdmin && !m.deleted && <button title="Remove message" onClick={() => remove(m)}>🗑</button>}</div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

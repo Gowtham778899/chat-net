@@ -7,8 +7,9 @@ const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const VoiceNote = require('../models/VoiceNote');
-const { blockedBetween } = require('../blocking');
-const { isOnline, isConnected } = require('../presence');
+const Group = require('../models/Group');
+const { resolveTarget, forUser, groupRoom } = require('../chat');
+const { isConnected } = require('../presence');
 
 const router = express.Router();
 
@@ -38,18 +39,11 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
 });
 
-// If the reader turned off blue ticks, the sender only ever sees "delivered"
-function hideReceipt(m, me) {
-  if (m && m.readHidden && String(m.from) === String(me) && m.status === 'read') return { ...m, status: 'delivered' };
-  return m;
-}
-
-
-// Chat list: one row per person I've talked to, with last message and unread count
+// Chat list: one row per person / group, with last message and unread count
 router.get('/conversations', async (req, res) => {
   const me = new mongoose.Types.ObjectId(req.userId);
   const rows = await Message.aggregate([
-    { $match: { $or: [{ from: me }, { to: me }] } },
+    { $match: { $or: [{ from: me }, { to: me }], group: { $exists: false }, hiddenFor: { $ne: me } } },
     { $sort: { createdAt: -1 } },
     {
       $group: {
@@ -62,21 +56,54 @@ router.get('/conversations', async (req, res) => {
         },
       },
     },
-    { $sort: { 'lastMessage.createdAt': -1 } },
   ]);
 
   const users = await User.find({ _id: { $in: rows.map((r) => r._id) } });
   const byId = new Map(users.map((u) => [u._id.toString(), u]));
+  const conversations = rows
+    .filter((r) => byId.has(r._id.toString()))
+    .map((r) => ({ user: byId.get(r._id.toString()).toCard(), lastMessage: forUser(r.lastMessage, req.userId), unread: r.unread }));
 
-  res.json({
-    conversations: rows
-      .filter((r) => byId.has(r._id.toString()))
-      .map((r) => ({
-        user: byId.get(r._id.toString()).toCard(),
-        lastMessage: hideReceipt(r.lastMessage, req.userId),
-        unread: r.unread,
-      })),
-  });
+  // Groups I'm in
+  const groups = await Group.find({ members: req.userId }).lean();
+  for (const g of groups) {
+    const last = await Message.findOne({ group: g._id, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).lean();
+    const readAt = (g.reads || []).find((r) => String(r.user) === String(req.userId))?.at || new Date(0);
+    const unread = await Message.countDocuments({ group: g._id, from: { $ne: req.userId }, type: { $ne: 'system' }, createdAt: { $gt: readAt } });
+    conversations.push({ user: await groupCard(g), lastMessage: forUser(last, req.userId), unread });
+  }
+  const at = (c) => new Date(c.lastMessage?.createdAt || c.user.createdAt || 0).getTime();
+  conversations.sort((a, b) => at(b) - at(a));
+  res.json({ conversations });
+});
+
+// A group, shaped like a contact so the chat screens can show it
+async function groupCard(g) {
+  const members = await User.find({ _id: { $in: g.members } });
+  return {
+    _id: String(g._id), isGroup: true, name: g.name, about: g.about, avatarUrl: g.avatarUrl, createdAt: g.createdAt,
+    createdBy: String(g.createdBy), onlyAdminsSend: !!g.onlyAdminsSend,
+    admins: (g.admins || []).map(String),
+    members: members.map((u) => u.toCard()),
+  };
+}
+router.groupCard = groupCard;
+
+// My starred messages, newest first
+router.get('/starred', async (req, res) => {
+  const msgs = await Message.find({ starredBy: req.userId, deleted: { $ne: true }, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).limit(200).lean();
+  const myGroups = new Set((await Group.find({ members: req.userId }).select('_id').lean()).map((g) => String(g._id)));
+  const visible = msgs.filter((m) => !m.group || myGroups.has(String(m.group)));
+  const userIds = new Set();
+  visible.forEach((m) => { userIds.add(String(m.from)); if (m.to) userIds.add(String(m.to)); });
+  const users = new Map((await User.find({ _id: { $in: [...userIds] } })).map((u) => [String(u._id), u.toCard()]));
+  const groups = new Map((await Group.find({ _id: { $in: [...new Set(visible.filter((m) => m.group).map((m) => String(m.group)))] } }).lean()).map((g) => [String(g._id), g]));
+  const out = [];
+  for (const m of visible) {
+    const chat = m.group ? groups.get(String(m.group)) && (await groupCard(groups.get(String(m.group)))) : users.get(String(m.from) === String(req.userId) ? String(m.to) : String(m.from));
+    if (chat) out.push({ message: forUser(m, req.userId), chat, sender: users.get(String(m.from)) });
+  }
+  res.json({ starred: out });
 });
 
 // Call history: my latest voice/video calls, with the other person
@@ -106,33 +133,45 @@ router.get('/with/:userId', async (req, res) => {
       { from: req.userId, to: other },
       { from: other, to: req.userId },
     ],
+    hiddenFor: { $ne: req.userId },
   })
     .sort({ createdAt: -1 })
     .limit(300);
-  res.json({ messages: messages.reverse().map((m) => hideReceipt(m.toObject ? m.toObject() : m, req.userId)) });
+  res.json({ messages: messages.reverse().map((m) => forUser(m, req.userId)) });
 });
+
+// Messages in a group I'm in (latest 300)
+router.get('/group/:groupId', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.groupId)) return res.status(404).json({ error: 'Not found' });
+  const g = await Group.findById(req.params.groupId).lean();
+  if (!g || !g.members.map(String).includes(String(req.userId))) return res.status(404).json({ error: 'Not found' });
+  const messages = await Message.find({ group: g._id, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).limit(300);
+  res.json({ messages: messages.reverse().map((m) => forUser(m, req.userId)), group: await groupCard(g) });
+});
+
+function sendOut(req, message, t) {
+  const io = req.app.get('io');
+  const out = forUser(message, req.userId);
+  if (t.group) io.to(groupRoom(t.group)).emit('message:new', out);
+  else io.to(t.to).to(String(req.userId)).emit('message:new', out);
+}
 
 // Send a photo
 router.post('/image', notMuted, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Please choose an image file (max 10 MB)' });
-  const to = req.body.to;
-  if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
-    return res.status(400).json({ error: 'Unknown recipient' });
-  const blockErr = await blockedBetween(req.userId, to);
-  if (blockErr) return res.status(403).json({ error: blockErr });
+  const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
+  if (t.error) { fs.unlink(req.file.path, () => {}); return res.status(t.blocked ? 403 : 400).json({ error: t.error }); }
 
   const message = await Message.create({
     from: req.userId,
-    to,
+    ...(t.group ? { group: t.group } : { to: t.to }),
     type: 'image',
     imageUrl: `/uploads/${req.file.filename}`,
     text: (req.body.caption || '').slice(0, 1000),
-    status: isConnected(to) ? 'delivered' : 'sent',
+    status: t.group || isConnected(t.to) ? 'delivered' : 'sent',
   });
-
-  const io = req.app.get('io');
-  io.to(to).to(req.userId).emit('message:new', message);
-  res.status(201).json({ message });
+  sendOut(req, message, t);
+  res.status(201).json({ message: forUser(message, req.userId) });
 });
 
 // Send a voice message (recorded in the browser)
@@ -144,11 +183,8 @@ const voiceUpload = multer({
 
 router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) => {
   if (!req.file || !req.file.size) return res.status(400).json({ error: 'No recording received' });
-  const to = req.body.to;
-  if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
-    return res.status(400).json({ error: 'Unknown recipient' });
-  const blockErr = await blockedBetween(req.userId, to);
-  if (blockErr) return res.status(403).json({ error: blockErr });
+  const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
+  if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });
 
   const key = crypto.randomBytes(18).toString('hex');
   await VoiceNote.create({ key, owner: req.userId, mime: req.file.mimetype.replace(/^video\//, 'audio/'), data: req.file.buffer });
@@ -156,16 +192,14 @@ router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) =>
 
   const message = await Message.create({
     from: req.userId,
-    to,
+    ...(t.group ? { group: t.group } : { to: t.to }),
     type: 'audio',
     audioUrl: `/api/media/voice/${key}`,
     media: { duration },
-    status: isConnected(to) ? 'delivered' : 'sent',
+    status: t.group || isConnected(t.to) ? 'delivered' : 'sent',
   });
-
-  const io = req.app.get('io');
-  io.to(to).to(req.userId).emit('message:new', message);
-  res.status(201).json({ message });
+  sendOut(req, message, t);
+  res.status(201).json({ message: forUser(message, req.userId) });
 });
 
 module.exports = router;

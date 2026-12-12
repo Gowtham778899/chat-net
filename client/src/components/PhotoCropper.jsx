@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CloseIcon } from './Icons';
 
 // Pick a photo, drag to position, zoom, and save a 512×512 square (shown as a circle).
@@ -40,7 +41,7 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
     c.toBlob((blob) => onSave(blob).finally(() => setBusy(false)), 'image/jpeg', 0.86);
   };
 
-  return (
+  return createPortal(
     <div className="modal-back" onClick={onCancel}>
       <div className="modal-card cropper" onClick={(e) => e.stopPropagation()}>
         <button className="icon-btn modal-x" onClick={onCancel} aria-label="Close"><CloseIcon /></button>
@@ -53,6 +54,7 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
         <input className="crop-zoom" type="range" min="1" max="3" step="0.01" value={zoom} onChange={(e) => setZoom(+e.target.value)} aria-label="Zoom" />
         <button className="btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save photo'}</button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

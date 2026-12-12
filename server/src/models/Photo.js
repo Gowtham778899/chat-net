@@ -7,8 +7,11 @@ const photoSchema = new mongoose.Schema(
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     mime: { type: String, required: true },
     data: { type: Buffer, required: true },
+    expiresAt: Date, // status photos disappear with the status
   },
   { timestamps: true }
 );
+
+photoSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = mongoose.model('Photo', photoSchema);

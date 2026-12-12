@@ -55,7 +55,7 @@ function EditableField({ label, value, maxLength, onSave }) {
   );
 }
 
-export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSupport, getSocketId }) {
+export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSupport, onStarred, getSocketId }) {
   const [sub, setSub] = useState(null); // privacy | blocked | security
   const [file, setFile] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -129,6 +129,7 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
           <Row icon="🔒" title="Privacy" hint={`${me.privacy?.hideLastSeen ? 'Last seen hidden' : 'Last seen visible'} · ${me.privacy?.readReceipts === false ? 'blue ticks off' : 'blue ticks on'}`} onClick={() => setSub('privacy')} />
           <Row icon="🚫" title="Blocked contacts" hint={me.blocked?.length ? `${me.blocked.length} blocked` : 'None'} onClick={() => setSub('blocked')} />
           <Row icon="🛡️" title="Security & Face ID" hint="Face ID login, password, devices" onClick={() => setSub('security')} />
+          <Row icon="⭐" title="Starred messages" hint="Messages you saved" onClick={onStarred} />
           <Row icon="🛟" title="Help & support" hint="Raise a concern with the Chat Net team" onClick={onSupport} />
         </div>
         <button className="profile-logout" onClick={onLogout}><LogoutIcon /> Log out</button>
