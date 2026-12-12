@@ -11,6 +11,8 @@ const Flag = require('../models/Flag');
 const Activity = require('../models/Activity');
 const VoiceNote = require('../models/VoiceNote');
 const Otp = require('../models/Otp');
+const Passkey = require('../models/Passkey');
+const Photo = require('../models/Photo');
 const { isOnline, listOnline, connectedCount } = require('../presence');
 const { requireAdmin, requireRole, audit } = require('./auth');
 const { strongPassword } = require('./loginRoutes');
@@ -212,6 +214,8 @@ router.delete('/users/:id', requireRole('admin'), async (req, res) => {
     Activity.deleteMany({ user: u._id }),
     Ticket.deleteMany({ user: u._id }),
     Otp.deleteMany({ email: u.email }).catch(() => {}),
+    Passkey.deleteMany({ user: u._id }),
+    Photo.deleteMany({ owner: u._id }),
   ]);
   await User.deleteOne({ _id: u._id });
   await audit(req, 'delete_user', 'user', u._id, { username: u.username, email: u.email, messagesDeleted: msgs.deletedCount });

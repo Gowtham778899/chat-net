@@ -317,6 +317,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         callBusy={!!callApi.call}
         onUserUpdate={onUserUpdate}
         supportKey={supportKey}
+        getSocketId={() => socket?.id}
       />
       <ChatWindow
         me={me}
@@ -330,6 +331,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onSendGif={sendGif}
         onSendSticker={sendSticker}
         onSendVoice={sendVoice}
+        onUserUpdate={onUserUpdate}
         onTyping={sendTyping}
         onCall={(kind) => peer && callApi.startCall(peer, kind)}
         onBack={() => setPeer(null)}

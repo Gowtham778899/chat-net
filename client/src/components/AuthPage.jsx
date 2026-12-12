@@ -6,6 +6,7 @@ import Captcha from './Captcha';
 import OtpInput from './OtpInput';
 import GuestConcern from './GuestConcern';
 import { BackIcon } from './Icons';
+import { startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { api, setToken } from '../api';
 
 // Screens: login · register · verify (sign-up code) · forgot (ask for code) · reset (code + new password)
@@ -135,6 +136,21 @@ export default function AuthPage({ onAuth }) {
       setNotice('A new code is on its way. Check your inbox (and spam folder).');
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function faceId() {
+    setError('');
+    setBusy(true);
+    try {
+      const { options, challengeId } = await api('/auth/passkey/options', { method: 'POST' });
+      const response = await startAuthentication({ optionsJSON: options });
+      done(await api('/auth/passkey/verify', { method: 'POST', body: { challengeId, response } }));
+    } catch (err) {
+      if (err.name === 'NotAllowedError') setError('Face ID was cancelled. Try again or use your password.');
+      else setError(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -282,6 +298,14 @@ export default function AuthPage({ onAuth }) {
           </form>
         )}
 
+        {mode === 'login' && browserSupportsWebAuthn() && (
+          <button type="button" className="faceid-btn" onClick={faceId} disabled={busy}>
+            <span className="faceid-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0" /></svg>
+            </span>
+            Log in with Face ID / fingerprint
+          </button>
+        )}
         {showTabs && <GoogleButton onCredential={google} disabled={busy} />}
 
         <button type="button" className="concern-link" onClick={() => setConcern(true)}>

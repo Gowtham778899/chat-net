@@ -3,6 +3,10 @@ const User = require('./models/User');
 const { verifyToken, checkUser } = require('./middleware/auth');
 const { scanMessage } = require('./admin/moderation');
 const activity = require('./admin/activity');
+const { blockedBetween } = require('./blocking');
+
+// Has this user chosen to hide their online / last seen?
+const presenceHidden = async (id) => !!(await User.findById(id).select('privacy').lean())?.privacy?.hideLastSeen;
 const { addSocket, setActive, removeSocket, isConnected } = require('./presence');
 
 const STICKER_ID = /^[a-z0-9-]{1,30}$/;
@@ -59,21 +63,23 @@ module.exports = function setupSocket(io) {
     const visible = socket.handshake.auth?.active !== false;
     const p = addSocket(me, socket.id, visible);
     if (!p.before && p.after) {
-      socket.broadcast.emit('presence', { userId: me, online: true });
+      if (!(await presenceHidden(me))) socket.broadcast.emit('presence', { userId: me, online: true });
       activity.wentOnline(me);
     }
 
     // Tell everyone when I go "away" (app hidden) or come back
     const announce = async ({ before, after }) => {
       if (before === after) return;
+      const hidden = await presenceHidden(me);
       if (after) {
         activity.wentOnline(me);
-        return io.emit('presence', { userId: me, online: true });
+        if (!hidden) io.emit('presence', { userId: me, online: true });
+        return;
       }
       activity.wentOffline(me);
       const lastSeen = new Date();
       await User.updateOne({ _id: me }, { lastSeen }).catch(() => {});
-      io.emit('presence', { userId: me, online: false, lastSeen });
+      if (!hidden) io.emit('presence', { userId: me, online: false, lastSeen });
     };
 
     socket.on('presence:state', ({ active } = {}) => announce(setActive(me, socket.id, !!active)));
@@ -116,6 +122,8 @@ module.exports = function setupSocket(io) {
           data.text = text;
         }
         if (!(await User.exists({ _id: to }))) return ack({ error: 'Unknown user' });
+        const blockErr = await blockedBetween(me, to);
+        if (blockErr) return ack({ error: blockErr, blocked: true });
 
         data.status = isConnected(to) ? 'delivered' : 'sent';
         const message = await Message.create(data);
@@ -131,11 +139,14 @@ module.exports = function setupSocket(io) {
 
     socket.on('messages:read', async ({ from }) => {
       if (!from) return;
+      // Turned off blue ticks? Mark read for me, but the sender keeps seeing grey ticks.
+      const reader = await User.findById(me).select('privacy').lean();
+      const receipts = reader?.privacy?.readReceipts !== false;
       const res = await Message.updateMany(
         { from, to: me, status: { $ne: 'read' } },
-        { status: 'read' }
+        receipts ? { status: 'read' } : { status: 'read', readHidden: true }
       );
-      if (res.modifiedCount > 0) io.to(from).emit('messages:read', { by: me });
+      if (receipts && res.modifiedCount > 0) io.to(from).emit('messages:read', { by: me });
       socket.to(me).emit('conversation:read', { userId: from });
     });
 
@@ -150,6 +161,7 @@ module.exports = function setupSocket(io) {
 
       const caller = await User.findById(me);
       if (!caller || !(await User.exists({ _id: to }))) return ack({ ok: false, reason: 'invalid' });
+      if (await blockedBetween(me, to)) return ack({ ok: false, reason: 'blocked' });
 
       const call = { id: callId, from: me, to, kind, startedAt: null, timer: null };
 

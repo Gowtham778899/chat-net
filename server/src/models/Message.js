@@ -11,6 +11,7 @@ const messageSchema = new mongoose.Schema(
     media: { width: Number, height: Number, duration: Number },
     sticker: { type: String },
     removedByAdmin: { type: Boolean, default: false },
+    readHidden: { type: Boolean, default: false }, // read, but the reader turned off blue ticks
     call: {
       kind: { type: String, enum: ['voice', 'video'] },
       status: { type: String, enum: ['completed', 'missed', 'declined'] },
