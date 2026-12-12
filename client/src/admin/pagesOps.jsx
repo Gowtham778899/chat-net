@@ -36,7 +36,7 @@ export function Flags({ go, toast, live }) {
               <div className="adm-row"><UserChip user={f.user} onOpen={(id) => go(`/users/${id}`)} /> {f.to && <><span className="adm-muted">to</span><UserChip user={f.to} onOpen={(id) => go(`/users/${id}`)} /></>}</div>
               {f.note && <p className="adm-muted">Note: {f.note}</p>}
               <div className="adm-actions row">
-                {f.user && f.to && <button onClick={() => go(`/chat/${f.user._id}/${f.to._id}?focus=${f.message}`)}>Open chat</button>}
+                {f.group ? <button onClick={() => go(`/group/${f.group}?focus=${f.message}`)}>Open group chat</button> : f.user && f.to && <button onClick={() => go(`/chat/${f.user._id}/${f.to._id}?focus=${f.message}`)}>Open chat</button>}
                 {f.user && <button onClick={() => go(`/users/${f.user._id}`)}>User actions</button>}
                 {f.status === 'open' && <><button onClick={() => set(f, 'reviewed')}>Reviewed</button><button className="ghost" onClick={() => set(f, 'dismissed')}>Dismiss</button></>}
               </div>

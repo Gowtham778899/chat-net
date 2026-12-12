@@ -1,10 +1,13 @@
 const mongoose = require('mongoose');
+const { ObjectId } = mongoose.Schema.Types;
 
 const messageSchema = new mongoose.Schema(
   {
-    from: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    to: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker', 'audio'], default: 'text' },
+    from: { type: ObjectId, ref: 'User', required: true, index: true },
+    // A message goes either to one person (`to`) or to a group (`group`)
+    to: { type: ObjectId, ref: 'User', index: true, required: function () { return !this.group; } },
+    group: { type: ObjectId, ref: 'Group', index: true },
+    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker', 'audio', 'system'], default: 'text' },
     text: { type: String, default: '', maxlength: 4000 },
     imageUrl: { type: String }, // photo, or GIF link
     audioUrl: { type: String }, // voice message
@@ -17,6 +20,19 @@ const messageSchema = new mongoose.Schema(
       status: { type: String, enum: ['completed', 'missed', 'declined'] },
       duration: { type: Number, default: 0 }, // seconds
     },
+    // Replying to another message: a small copy so it still shows if the original is deleted
+    replyTo: {
+      _id: ObjectId,
+      from: ObjectId,
+      type: { type: String },
+      text: String,
+    },
+    reactions: [{ _id: false, user: { type: ObjectId, ref: 'User' }, emoji: String }],
+    forwarded: { type: Boolean, default: false },
+    editedAt: Date,
+    deleted: { type: Boolean, default: false }, // "deleted for everyone"
+    hiddenFor: [{ type: ObjectId, ref: 'User' }], // "deleted for me"
+    starredBy: [{ type: ObjectId, ref: 'User' }],
     // sent = saved on server (1 tick), delivered = reached their device (2 ticks), read = seen (blue ticks)
     status: { type: String, enum: ['sent', 'delivered', 'read'], default: 'sent' },
   },
@@ -24,5 +40,6 @@ const messageSchema = new mongoose.Schema(
 );
 
 messageSchema.index({ from: 1, to: 1, createdAt: -1 });
+messageSchema.index({ group: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Message', messageSchema);

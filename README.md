@@ -218,3 +218,25 @@ Open **Profile** (dock) to find:
 - **Security & Face ID**: add Face ID, Touch ID, fingerprint or Windows Hello (passkeys/WebAuthn) and then tap **Log in with Face ID** on the login page. You can also change or set your password and log out of all other devices.
 
 Passkeys only work on the site where they were created (e.g. `chat-net.onrender.com`). If you move to a new domain, people add Face ID again.
+
+## Groups, Status, and message actions
+
+**Message actions:** long-press a message on a phone, or right-click / hover ▾ on a computer:
+- **React** with 👍 ❤️ 😂 😮 😢 🙏 (tap **+** for more). One reaction per person; tap the same one again to remove it.
+- **Reply** quotes the message. Tap a quote to jump to the original.
+- **Copy**, **Forward** (to up to 5 chats, marked "Forwarded"), **Star**.
+- **Edit** your own text messages for 15 minutes (shows "edited").
+- **Delete for me**, or **delete for everyone** within 2 days. The text is wiped from the database.
+- **Search in chat:** ⋮ → Search, then use ↑/↓ to move between matches.
+- **Starred messages:** Profile → Starred messages.
+
+**Groups:** New chat → New group → pick people → give it a name.
+- Group admins can rename it, change its photo and description, add or remove people, make admins, and set "Only admins can send messages".
+- Anyone can exit a group.
+- The admin site has a **Groups** page and can read and moderate group chats. Viewing is logged.
+
+**Status:** use the Status tab in the dock.
+- Post text on a colour, or a photo with a caption. It disappears after 24 hours (MongoDB TTL).
+- Tap to view: left/right moves between statuses, holding pauses.
+- On your own status you can see "Viewed by". People with blue ticks turned off don't appear there.
+- People you've chatted with, or share a group with, can see your status. Blocked people can't.

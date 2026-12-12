@@ -13,6 +13,9 @@ const VoiceNote = require('../models/VoiceNote');
 const Otp = require('../models/Otp');
 const Passkey = require('../models/Passkey');
 const Photo = require('../models/Photo');
+const Group = require('../models/Group');
+const Status = require('../models/Status');
+const { groupRoom, emitTo, patchOf } = require('../chat');
 const { isOnline, listOnline, connectedCount } = require('../presence');
 const { requireAdmin, requireRole, audit } = require('./auth');
 const { strongPassword } = require('./loginRoutes');
@@ -121,7 +124,7 @@ router.get('/users/:id', async (req, res) => {
   const [sent, received, partners, act, flags, reportsAgainst, reportsBy, tickets] = await Promise.all([
     Message.countDocuments({ from: id }),
     Message.countDocuments({ to: id }),
-    Message.aggregate([{ $match: { $or: [{ from: id }, { to: id }] } }, { $project: { other: { $cond: [{ $eq: ['$from', id] }, '$to', '$from'] } } }, { $group: { _id: '$other' } }, { $count: 'n' }]),
+    Message.aggregate([{ $match: { $or: [{ from: id }, { to: id }], group: { $exists: false } } }, { $project: { other: { $cond: [{ $eq: ['$from', id] }, '$to', '$from'] } } }, { $group: { _id: '$other' } }, { $count: 'n' }]),
     Activity.find({ user: id, day: { $gte: d30[0] } }).lean(),
     Flag.find({ user: id }).sort({ createdAt: -1 }).limit(20).lean(),
     Report.find({ reported: id }).sort({ createdAt: -1 }).limit(20).populate('reporter', 'name username').lean(),
@@ -142,13 +145,50 @@ router.get('/users/:id/conversations', async (req, res) => {
   const id = oid(req.params.id);
   if (!id) return res.status(404).json({ error: 'User not found' });
   const convs = await Message.aggregate([
-    { $match: { $or: [{ from: id }, { to: id }] } },
+    { $match: { $or: [{ from: id }, { to: id }], group: { $exists: false } } },
     { $sort: { createdAt: -1 } },
     { $group: { _id: { $cond: [{ $eq: ['$from', id] }, '$to', '$from'] }, last: { $first: '$$ROOT' }, count: { $sum: 1 } } },
     { $sort: { 'last.createdAt': -1 } }, { $limit: 200 },
     { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u' } }, { $unwind: '$u' },
   ]);
-  res.json({ conversations: convs.map((c) => ({ user: userCard(c.u), count: c.count, last: c.last })) });
+  const groups = await Group.find({ members: id }).select('name members avatarUrl').lean();
+  res.json({
+    conversations: convs.map((c) => ({ user: userCard(c.u), count: c.count, last: c.last })),
+    groups: groups.map((g) => ({ _id: String(g._id), name: g.name, avatarUrl: g.avatarUrl, members: g.members.length })),
+  });
+});
+
+// ---------- Groups ----------
+router.get('/groups', async (req, res) => {
+  const { limit, skip } = page(req, 50);
+  const q = String(req.query.q || '').trim();
+  const filter = q ? { name: new RegExp(escapeRe(q), 'i') } : {};
+  const [groups, total] = await Promise.all([Group.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(limit).lean(), Group.countDocuments(filter)]);
+  const out = [];
+  for (const g of groups) {
+    const [count, last] = await Promise.all([Message.countDocuments({ group: g._id, type: { $ne: 'system' } }), Message.findOne({ group: g._id }).sort({ createdAt: -1 }).lean()]);
+    out.push({ _id: String(g._id), name: g.name, avatarUrl: g.avatarUrl, members: g.members.length, messages: count, lastAt: last?.createdAt || g.createdAt, createdAt: g.createdAt });
+  }
+  res.json({ total, groups: out });
+});
+
+router.get('/groups/:id', async (req, res) => {
+  const id = oid(req.params.id);
+  const g = id && (await Group.findById(id).lean());
+  if (!g) return res.status(404).json({ error: 'Group not found' });
+  const filter = { group: id };
+  if (req.query.before) filter.createdAt = { $lt: new Date(req.query.before) };
+  const limit = Math.min(200, Number(req.query.limit) || 100);
+  const [msgs, members] = await Promise.all([
+    Message.find(filter).sort({ createdAt: -1 }).limit(limit).lean(),
+    User.find({ _id: { $in: g.members } }).select(USER_FIELDS).lean(),
+  ]);
+  const senders = await User.find({ _id: { $in: [...new Set(msgs.map((m) => String(m.from)))].filter((x) => !members.some((u) => String(u._id) === x)) } }).select(USER_FIELDS).lean();
+  if (!req.query.before) await audit(req, 'view_group', 'group', id, { name: g.name });
+  res.json({
+    group: { _id: String(g._id), name: g.name, about: g.about, avatarUrl: g.avatarUrl, createdAt: g.createdAt, createdBy: String(g.createdBy), admins: g.admins.map(String) },
+    members: members.map(userCard), others: senders.map(userCard), messages: msgs.reverse(), more: msgs.length === limit,
+  });
 });
 
 // ---- account actions ----
@@ -209,13 +249,15 @@ router.delete('/users/:id', requireRole('admin'), async (req, res) => {
   if (String(req.body?.confirm || '').toLowerCase() !== u.username) return res.status(400).json({ error: `Type the username "${u.username}" to confirm.` });
   kick(req, u._id, 'account:banned', { reason: 'Account deleted' });
   const [msgs] = await Promise.all([
-    Message.deleteMany({ $or: [{ from: u._id }, { to: u._id }] }),
+    Message.deleteMany({ $or: [{ from: u._id, type: { $ne: 'system' } }, { to: u._id }] }),
     VoiceNote.deleteMany({ owner: u._id }),
     Activity.deleteMany({ user: u._id }),
     Ticket.deleteMany({ user: u._id }),
     Otp.deleteMany({ email: u.email }).catch(() => {}),
     Passkey.deleteMany({ user: u._id }),
     Photo.deleteMany({ owner: u._id }),
+    Status.deleteMany({ user: u._id }),
+    Group.updateMany({ members: u._id }, { $pull: { members: u._id, admins: u._id } }),
   ]);
   await User.deleteOne({ _id: u._id });
   await audit(req, 'delete_user', 'user', u._id, { username: u.username, email: u.email, messagesDeleted: msgs.deletedCount });
@@ -256,8 +298,8 @@ router.delete('/messages/:id', async (req, res) => {
   const before = m.text;
   m.removedByAdmin = true; m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.type = 'text';
   await m.save();
-  req.app.get('io').to(String(m.from)).to(String(m.to)).emit('message:removed', { _id: String(m._id) });
-  await audit(req, 'remove_message', 'message', m._id, { text: before?.slice(0, 300), from: String(m.from), to: String(m.to) });
+  emitTo(req.app.get('io'), m, 'message:removed', { _id: String(m._id) });
+  await audit(req, 'remove_message', 'message', m._id, { text: before?.slice(0, 300), from: String(m.from), to: m.to ? String(m.to) : undefined, group: m.group ? String(m.group) : undefined });
   res.json({ ok: true });
 });
 
@@ -271,7 +313,7 @@ router.get('/flags', async (req, res) => {
     Flag.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('user', USER_FIELDS).populate('to', USER_FIELDS).lean(),
     Flag.countDocuments(filter),
   ]);
-  res.json({ total, flags: flags.map((f) => ({ ...f, user: userCard(f.user), to: userCard(f.to) })) });
+  res.json({ total, flags: flags.map((f) => ({ ...f, user: userCard(f.user), to: userCard(f.to), group: f.group ? String(f.group) : undefined })) });
 });
 router.patch('/flags/:id', async (req, res) => {
   const status = ['open', 'reviewed', 'dismissed'].includes(req.body.status) ? req.body.status : null;

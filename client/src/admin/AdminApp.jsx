@@ -3,7 +3,7 @@ import { io } from 'socket.io-client';
 import { API_BASE } from '../api';
 import AdminLogin from './AdminLogin';
 import { adminApi, getAdminToken, setAdminToken, setOnExpired } from './adminApi';
-import { ChatViewer, Dashboard, SearchMessages, UserDetail, Users } from './pagesMain';
+import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail, Users } from './pagesMain';
 import { Account, Admins, Audit, Flags, Reports, Tickets, TicketView } from './pagesOps';
 import './admin.css';
 
@@ -11,6 +11,7 @@ const IDLE_MS = 30 * 60 * 1000;
 const NAV = [
   ['/dashboard', '📊', 'Dashboard'],
   ['/users', '👥', 'Users'],
+  ['/groups', '👪', 'Groups'],
   ['/flags', '🚨', 'Safety flags', 'flags'],
   ['/reports', '🚩', 'Reports', 'reports'],
   ['/tickets', '🎧', 'Support', 'tickets'],
@@ -121,6 +122,8 @@ export default function AdminApp() {
   if (p[0] === 'users' && p[1]) { page = <UserDetail id={p[1]} {...common} />; title = 'User'; }
   else if (p[0] === 'users') page = <Users key={route.query.toString()} {...common} />;
   else if (p[0] === 'chat') { page = <ChatViewer a={p[1]} b={p[2]} {...common} />; title = 'Chat'; }
+  else if (p[0] === 'groups') page = <Groups {...common} />;
+  else if (p[0] === 'group') { page = <GroupViewer id={p[1]} {...common} />; title = 'Group chat'; }
   else if (p[0] === 'flags') page = <Flags {...common} />;
   else if (p[0] === 'reports') page = <Reports {...common} />;
   else if (p[0] === 'tickets' && p[1]) { page = <TicketView id={p[1]} {...common} />; title = 'Support ticket'; }
@@ -137,7 +140,7 @@ export default function AdminApp() {
         <div className="adm-brand"><img src="/logo.svg" alt="" width="34" height="34" /><div><strong>Chat Net</strong><small>Admin</small></div></div>
         <nav>
           {NAV.filter((n) => !n[4] || RANK[admin.role] >= RANK[n[4]]).map(([to, icon, label, countKey]) => (
-            <a key={to} href={`#${to}`} className={route.path.startsWith(to) || (to === '/users' && route.path.startsWith('/chat')) ? 'on' : ''}>
+            <a key={to} href={`#${to}`} className={route.path.startsWith(to) || (to === '/users' && route.path.startsWith('/chat')) || (to === '/groups' && route.path.startsWith('/group/')) ? 'on' : ''}>
               <span>{icon}</span>{label}{countKey && counts[countKey] > 0 && <b className="adm-count">{counts[countKey]}</b>}
             </a>
           ))}

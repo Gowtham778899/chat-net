@@ -222,3 +222,27 @@ export const HelpIcon = ({ size = 22 }) => (
     <circle cx="12" cy="17.4" r=".6" fill="currentColor" />
   </svg>
 );
+
+export const StatusIcon = ({ size = 22 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <path d="M12 3a9 9 0 0 1 9 9" /><path d="M21 12a9 9 0 0 1-4.2 7.6" strokeDasharray="2 3.2" /><path d="M12 21a9 9 0 0 1-9-9" strokeDasharray="2 3.2" /><path d="M3 12a9 9 0 0 1 9-9" strokeDasharray="2 3.2" />
+    <circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none" />
+  </svg>
+);
+export const GroupIcon = ({ size = 22 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9" cy="8" r="3.4" /><path d="M2.8 19.5c.6-3.3 3.1-5.3 6.2-5.3s5.6 2 6.2 5.3" /><path d="M16 5.2a3.2 3.2 0 0 1 0 6.1" /><path d="M17.6 14.5c2 .6 3.3 2.3 3.6 5" />
+  </svg>
+);
+export const ReplyIcon = ({ size = 18 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+);
+export const ForwardIcon = ({ size = 18 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 9.5 20H13" /></svg>
+);
+export const StarIcon = ({ size = 18, filled = false }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" /></svg>
+);
+export const ChevronIcon = ({ size = 16, dir = 'down' }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: { down: 'none', up: 'rotate(180deg)', left: 'rotate(90deg)', right: 'rotate(-90deg)' }[dir] }}><path d="m6 9 6 6 6-6" /></svg>
+);

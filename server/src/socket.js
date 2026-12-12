@@ -4,6 +4,14 @@ const { verifyToken, checkUser } = require('./middleware/auth');
 const { scanMessage } = require('./admin/moderation');
 const activity = require('./admin/activity');
 const { blockedBetween } = require('./blocking');
+const Group = require('./models/Group');
+const VoiceNote = require('./models/VoiceNote');
+const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat, sid } = require('./chat');
+const mongoose = require('mongoose');
+
+const EDIT_WINDOW_MS = 15 * 60 * 1000; // edit within 15 minutes
+const DELETE_WINDOW_MS = 48 * 60 * 60 * 1000; // delete for everyone within 2 days
+const getMsg = async (id) => (mongoose.isValidObjectId(id) ? Message.findById(id) : null);
 
 // Has this user chosen to hide their online / last seen?
 const presenceHidden = async (id) => !!(await User.findById(id).select('privacy').lean())?.privacy?.hideLastSeen;
@@ -58,6 +66,11 @@ module.exports = function setupSocket(io) {
   io.on('connection', async (socket) => {
     const me = socket.userId;
     socket.join(me);
+    // Join a room for every group I'm in
+    try {
+      const groups = await Group.find({ members: me }).select('_id').lean();
+      groups.forEach((g) => socket.join(groupRoom(g._id)));
+    } catch {}
 
     const wasConnected = isConnected(me);
     const visible = socket.handshake.auth?.active !== false;
@@ -96,18 +109,29 @@ module.exports = function setupSocket(io) {
     }
 
     // ---------- Chat ----------
-    socket.on('message:send', async ({ to, text, type = 'text', gif, sticker }, ack = () => {}) => {
+    socket.on('message:send', async ({ to, group, text, type = 'text', gif, sticker, replyTo, forwardOf }, ack = () => {}) => {
       try {
-        if (!to) return ack({ error: 'No recipient' });
+        if (!to && !group) return ack({ error: 'No recipient' });
         const self = await User.findById(me).select('banned mutedUntil').lean();
         if (!self || self.banned) return ack({ error: 'Your account has been banned.' });
         if (self.mutedUntil && self.mutedUntil > new Date()) {
           const mins = Math.ceil((self.mutedUntil - Date.now()) / 60000);
           return ack({ error: `You can't send messages for ${mins} more minute${mins === 1 ? '' : 's'}.`, muted: true, until: self.mutedUntil });
         }
-        const data = { from: me, to, type: 'text' };
+        const target = await resolveTarget(me, { to, group });
+        if (target.error) return ack({ error: target.error, blocked: !!target.blocked });
 
-        if (type === 'gif') {
+        const data = { from: me, type: 'text' };
+        if (target.group) data.group = target.group;
+        else data.to = target.to;
+
+        if (forwardOf) {
+          // Forward: copy the content of a message I can see
+          const orig = await getMsg(forwardOf);
+          if (!orig || orig.deleted || orig.removedByAdmin || ['call', 'system'].includes(orig.type) || !(await canSee(me, orig)))
+            return ack({ error: 'This message can’t be forwarded' });
+          Object.assign(data, { type: orig.type, text: orig.text, imageUrl: orig.imageUrl, audioUrl: orig.audioUrl, sticker: orig.sticker, media: orig.media, forwarded: true });
+        } else if (type === 'gif') {
           if (!gif || !GIF_URL.test(gif.url || '')) return ack({ error: 'Invalid GIF' });
           data.type = 'gif';
           data.imageUrl = gif.url;
@@ -121,15 +145,21 @@ module.exports = function setupSocket(io) {
           if (!text) return ack({ error: 'Empty message' });
           data.text = text;
         }
-        if (!(await User.exists({ _id: to }))) return ack({ error: 'Unknown user' });
-        const blockErr = await blockedBetween(me, to);
-        if (blockErr) return ack({ error: blockErr, blocked: true });
 
-        data.status = isConnected(to) ? 'delivered' : 'sent';
+        if (replyTo && !forwardOf) {
+          const orig = await getMsg(replyTo);
+          if (orig && sameChat(orig, data)) data.replyTo = replySnapshot(orig);
+        }
+
+        data.status = target.group ? 'delivered' : isConnected(target.to) ? 'delivered' : 'sent';
         const message = await Message.create(data);
-        io.to(to).emit('message:new', message);
-        socket.to(me).emit('message:new', message); // my other open tabs
-        ack({ message });
+        const out = forUser(message, me);
+        if (target.group) socket.to(groupRoom(target.group)).emit('message:new', out);
+        else {
+          io.to(target.to).emit('message:new', out);
+          socket.to(me).emit('message:new', out); // my other open tabs
+        }
+        ack({ message: out });
         scanMessage(io, message); // safety checks (never blocks sending)
       } catch (err) {
         console.error(err);
@@ -137,7 +167,85 @@ module.exports = function setupSocket(io) {
       }
     });
 
-    socket.on('messages:read', async ({ from }) => {
+    // React with an emoji (tap the same one again to remove it)
+    socket.on('message:react', async ({ id, emoji }, ack = () => {}) => {
+      try {
+        const m = await getMsg(id);
+        if (!m || m.deleted || ['system'].includes(m.type) || !(await canSee(me, m))) return ack({ error: 'Not found' });
+        emoji = typeof emoji === 'string' ? emoji.trim() : '';
+        if (emoji && ([...emoji].length > 4 || /[\w<>]/.test(emoji))) return ack({ error: 'Invalid reaction' });
+        const mine = (m.reactions || []).find((r) => String(r.user) === me);
+        const others = (m.reactions || []).filter((r) => String(r.user) !== me);
+        m.reactions = emoji && mine?.emoji !== emoji ? [...others, { user: me, emoji }] : others;
+        await m.save();
+        emitTo(io, m, 'message:patch', patchOf(m));
+        ack({ ok: true, reactions: m.reactions });
+      } catch (err) { console.error(err); ack({ error: 'Could not react' }); }
+    });
+
+    // Edit my own text message (within 15 minutes)
+    socket.on('message:edit', async ({ id, text }, ack = () => {}) => {
+      try {
+        const m = await getMsg(id);
+        if (!m || String(m.from) !== me || m.deleted || m.removedByAdmin) return ack({ error: 'You can only edit your own messages.' });
+        if (m.type !== 'text' || m.forwarded) return ack({ error: 'Only text messages can be edited.' });
+        if (Date.now() - new Date(m.createdAt) > EDIT_WINDOW_MS) return ack({ error: 'Messages can only be edited for 15 minutes.' });
+        text = (text || '').toString().trim().slice(0, 4000);
+        if (!text) return ack({ error: 'Message can’t be empty' });
+        if (text === m.text) return ack({ ok: true });
+        m.text = text;
+        m.editedAt = new Date();
+        await m.save();
+        emitTo(io, m, 'message:patch', patchOf(m));
+        ack({ ok: true });
+        scanMessage(io, m);
+      } catch (err) { console.error(err); ack({ error: 'Could not edit' }); }
+    });
+
+    // Delete for me, or for everyone (my own message, within 2 days)
+    socket.on('message:delete', async ({ id, forEveryone }, ack = () => {}) => {
+      try {
+        const m = await getMsg(id);
+        if (!m || !(await canSee(me, m))) return ack({ error: 'Not found' });
+        if (!forEveryone) {
+          await Message.updateOne({ _id: m._id }, { $addToSet: { hiddenFor: me } });
+          io.to(me).emit('message:patch', { _id: sid(m._id), hidden: true });
+          return ack({ ok: true });
+        }
+        if (String(m.from) !== me) return ack({ error: 'You can only delete your own messages for everyone.' });
+        if (m.type === 'call' || m.type === 'system') return ack({ error: 'This can’t be deleted for everyone.' });
+        if (Date.now() - new Date(m.createdAt) > DELETE_WINDOW_MS) return ack({ error: 'Messages older than 2 days can only be deleted for you.' });
+        const voiceKey = m.audioUrl && !m.forwarded ? m.audioUrl.split('/').pop() : null;
+        m.deleted = true;
+        m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.reactions = []; m.replyTo = undefined;
+        await m.save();
+        if (voiceKey && !(await Message.exists({ audioUrl: `/api/media/voice/${voiceKey}` }))) VoiceNote.deleteOne({ key: voiceKey }).catch(() => {});
+        emitTo(io, m, 'message:patch', patchOf(m));
+        ack({ ok: true });
+      } catch (err) { console.error(err); ack({ error: 'Could not delete' }); }
+    });
+
+    // Star / unstar (only I see my stars)
+    socket.on('message:star', async ({ id, on }, ack = () => {}) => {
+      try {
+        const m = await getMsg(id);
+        if (!m || m.deleted || !(await canSee(me, m))) return ack({ error: 'Not found' });
+        await Message.updateOne({ _id: m._id }, on ? { $addToSet: { starredBy: me } } : { $pull: { starredBy: me } });
+        io.to(me).emit('message:patch', { _id: sid(m._id), starred: !!on });
+        ack({ ok: true });
+      } catch (err) { console.error(err); ack({ error: 'Could not star' }); }
+    });
+
+    socket.on('messages:read', async ({ from, group }) => {
+      if (group) {
+        if (!mongoose.isValidObjectId(group)) return;
+        const g = await Group.findById(group);
+        if (!g || !g.members.map(String).includes(me)) return;
+        g.reads = [...(g.reads || []).filter((r) => String(r.user) !== me), { user: me, at: new Date() }];
+        await g.save();
+        socket.to(me).emit('conversation:read', { userId: String(group) });
+        return;
+      }
       if (!from) return;
       // Turned off blue ticks? Mark read for me, but the sender keeps seeing grey ticks.
       const reader = await User.findById(me).select('privacy').lean();
@@ -150,8 +258,10 @@ module.exports = function setupSocket(io) {
       socket.to(me).emit('conversation:read', { userId: from });
     });
 
-    socket.on('typing', ({ to, isTyping }) => {
-      if (to) io.to(to).emit('typing', { from: me, isTyping: !!isTyping });
+    socket.on('typing', ({ to, group, isTyping }) => {
+      if (group) {
+        if (socket.rooms.has(groupRoom(group))) socket.to(groupRoom(group)).emit('typing', { from: me, group: String(group), isTyping: !!isTyping });
+      } else if (to) io.to(to).emit('typing', { from: me, isTyping: !!isTyping });
     });
 
     // ---------- Calls (WebRTC signaling) ----------

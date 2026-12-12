@@ -5,6 +5,7 @@ const flagSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     to: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    group: { type: mongoose.Schema.Types.ObjectId, ref: 'Group' },
     message: { type: mongoose.Schema.Types.ObjectId, ref: 'Message' },
     kind: { type: String, enum: ['terror', 'violence', 'scam', 'abuse', 'adult', 'spam'], required: true },
     severity: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },

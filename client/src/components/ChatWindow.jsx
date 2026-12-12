@@ -1,109 +1,36 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Avatar from './Avatar';
+import Bubble from './MessageBubble';
+import GroupInfo from './GroupInfo';
+import { ForwardDialog, MessageMenu, ReactionsSheet } from './ChatDialogs';
 import Background3D from './Background3D';
 import Logo3D from './Logo3D';
 import MediaPicker from './MediaPicker';
-import Sticker from './Sticker';
 import { api } from '../api';
-import VoicePlayer from './VoicePlayer';
 import AIAgent from './AIAgent';
 import ReportDialog from './ReportDialog';
 import useVoiceRecorder, { MAX_SECONDS } from '../hooks/useVoiceRecorder';
-import { bigEmojiCount } from '../emojis';
-import { fileUrl } from '../api';
-import { callLabel, dayLabel, formatDuration, lastSeenText, timeOf } from '../utils';
-import { ArrowIcon, AttachIcon, BackIcon, CloseIcon, MicIcon, PhoneIcon, SendIcon, SmileIcon, Ticks, TrashIcon, VideoIcon } from './Icons';
+import { dayLabel, formatDuration, lastSeenText, memberNames, nameColor } from '../utils';
+import { AttachIcon, BackIcon, ChevronIcon, CloseIcon, EditIcon, MicIcon, PhoneIcon, ReplyIcon, SearchIcon, SendIcon, SmileIcon, TrashIcon, VideoIcon } from './Icons';
 
-function Bubble({ m, mine, myId, onImage, sender }) {
-  if (m.removedByAdmin) {
-    return (
-      <div className={`msg-row ${mine ? 'mine' : ''}`}>
-        <div className="bubble removed-bubble"><em>🚫 This message was removed by the Chat Net team</em><span className="meta"><span className="time">{timeOf(m.createdAt)}</span></span></div>
-      </div>
-    );
-  }
-  if (m.type === 'call') {
-    const c = callLabel(m, myId);
-    return (
-      <div className={`msg-row ${mine ? 'mine' : ''}`}>
-        <div className={`bubble call-bubble ${c.missed ? 'missed' : ''}`}>
-          <span className="call-icon">{m.call?.kind === 'video' ? <VideoIcon size={18} /> : <PhoneIcon size={18} />}</span>
-          <div>
-            <div className="call-title">{c.text}</div>
-            <div className="call-sub">
-              <ArrowIcon dir={mine ? 'out' : 'in'} /> {timeOf(m.createdAt)}{c.sub && ` · ${c.sub}`}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const meta = (
-    <span className="meta">
-      {timeOf(m.createdAt)}
-      {mine && <Ticks status={m.status} />}
-    </span>
-  );
-
-  // Stickers and GIFs float without a bubble, like WhatsApp
-  if (m.type === 'sticker' || m.type === 'gif') {
-    return (
-      <div className={`msg-row ${mine ? 'mine' : ''}`}>
-        <div className={`media-msg ${m.type}`}>
-          {m.type === 'sticker' ? (
-            <Sticker id={m.sticker} size={150} />
-          ) : (
-            <img
-              src={m.imageUrl}
-              alt="GIF"
-              loading="lazy"
-              style={m.media?.width ? { aspectRatio: `${m.media.width} / ${m.media.height}` } : undefined}
-            />
-          )}
-          {meta}
-        </div>
-      </div>
-    );
-  }
-
-  if (m.type === 'audio') {
-    return (
-      <div className={`msg-row ${mine ? 'mine' : ''}`}>
-        <div className="bubble voice-bubble">
-          <VoicePlayer m={m} sender={sender} mine={mine} />
-          {meta}
-        </div>
-      </div>
-    );
-  }
-
-  const big = m.type === 'text' ? bigEmojiCount(m.text) : 0;
-  if (big) {
-    return (
-      <div className={`msg-row ${mine ? 'mine' : ''}`}>
-        <div className={`media-msg big-emoji n${big}`}>
-          <span className="big-emoji-text">{m.text}</span>
-          {meta}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`msg-row ${mine ? 'mine' : ''}`}>
-      <div className={`bubble ${m.type === 'image' ? 'image-bubble' : ''}`}>
-        {m.type === 'image' && (
-          <img src={fileUrl(m.imageUrl)} alt="Photo" loading="lazy" onClick={() => onImage(fileUrl(m.imageUrl))} />
-        )}
-        {m.text && <span className="text">{m.text}</span>}
-        {meta}
-      </div>
-    </div>
-  );
-}
-
-export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate }) {
+export default function ChatWindow({ me, peer, messages, loading, online, onlineMap = {}, typing, conversations = [], jumpTo, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate, actions, onOpenChat, onGroupUpdate, onLeftGroup }) {
+  const isGroup = !!peer?.isGroup;
+  const [menu, setMenu] = useState(null); // { m, anchor }
+  const [reactFor, setReactFor] = useState(null);
+  const [forwardMsg, setForwardMsg] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [info, setInfo] = useState(false);
+  const [search, setSearch] = useState(null); // { q, idx }
+  const [flashId, setFlashId] = useState(null);
+  // Everyone we might need a name / photo for
+  const people = useMemo(() => {
+    const map = new Map();
+    if (peer?.isGroup) peer.members?.forEach((u) => map.set(u._id, u));
+    else if (peer) map.set(peer._id, peer);
+    map.set(me._id, me);
+    return map;
+  }, [peer, me]);
   const [text, setText] = useState('');
   const [viewer, setViewer] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -196,8 +123,39 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
   useEffect(() => {
     setText('');
     setPicker(false);
+    setReplyTo(null);
+    setEditing(null);
+    setInfo(false);
+    setSearch(null);
+    setMenu(null);
     inputRef.current?.focus();
   }, [peer?._id]);
+
+  // Scroll to a message and make it glow (tap a quote, search, or open from Starred)
+  const goTo = (id) => {
+    const el = listRef.current?.querySelector(`[data-mid="${id}"]`);
+    if (!el) return false;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlashId(id);
+    setTimeout(() => setFlashId((f) => (f === id ? null : f)), 1600);
+    return true;
+  };
+  useEffect(() => {
+    if (jumpTo && !loading) requestAnimationFrame(() => goTo(jumpTo));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo, loading, messages.length > 0]);
+
+  // Search inside this chat
+  const q = search?.q?.trim().toLowerCase() || '';
+  const hits = useMemo(() => (q.length >= 2 ? messages.filter((m) => !m.deleted && m.text?.toLowerCase().includes(q)).map((m) => m._id) : []), [q, messages]);
+  useEffect(() => {
+    if (hits.length) goTo(hits[Math.min(search.idx, hits.length - 1)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, search?.idx, hits.length]);
+  const step = (d) => setSearch((s) => ({ ...s, idx: (s.idx + d + hits.length) % hits.length }));
+
+  const startEdit = (m) => { setEditing(m); setReplyTo(null); setText(m.text); requestAnimationFrame(() => inputRef.current?.focus()); };
+  const cancelEdit = () => { setEditing(null); setText(''); };
 
   // Put the emoji where the cursor is
   const insertEmoji = (emoji) => {
@@ -238,7 +196,13 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
     e?.preventDefault();
     const t = text.trim();
     if (!t) return;
-    onSend(t);
+    if (editing) {
+      if (t !== editing.text) actions.edit(editing, t);
+      setEditing(null);
+    } else {
+      onSend(t, replyTo);
+      setReplyTo(null);
+    }
     setText('');
     setPicker(false);
     stopTyping();
@@ -274,57 +238,101 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
     );
   }
 
-  const status = typing ? 'typing…' : online ? 'online' : lastSeenText(peer.lastSeen);
+  const typingName = isGroup && typing ? people.get(typing)?.name?.split(' ')[0] : null;
+  const status = isGroup
+    ? typingName ? `${typingName} is typing…` : memberNames(peer, me._id)
+    : typing ? 'typing…' : online ? 'online' : lastSeenText(peer.lastSeen);
+  const amAdmin = isGroup && peer.admins?.includes(me._id);
+  const cantSend = isGroup && peer.onlyAdminsSend && !amAdmin;
+  const replyName = (m) => (m.from === me._id ? 'You' : people.get(m.from)?.name || peer.name);
+  const previewOf = (m) => m.text || { image: '📷 Photo', gif: '🎞️ GIF', sticker: '✨ Sticker', audio: '🎤 Voice message' }[m.type] || 'Message';
 
   let lastDay = null;
 
   return (
-    <section className="chat-window">
+    <section className={`chat-window ${(replyTo || editing) ? 'has-reply' : ''}`}>
       {reporting && <ReportDialog user={peer} onClose={() => setReporting(false)} />}
+      {search ? (
+        <header className="chat-header search-head">
+          <button className="icon-btn back-btn show" onClick={() => setSearch(null)} aria-label="Close search"><BackIcon /></button>
+          <div className="search-bar in-head">
+            <SearchIcon />
+            <input autoFocus value={search.q} onChange={(e) => setSearch({ q: e.target.value, idx: 0 })} placeholder="Search this chat" onKeyDown={(e) => { if (e.key === 'Enter' && hits.length) step(e.shiftKey ? 1 : -1); if (e.key === 'Escape') setSearch(null); }} />
+          </div>
+          <span className="search-count">{q.length >= 2 ? (hits.length ? `${hits.length - Math.min(search.idx, hits.length - 1)}/${hits.length}` : '0') : ''}</span>
+          <button className="icon-btn" disabled={!hits.length} onClick={() => step(-1)} aria-label="Older match"><ChevronIcon dir="up" size={20} /></button>
+          <button className="icon-btn" disabled={!hits.length} onClick={() => step(1)} aria-label="Newer match"><ChevronIcon size={20} /></button>
+        </header>
+      ) : (
       <header className="chat-header">
         <button className="icon-btn back-btn" onClick={onBack} aria-label="Back to chats"><BackIcon /></button>
-        <Avatar user={peer} size={40} />
-        <div className="chat-title">
-          <strong>{peer.name}</strong>
-          <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
-        </div>
+        <button className="chat-head-main" onClick={() => isGroup && setInfo(true)} disabled={!isGroup} aria-label={isGroup ? 'Group info' : undefined}>
+          <Avatar user={peer} size={40} />
+          <div className="chat-title">
+            <strong>{peer.name}</strong>
+            <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
+          </div>
+        </button>
         <div className="header-actions">
-          <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>
-          <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>
+          {!isGroup && <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>}
+          {!isGroup && <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>}
           <div className="chat-menu-wrap">
             <button className="icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="More options" title="More"><span className="kebab" aria-hidden="true">⋮</span></button>
             {menuOpen && (
               <>
                 <div className="chat-menu-back" onClick={() => setMenuOpen(false)} />
                 <div className="chat-menu" role="menu">
-                  <button role="menuitem" onClick={toggleBlock}>{blockedByMe ? '✅ Unblock' : '🚫 Block'} {peer.name}</button>
-                  <button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setReporting(true); }}>⚑ Report {peer.name}</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setSearch({ q: '', idx: 0 }); }}>🔍 Search</button>
+                  {isGroup ? (
+                    <button role="menuitem" onClick={() => { setMenuOpen(false); setInfo(true); }}>👥 Group info</button>
+                  ) : (
+                    <>
+                      <button role="menuitem" onClick={toggleBlock}>{blockedByMe ? '✅ Unblock' : '🚫 Block'} {peer.name}</button>
+                      <button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setReporting(true); }}>⚑ Report {peer.name}</button>
+                    </>
+                  )}
                 </div>
               </>
             )}
           </div>
         </div>
       </header>
+      )}
 
       <div className="messages" ref={listRef} onScroll={onListScroll} onLoadCapture={stickOnLoad}>
         {loading && <div className="system-pill">Loading messages…</div>}
         {!loading && messages.length === 0 && (
-          <div className="system-pill">Say hi 👋 to {peer.name}. Messages and calls stay between you two.</div>
+          <div className="system-pill">{isGroup ? `Say hi 👋 to everyone in ${peer.name}.` : `Say hi 👋 to ${peer.name}. Messages and calls stay between you two.`}</div>
         )}
-        {messages.map((m) => {
+        {messages.map((m, i) => {
           const day = dayLabel(m.createdAt);
           const showDay = day !== lastDay;
           lastDay = day;
+          const prev = messages[i - 1];
+          const showName = isGroup && (showDay || !prev || prev.from !== m.from || prev.type === 'system');
           return (
             <Fragment key={m._id}>
               {showDay && <div className="day-pill">{day}</div>}
-              <Bubble m={m} mine={m.from === me._id} myId={me._id} onImage={setViewer} sender={m.from === me._id ? me : peer} />
+              <Bubble
+                m={m} mine={m.from === me._id} me={me} peer={peer}
+                sender={people.get(m.from) || (isGroup ? { _id: m.from, name: 'Former member' } : peer)}
+                showName={showName}
+                onImage={setViewer}
+                onMenu={(msg, anchor) => setMenu({ m: msg, anchor })}
+                onReactions={setReactFor}
+                onQuote={(id) => { if (!goTo(id)) alert('That message isn’t loaded or was deleted.'); }}
+                q={hits.includes(m._id) ? q : ''}
+                flash={flashId === m._id}
+              />
             </Fragment>
           );
         })}
         {typing && (
           <div className="msg-row">
-            <div className="bubble typing-bubble"><span /><span /><span /></div>
+            <div className="bubble typing-bubble">
+              {typingName && <small className="sender-name" style={{ color: nameColor(typing) }}>{typingName}</small>}
+              <span /><span /><span />
+            </div>
           </div>
         )}
         <div ref={bottomRef} />
@@ -356,8 +364,20 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         onSend={(t) => onSend(t)}
       />
 
-      {blockedByMe ? (
+      {(replyTo || editing) && !blockedByMe && !cantSend && (
+        <div className="reply-bar">
+          <span className="reply-ic">{editing ? <EditIcon size={18} /> : <ReplyIcon size={18} />}</span>
+          <div className="reply-body" style={{ borderColor: editing ? '#f0c38e' : replyTo.from === me._id ? '#f0c38e' : nameColor(replyTo.from) }}>
+            <strong>{editing ? 'Edit message' : `Replying to ${replyName(replyTo)}`}</strong>
+            <span>{previewOf(editing || replyTo)}</span>
+          </div>
+          <button className="icon-btn" onClick={() => (editing ? cancelEdit() : setReplyTo(null))} aria-label="Cancel"><CloseIcon size={18} /></button>
+        </div>
+      )}
+      {blockedByMe && !isGroup ? (
         <div className="blocked-bar">You blocked {peer.name}. <button onClick={toggleBlock}>Unblock</button></div>
+      ) : cantSend ? (
+        <div className="blocked-bar">Only admins can send messages to this group.</div>
       ) : (
       <form className={`composer ${voice.recording ? 'recording' : ''}`} onSubmit={send}>
         {voice.recording ? (
@@ -395,10 +415,11 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
               className="composer-input"
               value={text}
               onChange={handleChange}
-              placeholder={uploading ? 'Sending photo…' : sendingVoice ? 'Sending voice message…' : 'Type a message'}
+              placeholder={uploading ? 'Sending photo…' : sendingVoice ? 'Sending voice message…' : editing ? 'Edit message' : 'Type a message'}
+              onKeyDown={(e) => { if (e.key === 'Escape') { if (editing) cancelEdit(); else setReplyTo(null); } }}
               maxLength={4000}
             />
-            {text.trim() ? (
+            {text.trim() || editing ? (
               <button className="send-btn" aria-label="Send"><SendIcon /></button>
             ) : (
               <button type="button" className="send-btn mic" onClick={startVoice} disabled={sendingVoice} aria-label="Record voice message" title="Voice message">
@@ -408,6 +429,31 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
           </>
         )}
       </form>
+      )}
+
+      {menu && (
+        <MessageMenu
+          m={menu.m} anchor={menu.anchor} me={me}
+          onClose={() => setMenu(null)}
+          onReact={(e) => { actions.react(menu.m, e); setMenu(null); }}
+          onReply={() => { setReplyTo(menu.m); setEditing(null); setMenu(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
+          onCopy={() => { navigator.clipboard?.writeText(menu.m.text).catch(() => {}); setMenu(null); }}
+          onForward={() => { setForwardMsg(menu.m); setMenu(null); }}
+          onStar={() => { actions.star(menu.m); setMenu(null); }}
+          onEdit={() => { startEdit(menu.m); setMenu(null); }}
+          onDelete={(all) => { actions.remove(menu.m, all); if (editing?._id === menu.m._id) cancelEdit(); if (replyTo?._id === menu.m._id) setReplyTo(null); setMenu(null); }}
+        />
+      )}
+      {reactFor && <ReactionsSheet m={messages.find((x) => x._id === reactFor._id) || reactFor} me={me} people={people} onClose={() => setReactFor(null)} onRemove={(e) => actions.react(reactFor, e)} />}
+      {forwardMsg && <ForwardDialog m={forwardMsg} conversations={conversations} onClose={() => setForwardMsg(null)} onSend={(chats) => actions.forward(forwardMsg, chats)} />}
+      {info && isGroup && (
+        <GroupInfo
+          group={peer} me={me} online={onlineMap}
+          onClose={() => setInfo(false)}
+          onUpdate={onGroupUpdate}
+          onLeft={(id) => { setInfo(false); onLeftGroup(id); }}
+          onMessage={(u) => { setInfo(false); onOpenChat(u); }}
+        />
       )}
 
       {viewer && (

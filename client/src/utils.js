@@ -60,6 +60,8 @@ export function callLabel(msg, myId) {
 export function previewText(msg, myId) {
   if (!msg) return '';
   if (msg.removedByAdmin) return '🚫 Message removed';
+  if (msg.deleted) return msg.from === myId ? '🚫 You deleted this message' : '🚫 This message was deleted';
+  if (msg.type === 'system') return msg.text;
   if (msg.type === 'image') return `📷 ${msg.text || 'Photo'}`;
   if (msg.type === 'gif') return '🎞️ GIF';
   if (msg.type === 'sticker') return '✨ Sticker';
@@ -74,3 +76,17 @@ export function previewText(msg, myId) {
 export const makeId = () =>
   (globalThis.crypto?.randomUUID?.() ||
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+
+const PALETTE = ['#e76f51', '#2a9d8f', '#8e7dbe', '#d1495b', '#3a86ff', '#f4a261', '#6a994e', '#b5179e', '#118ab2', '#c77dff'];
+const hash = (s = '') => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+export const colorFor = (id) => PALETTE[hash(id) % PALETTE.length];
+// Name colours for people in a group chat (readable on dark bubbles)
+const NAME_COLORS = ['#ffb4a2', '#8be9d4', '#ffd58a', '#c3b6ff', '#9fd3ff', '#ffa3c7', '#b8f28b', '#ffc48a'];
+export const nameColor = (id) => NAME_COLORS[hash(id) % NAME_COLORS.length];
+
+// "You, Bob, Carol"
+export function memberNames(group, myId) {
+  const ms = group?.members || [];
+  const mine = ms.filter((u) => u._id === myId).map(() => 'You');
+  return [...ms.filter((u) => u._id !== myId).map((u) => u.name.split(' ')[0]), ...mine].join(', ');
+}
