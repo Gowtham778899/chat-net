@@ -4,6 +4,7 @@ import Logo3D from './Logo3D';
 import GoogleButton from './GoogleButton';
 import Captcha from './Captcha';
 import OtpInput from './OtpInput';
+import GuestConcern from './GuestConcern';
 import { BackIcon } from './Icons';
 import { api, setToken } from '../api';
 
@@ -16,6 +17,7 @@ export default function AuthPage({ onAuth }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [emailOtp, setEmailOtp] = useState(false);
+  const [concern, setConcern] = useState(false);
 
   const [captcha, setCaptcha] = useState('');
   const [captchaId, setCaptchaId] = useState('');
@@ -281,7 +283,12 @@ export default function AuthPage({ onAuth }) {
         )}
 
         {showTabs && <GoogleButton onCredential={google} disabled={busy} />}
+
+        <button type="button" className="concern-link" onClick={() => setConcern(true)}>
+          <span aria-hidden="true">🛟</span> Need help? <b>Raise a concern</b>
+        </button>
       </div>
+      {concern && <GuestConcern onClose={() => setConcern(false)} />}
     </div>
   );
 }

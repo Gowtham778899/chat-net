@@ -38,16 +38,16 @@ export default function SupportPanel({ onClose, refreshKey }) {
     <div className="panel">
       <div className="panel-header">
         <button className="icon-btn light" onClick={back} aria-label="Back"><BackIcon /></button>
-        <h2>{view === 'new' ? 'New request' : view === 'ticket' ? ticket?.subject : 'Help & support'}</h2>
+        <h2>{view === 'new' ? 'Raise a concern' : view === 'ticket' ? ticket?.subject : 'Help & support'}</h2>
       </div>
       <div className="list support">
         {error && <div className="auth-error support-pad">{error}</div>}
         {view === 'list' && (
           <div className="support-pad">
-            <p className="profile-note" style={{ margin: '0 0 14px' }}>Having a problem, or someone bothering you? Send a request and the Chat Net team will reply here.</p>
-            <button className="btn-primary" onClick={() => setView('new')}>+ New request</button>
-            <h3 className="support-h">Your requests</h3>
-            {!tickets ? <p className="empty-note">Loading…</p> : tickets.length === 0 ? <p className="empty-note">No requests yet.</p> : tickets.map((t) => (
+            <div className="concern-hero"><span aria-hidden="true">🛟</span><div><strong>Something wrong?</strong><p>Raise a concern and the Chat Net team will reply right here.</p></div></div>
+            <button className="btn-primary" onClick={() => setView('new')}>+ Raise a concern</button>
+            <h3 className="support-h">Your concerns</h3>
+            {!tickets ? <p className="empty-note">Loading…</p> : tickets.length === 0 ? <p className="empty-note">No concerns yet.</p> : tickets.map((t) => (
               <button key={t._id} className="support-item" onClick={() => openTicket(t._id)}>
                 <strong>{t.subject}</strong>
                 <small>{STATUS[t.status]} · {when(t.lastActivity)}</small>
@@ -61,7 +61,7 @@ export default function SupportPanel({ onClose, refreshKey }) {
             <label>Topic<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{CATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <label>Subject<input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} maxLength={120} placeholder="e.g. I can't make video calls" required /></label>
             <label>Describe the problem<textarea rows={6} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} maxLength={4000} placeholder="What happened? What did you expect?" required /></label>
-            <button className="btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Send to support'}</button>
+            <button className="btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Send concern'}</button>
           </form>
         )}
         {view === 'ticket' && ticket && (

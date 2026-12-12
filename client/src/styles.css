@@ -1087,3 +1087,18 @@ body::after  { width: 46vmax; height: 46vmax; right: -12vmax; bottom: -14vmax; b
 .support-msg small { font-size: 11px; opacity: .7; }
 .support-reply { display: grid; gap: 8px; }
 .conn-banner { pointer-events: none; }
+
+/* ---------- Raise a concern ---------- */
+.concern-link { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 16px; padding: 11px; border-radius: 999px; color: var(--muted); font-size: 13.5px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.22); transition: background .15s, color .15s; }
+.concern-link b { color: #f0c38e; font-weight: 600; }
+.concern-link:hover { background: rgba(255,255,255,.1); color: #fff; }
+.concern-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .concern-row { grid-template-columns: 1fr; } }
+.modal-card select { width: 100%; font: inherit; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 11px 12px; outline: none; }
+.modal-card select option { color: #312c51; }
+.concern-hero { display: flex; gap: 12px; align-items: center; padding: 14px; margin-bottom: 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(240,195,142,.18), rgba(241,170,155,.1)); border: 1px solid rgba(240,195,142,.3); }
+.concern-hero > span { font-size: 28px; }
+.concern-hero strong { display: block; font-size: 15px; }
+.concern-hero p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.dock-dot { position: absolute; top: -3px; right: -5px; width: 9px; height: 9px; border-radius: 50%; background: #f1aa9b; box-shadow: 0 0 8px #f1aa9b; }
+.dock-item { min-width: 64px; }

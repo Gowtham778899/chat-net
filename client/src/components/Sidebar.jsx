@@ -63,6 +63,9 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
   const showNew = view === 'new';
   const setShowNew = (on) => setView(on ? 'new' : 'chats');
   const back = () => setView('chats');
+  // Red dot on Help when support replied and you haven't looked yet
+  const [seenSupport, setSeenSupport] = useState(0);
+  useEffect(() => { if (view === 'support') setSeenSupport(supportKey); }, [view, supportKey]);
 
   const shown = conversations.filter((c) => {
     const f = filter.trim().toLowerCase();
@@ -83,7 +86,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           refreshKey={callBusy}
         />
       ) : view === 'support' ? (
-        <SupportPanel onClose={() => setView('profile')} refreshKey={supportKey} />
+        <SupportPanel onClose={back} refreshKey={supportKey} />
       ) : view === 'profile' ? (
         <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} />
       ) : showNew ? (
@@ -150,7 +153,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           </div>
         </>
       )}
-      <Dock view={view} onChange={setView} />
+      <Dock view={view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} />
     </aside>
   );
 }

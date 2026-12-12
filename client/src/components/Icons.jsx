@@ -214,3 +214,11 @@ export const RefreshIcon = ({ size = 16 }) => (
     <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
   </svg>
 );
+
+export const HelpIcon = ({ size = 22 }) => (
+  <svg {...base(size)}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4" />
+    <circle cx="12" cy="17.4" r=".6" fill="currentColor" />
+  </svg>
+);
