@@ -573,3 +573,10 @@ button.me:hover { background: rgba(255, 255, 255, 0.06); }
 @media (prefers-reduced-motion: reduce) { .ai-fab, .ai-fab::before, .rec-wave i, .rec-dot { animation: none; } }
 .rec-wave i { min-height: 9px; }
 .ai-cats { padding: 3px 16px 10px; }
+
+/* AI panel: only the suggestion list scrolls; the top rows never get squashed */
+.ai-head, .ai-to, .ai-cats, .ai-ask, .ai-foot { flex-shrink: 0; }
+.ai-list { min-height: 0; }
+.ai-cats { align-items: center; padding: 4px 16px 12px; }
+.ai-cats button { line-height: 1.2; display: inline-flex; align-items: center; gap: 5px; }
+.ai-ask { min-height: 42px; align-items: center; }
