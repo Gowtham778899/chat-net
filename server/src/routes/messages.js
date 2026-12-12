@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const VoiceNote = require('../models/VoiceNote');
+const { blockedBetween } = require('../blocking');
 const { isOnline, isConnected } = require('../presence');
 
 const router = express.Router();
@@ -37,6 +38,13 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
 });
 
+// If the reader turned off blue ticks, the sender only ever sees "delivered"
+function hideReceipt(m, me) {
+  if (m && m.readHidden && String(m.from) === String(me) && m.status === 'read') return { ...m, status: 'delivered' };
+  return m;
+}
+
+
 // Chat list: one row per person I've talked to, with last message and unread count
 router.get('/conversations', async (req, res) => {
   const me = new mongoose.Types.ObjectId(req.userId);
@@ -64,8 +72,8 @@ router.get('/conversations', async (req, res) => {
     conversations: rows
       .filter((r) => byId.has(r._id.toString()))
       .map((r) => ({
-        user: { ...byId.get(r._id.toString()).toPublic(), online: isOnline(r._id) },
-        lastMessage: r.lastMessage,
+        user: byId.get(r._id.toString()).toCard(),
+        lastMessage: hideReceipt(r.lastMessage, req.userId),
         unread: r.unread,
       })),
   });
@@ -80,7 +88,7 @@ router.get('/calls', async (req, res) => {
     .lean();
   const ids = [...new Set(calls.map((c) => (String(c.from) === me ? String(c.to) : String(c.from))))];
   const users = await User.find({ _id: { $in: ids } });
-  const byId = new Map(users.map((u) => [u._id.toString(), { ...u.toPublic(), online: isOnline(u._id) }]));
+  const byId = new Map(users.map((u) => [u._id.toString(), u.toCard()]));
   res.json({
     calls: calls
       .map((c) => ({ ...c, user: byId.get(String(c.from) === me ? String(c.to) : String(c.from)) }))
@@ -101,7 +109,7 @@ router.get('/with/:userId', async (req, res) => {
   })
     .sort({ createdAt: -1 })
     .limit(300);
-  res.json({ messages: messages.reverse() });
+  res.json({ messages: messages.reverse().map((m) => hideReceipt(m.toObject ? m.toObject() : m, req.userId)) });
 });
 
 // Send a photo
@@ -110,6 +118,8 @@ router.post('/image', notMuted, upload.single('image'), async (req, res) => {
   const to = req.body.to;
   if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
     return res.status(400).json({ error: 'Unknown recipient' });
+  const blockErr = await blockedBetween(req.userId, to);
+  if (blockErr) return res.status(403).json({ error: blockErr });
 
   const message = await Message.create({
     from: req.userId,
@@ -137,6 +147,8 @@ router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) =>
   const to = req.body.to;
   if (!mongoose.isValidObjectId(to) || !(await User.exists({ _id: to })))
     return res.status(400).json({ error: 'Unknown recipient' });
+  const blockErr = await blockedBetween(req.userId, to);
+  if (blockErr) return res.status(403).json({ error: blockErr });
 
   const key = crypto.randomBytes(18).toString('hex');
   await VoiceNote.create({ key, owner: req.userId, mime: req.file.mimetype.replace(/^video\//, 'audio/'), data: req.file.buffer });

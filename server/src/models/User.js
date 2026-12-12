@@ -24,6 +24,13 @@ const userSchema = new mongoose.Schema(
       default: () => COLORS[Math.floor(Math.random() * COLORS.length)],
     },
     lastSeen: { type: Date, default: Date.now },
+    // Privacy & safety (set by the user)
+    privacy: {
+      hideLastSeen: { type: Boolean, default: false }, // nobody sees "online" / "last seen"
+      readReceipts: { type: Boolean, default: true },   // blue ticks
+    },
+    blocked: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    photoKey: { type: String }, // uploaded profile photo
     // Admin controls
     banned: { type: Boolean, default: false },
     bannedReason: { type: String, maxlength: 300 },
@@ -36,7 +43,11 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const { isOnline } = require('../presence');
+
+// What other people can see about this user (respects "hide last seen")
 userSchema.methods.toPublic = function () {
+  const hidden = !!this.privacy?.hideLastSeen;
   return {
     _id: this._id.toString(),
     name: this.name,
@@ -44,7 +55,27 @@ userSchema.methods.toPublic = function () {
     about: this.about,
     avatarColor: this.avatarColor,
     avatarUrl: this.avatarUrl || undefined,
+    lastSeen: hidden ? null : this.lastSeen,
+    presenceHidden: hidden || undefined,
+  };
+};
+
+// toPublic + live online status (hidden if the user chose that)
+userSchema.methods.toCard = function () {
+  return { ...this.toPublic(), online: !this.privacy?.hideLastSeen && isOnline(this._id) };
+};
+
+// What I can see about myself
+userSchema.methods.toSelf = function () {
+  return {
+    ...this.toPublic(),
     lastSeen: this.lastSeen,
+    email: this.email,
+    emailVerified: !!this.emailVerified,
+    hasPassword: !!this.passwordHash,
+    google: !!this.googleId,
+    privacy: { hideLastSeen: !!this.privacy?.hideLastSeen, readReceipts: this.privacy?.readReceipts !== false },
+    blocked: (this.blocked || []).map(String),
   };
 };
 

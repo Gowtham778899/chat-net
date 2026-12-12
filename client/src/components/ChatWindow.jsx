@@ -4,6 +4,7 @@ import Background3D from './Background3D';
 import Logo3D from './Logo3D';
 import MediaPicker from './MediaPicker';
 import Sticker from './Sticker';
+import { api } from '../api';
 import VoicePlayer from './VoicePlayer';
 import AIAgent from './AIAgent';
 import ReportDialog from './ReportDialog';
@@ -102,7 +103,7 @@ function Bubble({ m, mine, myId, onImage, sender }) {
   );
 }
 
-export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy }) {
+export default function ChatWindow({ me, peer, messages, loading, online, typing, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate }) {
   const [text, setText] = useState('');
   const [viewer, setViewer] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -115,6 +116,16 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
   const [, setTick] = useState(0);
   const voice = useVoiceRecorder();
   const [reporting, setReporting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const blockedByMe = !!(peer && me.blocked?.includes(peer._id));
+  const toggleBlock = async () => {
+    setMenuOpen(false);
+    if (!blockedByMe && !confirm(`Block ${peer.name}? They won't be able to message or call you.`)) return;
+    try {
+      const d = await api(`/account/block/${peer._id}`, { method: blockedByMe ? 'DELETE' : 'POST' });
+      onUserUpdate?.(d.user);
+    } catch (e) { alert(e.message); }
+  };
   const [sendingVoice, setSendingVoice] = useState(false);
 
   const startVoice = async () => {
@@ -278,9 +289,20 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
           <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
         </div>
         <div className="header-actions">
-          <button className="icon-btn" onClick={() => setReporting(true)} aria-label={`Report ${peer.name}`} title="Report"><span aria-hidden="true" className="report-flag">⚑</span></button>
           <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>
           <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>
+          <div className="chat-menu-wrap">
+            <button className="icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="More options" title="More"><span className="kebab" aria-hidden="true">⋮</span></button>
+            {menuOpen && (
+              <>
+                <div className="chat-menu-back" onClick={() => setMenuOpen(false)} />
+                <div className="chat-menu" role="menu">
+                  <button role="menuitem" onClick={toggleBlock}>{blockedByMe ? '✅ Unblock' : '🚫 Block'} {peer.name}</button>
+                  <button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setReporting(true); }}>⚑ Report {peer.name}</button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -334,6 +356,9 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
         onSend={(t) => onSend(t)}
       />
 
+      {blockedByMe ? (
+        <div className="blocked-bar">You blocked {peer.name}. <button onClick={toggleBlock}>Unblock</button></div>
+      ) : (
       <form className={`composer ${voice.recording ? 'recording' : ''}`} onSubmit={send}>
         {voice.recording ? (
           <>
@@ -383,6 +408,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, typing
           </>
         )}
       </form>
+      )}
 
       {viewer && (
         <div className="viewer" onClick={() => setViewer(null)}>

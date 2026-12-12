@@ -1102,3 +1102,69 @@ body::after  { width: 46vmax; height: 46vmax; right: -12vmax; bottom: -14vmax; b
 .concern-hero p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .dock-dot { position: absolute; top: -3px; right: -5px; width: 9px; height: 9px; border-radius: 50%; background: #f1aa9b; box-shadow: 0 0 8px #f1aa9b; }
 .dock-item { min-width: 64px; }
+
+/* ---------- Face ID button ---------- */
+.faceid-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 14px; padding: 13px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 14.5px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); transition: background .15s, transform .15s; }
+.faceid-btn:hover:not(:disabled) { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+.faceid-btn:disabled { opacity: .6; }
+.faceid-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #312c51; background: linear-gradient(135deg, #f3cd9f, #f1aa9b); }
+
+/* ---------- Profile photo ---------- */
+.avatar-edit { position: relative; display: inline-block; }
+.avatar-cam { position: absolute; right: 4px; bottom: 6px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; background: linear-gradient(135deg, #f3cd9f, #f1aa9b); border: 3px solid #3c3664; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.avatar-menu { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 5; min-width: 170px; padding: 6px; border-radius: 16px; background: rgba(72,66,109,.97); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 16px 40px rgba(16,12,36,.5); display: grid; }
+.avatar-menu button, .chat-menu button { text-align: left; padding: 10px 12px; border-radius: 10px; color: #fff; font-size: 14px; background: none; white-space: nowrap; }
+.avatar-menu button:hover, .chat-menu button:hover { background: rgba(255,255,255,.08); }
+.avatar-menu .danger, .chat-menu .danger { color: #ffb3b3; }
+.cropper { text-align: center; display: grid; gap: 12px; justify-items: center; }
+.crop-area { position: relative; overflow: hidden; border-radius: 20px; touch-action: none; cursor: grab; display: grid; place-items: center; background: #1d1838; }
+.crop-area:active { cursor: grabbing; }
+.crop-area img { position: absolute; left: 50%; top: 50%; margin: 0; max-width: none; user-select: none; -webkit-user-drag: none; translate: -50% -50%; }
+.crop-mask { position: absolute; inset: 0; pointer-events: none; border-radius: 20px; background: radial-gradient(circle at center, transparent 0, transparent 139px, rgba(20,16,40,.65) 140px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.15); }
+.crop-zoom { width: 100%; accent-color: #f0c38e; }
+
+/* ---------- Profile menu & account pages ---------- */
+.acc-menu { margin: 16px 20px 0; border-radius: 20px; overflow: hidden; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.acc-menu-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 14px; text-align: left; color: #fff; background: none; border-bottom: 1px solid rgba(255,255,255,.07); transition: background .15s; }
+.acc-menu-row:last-child { border-bottom: none; }
+.acc-menu-row:hover { background: rgba(255,255,255,.06); }
+.acc-menu-ic { width: 36px; height: 36px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.1); font-size: 17px; }
+.acc-menu-txt { flex: 1; min-width: 0; }
+.acc-menu-txt strong { display: block; font-size: 14.5px; font-weight: 600; }
+.acc-menu-txt small { display: block; font-size: 12px; color: var(--muted); }
+.acc-chev { color: var(--muted); font-size: 22px; }
+.list.account { padding: 12px 0 110px; }
+.acc-pad { margin: 0 20px 12px; }
+.acc-h { margin: 18px 22px 8px; font-size: 14px; font-weight: 600; color: #f6d6b0; }
+.acc-card { margin: 0 20px; padding: 14px 16px; border-radius: 20px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); display: grid; gap: 12px; }
+.acc-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: #e4e0f5; }
+.acc-text.warn { color: #ffd2b8; }
+.acc-toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 4px 0; }
+.acc-toggle > span { flex: 1; }
+.acc-toggle strong { display: block; font-size: 14.5px; font-weight: 600; }
+.acc-toggle small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.acc-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.acc-toggle i { position: relative; width: 48px; height: 28px; flex-shrink: 0; border-radius: 999px; background: rgba(255,255,255,.18); transition: background .2s; }
+.acc-toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform .2s; }
+.acc-toggle input:checked + i { background: linear-gradient(135deg, #f3cd9f, #f1aa9b); }
+.acc-toggle input:checked + i::after { transform: translateX(20px); }
+.acc-toggle input:focus-visible + i { outline: 2px solid #f0c38e; outline-offset: 2px; }
+.acc-list { display: grid; gap: 4px; }
+.acc-row { display: flex; align-items: center; gap: 12px; margin: 0 20px 8px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
+.acc-row.slim { margin: 0; padding: 8px 4px; background: none; border: none; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0; }
+.acc-row-body { flex: 1; min-width: 0; }
+.acc-row-body strong { display: block; font-size: 14px; }
+.acc-row-body small { display: block; font-size: 12px; color: var(--muted); }
+.acc-dev { font-size: 22px; }
+.acc-btn { padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); }
+.acc-btn.wide { width: 100%; padding: 12px; color: #ffcfc4; border-color: rgba(241,170,155,.4); background: rgba(241,170,155,.1); }
+.account .profile-note { margin: 14px 22px; }
+
+/* ---------- Chat header menu & blocked bar ---------- */
+.chat-menu-wrap { position: relative; }
+.kebab { font-size: 22px; line-height: 1; font-weight: 700; }
+.chat-menu-back { position: fixed; inset: 0; z-index: 30; }
+.chat-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 31; min-width: 200px; padding: 6px; display: grid; border-radius: 16px; background: rgba(72,66,109,.97); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 16px 40px rgba(16,12,36,.5); }
+.blocked-bar { flex-shrink: 0; padding: 16px; text-align: center; font-size: 14px; color: var(--muted); background: rgba(255,255,255,.06); border-top: 1px solid rgba(255,255,255,.08); }
+.blocked-bar button { margin-left: 8px; color: #f0c38e; font-weight: 600; background: none; }
+.list.profile { padding-bottom: 120px; }

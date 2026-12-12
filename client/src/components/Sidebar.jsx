@@ -57,7 +57,7 @@ function NewChatPanel({ onClose, onPick, online }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey }) {
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, getSocketId }) {
   const [filter, setFilter] = useState('');
   const [view, setView] = useState('chats'); // chats | new | calls | profile
   const showNew = view === 'new';
@@ -88,7 +88,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
       ) : view === 'support' ? (
         <SupportPanel onClose={back} refreshKey={supportKey} />
       ) : view === 'profile' ? (
-        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} />
+        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} getSocketId={getSocketId} />
       ) : showNew ? (
         <NewChatPanel
           online={online}

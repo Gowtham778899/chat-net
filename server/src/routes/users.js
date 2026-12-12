@@ -16,7 +16,7 @@ router.get('/search', async (req, res) => {
     filter.$or = [{ username: rx }, { name: rx }];
   }
   const users = await User.find(filter).sort({ name: 1 }).limit(30);
-  res.json({ users: users.map((u) => ({ ...u.toPublic(), online: isOnline(u._id) })) });
+  res.json({ users: users.map((u) => u.toCard()) });
 });
 
 // Update my profile
@@ -26,14 +26,14 @@ router.patch('/me', async (req, res) => {
     update.name = req.body.name.trim().slice(0, 40);
   if (typeof req.body.about === 'string') update.about = req.body.about.trim().slice(0, 140);
   const user = await User.findByIdAndUpdate(req.userId, update, { new: true });
-  res.json({ user: user.toPublic() });
+  res.json({ user: user.toSelf() });
 });
 
 router.get('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found' });
   const user = await User.findById(req.params.id);
   if (!user) return res.status(404).json({ error: 'Not found' });
-  res.json({ user: { ...user.toPublic(), online: isOnline(user._id) } });
+  res.json({ user: user.toCard() });
 });
 
 module.exports = router;

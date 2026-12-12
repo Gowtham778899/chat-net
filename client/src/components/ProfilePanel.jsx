@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import PhotoCropper from './PhotoCropper';
+import { BlockedPanel, PrivacyPanel, SecurityPanel } from './AccountPanels';
 import Avatar from './Avatar';
 import { api } from '../api';
 import { BackIcon, CheckIcon, EditIcon, LogoutIcon } from './Icons';
@@ -53,11 +55,44 @@ function EditableField({ label, value, maxLength, onSave }) {
   );
 }
 
-export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSupport }) {
+export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSupport, getSocketId }) {
+  const [sub, setSub] = useState(null); // privacy | blocked | security
+  const [file, setFile] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const [photoErr, setPhotoErr] = useState('');
+  const fileRef = useRef(null);
+
   const update = async (body) => {
     const { user } = await api('/users/me', { method: 'PATCH', body });
-    onUserUpdate?.(user);
+    onUserUpdate?.({ ...me, ...user, privacy: me.privacy, blocked: me.blocked, email: me.email, hasPassword: me.hasPassword });
   };
+  const uploadPhoto = async (blob) => {
+    setPhotoErr('');
+    try {
+      const form = new FormData();
+      form.append('photo', blob, 'photo.jpg');
+      const d = await api('/account/photo', { method: 'POST', form });
+      onUserUpdate?.(d.user);
+      setFile(null);
+    } catch (e) { setPhotoErr(e.message); }
+  };
+  const removePhoto = async () => {
+    setMenu(false);
+    try { const d = await api('/account/photo', { method: 'DELETE' }); onUserUpdate?.(d.user); } catch (e) { setPhotoErr(e.message); }
+  };
+
+  const common = { me, onBack: () => setSub(null), onUserUpdate };
+  if (sub === 'privacy') return <PrivacyPanel {...common} />;
+  if (sub === 'blocked') return <BlockedPanel {...common} />;
+  if (sub === 'security') return <SecurityPanel {...common} getSocketId={getSocketId} />;
+
+  const Row = ({ icon, title, hint, onClick, danger }) => (
+    <button className={`acc-menu-row ${danger ? 'danger' : ''}`} onClick={onClick}>
+      <span className="acc-menu-ic" aria-hidden="true">{icon}</span>
+      <span className="acc-menu-txt"><strong>{title}</strong>{hint && <small>{hint}</small>}</span>
+      {!danger && <span className="acc-chev" aria-hidden="true">›</span>}
+    </button>
+  );
 
   return (
     <div className="panel">
@@ -66,20 +101,39 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
         <h2>Profile</h2>
       </div>
       <div className="list profile">
-        <div className="profile-avatar"><Avatar user={me} size={150} /></div>
+        <div className="profile-avatar">
+          <div className="avatar-edit">
+            <Avatar user={me} size={150} />
+            <button className="avatar-cam" onClick={() => setMenu((m) => !m)} aria-label="Change profile photo">📷</button>
+            {menu && (
+              <div className="avatar-menu">
+                <button onClick={() => { setMenu(false); fileRef.current?.click(); }}>{me.avatarUrl ? 'Change photo' : 'Upload photo'}</button>
+                {me.avatarUrl && <button className="danger" onClick={removePhoto}>Remove photo</button>}
+              </div>
+            )}
+          </div>
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { if (e.target.files[0]) setFile(e.target.files[0]); e.target.value = ''; }} />
+        </div>
+        {photoErr && <div className="auth-error acc-pad">{photoErr}</div>}
         <EditableField label="Your name" value={me.name} maxLength={40} onSave={(name) => {
           if (!name) throw new Error('Name can’t be empty');
           return update({ name });
         }} />
-        <p className="profile-note">This is the name your contacts see in Chat Net.</p>
         <EditableField label="About" value={me.about || ''} maxLength={140} onSave={(about) => update({ about })} />
         <div className="profile-field">
           <label>Username</label>
           <div className="profile-value"><span>@{me.username}</span></div>
         </div>
-        <button className="profile-support" onClick={onSupport}>🎧 Help &amp; support<span>Report a problem or ask the Chat Net team</span></button>
+
+        <div className="acc-menu">
+          <Row icon="🔒" title="Privacy" hint={`${me.privacy?.hideLastSeen ? 'Last seen hidden' : 'Last seen visible'} · ${me.privacy?.readReceipts === false ? 'blue ticks off' : 'blue ticks on'}`} onClick={() => setSub('privacy')} />
+          <Row icon="🚫" title="Blocked contacts" hint={me.blocked?.length ? `${me.blocked.length} blocked` : 'None'} onClick={() => setSub('blocked')} />
+          <Row icon="🛡️" title="Security & Face ID" hint="Face ID login, password, devices" onClick={() => setSub('security')} />
+          <Row icon="🛟" title="Help & support" hint="Raise a concern with the Chat Net team" onClick={onSupport} />
+        </div>
         <button className="profile-logout" onClick={onLogout}><LogoutIcon /> Log out</button>
       </div>
+      {file && <PhotoCropper file={file} onCancel={() => setFile(null)} onSave={uploadPhoto} />}
     </div>
   );
 }
