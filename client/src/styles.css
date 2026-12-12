@@ -685,3 +685,37 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; position
 .chat-header, .composer { flex-shrink: 0; }
 .messages { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 14px; }
 .auth-page { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+
+/* =========================================================
+   iPHONE / PHONES: dark burgundy UI
+   ========================================================= */
+@media (max-width: 768px) {
+  html, body { background: #14060a; }
+  .app { background: #14060a; box-shadow: none; }
+  .sidebar { background: linear-gradient(180deg, #1c0910 0%, #14060a 45%, #100508 100%); border-right: none; }
+  .sidebar-header, .chat-header, .composer, .panel-header { background: rgba(32, 10, 18, .94) !important; border-color: rgba(194, 58, 85, .12) !important; }
+  .chat-window { background: #100508; }
+  .chat-window::before { background-image: radial-gradient(ellipse at 50% 0%, rgba(163, 36, 63, .16), transparent 65%), url('/doodles.svg') !important; }
+  .chat-window.empty { background: #14060a; }
+  .bubble { background-color: #2a0d17; }
+  .msg-row:not(.mine) .bubble { background-image: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)); }
+  .composer-input, .rec-bar, .search-bar, .sidebar .search-bar, .ai-ask { background: #2a0d17 !important; box-shadow: inset 0 2px 5px rgba(0,0,0,.45), 0 0 0 1px rgba(194, 58, 85, .12) !important; }
+  .sidebar .row:hover, .sidebar .row.active { background: linear-gradient(90deg, rgba(163,36,63,.22), rgba(42, 13, 23, .9) 45%); }
+  .day-pill, .system-pill { background: #240b14; border-color: rgba(194,58,85,.15); }
+  .sidebar > .dock { background: linear-gradient(180deg, rgba(90, 20, 38, .55), rgba(40, 10, 20, .55)); border-color: rgba(244, 182, 194, .18); }
+  .ai-panel { background: linear-gradient(180deg, rgba(36, 11, 20, .96), rgba(20, 6, 10, .97)); }
+  .ai-item, .ai-cats button { background: rgba(255, 255, 255, .05); }
+  .profile-field { background: rgba(42, 13, 23, .85); }
+  .media-picker { background: rgba(28, 9, 16, .97); border-color: rgba(194,58,85,.15); }
+  .online-dot { border-color: #1c0910; }
+  .auth-page { background: radial-gradient(ellipse at 50% 30%, #3a0a16 0%, #14060a 70%); }
+  .auth-card { background: rgba(28, 9, 16, .82); }
+  .auth-form input, .auth-tabs { background: #2a0d17; }
+
+  /* iPhone notch and home bar */
+  .sidebar-header, .chat-header, .panel-header { padding-top: env(safe-area-inset-top); height: calc(64px + env(safe-area-inset-top)); }
+  .panel-header { height: calc(108px + env(safe-area-inset-top)); }
+  .composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .sidebar > .dock { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .call-screen { padding-top: calc(48px + env(safe-area-inset-top)); padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+}
