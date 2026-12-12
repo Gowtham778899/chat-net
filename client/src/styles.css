@@ -719,3 +719,11 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; position
   .sidebar > .dock { bottom: calc(18px + env(safe-area-inset-bottom)); }
   .call-screen { padding-top: calc(48px + env(safe-area-inset-top)); padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 }
+
+/* "Created by" badge removed: move the AI button down into its place */
+.chat-window > .ai-fab { bottom: 86px; }
+.chat-window > .ai-panel { bottom: 158px; }
+@media (max-width: 768px) {
+  .chat-window > .ai-fab { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .chat-window > .ai-panel { bottom: calc(152px + env(safe-area-inset-bottom)); max-height: calc(100% - 230px); }
+}

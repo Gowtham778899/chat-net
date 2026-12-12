@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import Background3D from './Background3D';
 import Logo3D from './Logo3D';
-import Watermark from './Watermark';
 import GoogleButton from './GoogleButton';
 import { api, setToken } from '../api';
 
@@ -55,7 +54,6 @@ export default function AuthPage({ onAuth }) {
   return (
     <div className="auth-page">
       <Background3D bubbles={18} dots={50} />
-      <Watermark />
       <div className="auth-card" ref={cardRef}>
         <div className="auth-brand">
           <Logo3D size={48} />
