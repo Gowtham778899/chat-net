@@ -5,6 +5,7 @@ services:
     name: chat-net
     runtime: node
     plan: free
+    autoDeployTrigger: commit # redeploy automatically on every push to GitHub
     buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
