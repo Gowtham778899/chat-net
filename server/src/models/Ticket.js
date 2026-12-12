@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 
 const ticketSchema = new mongoose.Schema(
   {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true }, // empty for guests
+    guest: { name: { type: String, maxlength: 60 }, email: { type: String, maxlength: 120, lowercase: true, trim: true } }, // concern sent from the login page
     subject: { type: String, required: true, trim: true, maxlength: 120 },
     category: { type: String, enum: ['account', 'bug', 'calls', 'abuse', 'feedback', 'other'], default: 'other' },
     status: { type: String, enum: ['open', 'pending', 'closed'], default: 'open', index: true },

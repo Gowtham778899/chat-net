@@ -3,6 +3,10 @@ import { adminApi, fmtAgo, fmtDate } from './adminApi';
 import { useLoad } from './pagesMain';
 import { Badge, Empty, KIND_TONE, Pager, SEV_TONE, STATUS_TONE, UserChip } from './ui';
 
+const GuestChip = ({ guest }) => (
+  <span className="adm-userchip"><span className="adm-guest-av">👤</span><span><strong>{guest?.name || 'Guest'}</strong><small>{guest?.email} · not logged in</small></span><Badge tone="blue">Guest</Badge></span>
+);
+
 const Seg = ({ value, onChange, options }) => (
   <div className="adm-seg">{options.map(([v, l]) => <button key={v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}</div>
 );
@@ -101,7 +105,7 @@ export function Tickets({ go, live }) {
             <tbody>{data.tickets.map((t) => (
               <tr key={t._id} onClick={() => go(`/tickets/${t._id}`)}>
                 <td><strong>{t.subject}</strong> <small className="adm-muted">({t.count})</small> {t.lastFrom === 'user' && t.status !== 'closed' && <Badge tone="orange">new reply</Badge>}</td>
-                <td><UserChip user={t.user} /></td><td>{t.category}</td>
+                <td>{t.user ? <UserChip user={t.user} /> : <GuestChip guest={t.guest} />}</td><td>{t.category}</td>
                 <td><Badge tone={{ urgent: 'red', high: 'orange', normal: 'grey', low: 'grey' }[t.priority]}>{t.priority}</Badge></td>
                 <td><Badge tone={STATUS_TONE[t.status]}>{t.status}</Badge></td><td>{fmtAgo(t.lastActivity)}</td>
               </tr>
@@ -124,7 +128,12 @@ export function TicketView({ id, go, toast }) {
   const t = data.ticket;
   const reply = async (status) => {
     setBusy(true);
-    try { await adminApi(`/tickets/${id}/reply`, { method: 'POST', body: { text, status } }); setText(''); toast('Reply sent'); reload(); }
+    try {
+      const r = await adminApi(`/tickets/${id}/reply`, { method: 'POST', body: { text, status } });
+      setText('');
+      toast(r.guest ? (r.emailed ? `Reply emailed to ${t.guest?.email}` : 'Saved, but the email could not be sent (email not set up).') : 'Reply sent', r.guest && !r.emailed ? 'error' : 'ok');
+      reload();
+    }
     catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
   const patch = async (body) => { try { await adminApi(`/tickets/${id}`, { method: 'PATCH', body }); reload(); } catch (e) { toast(e.message, 'error'); } };
@@ -133,18 +142,19 @@ export function TicketView({ id, go, toast }) {
       <button className="adm-back" onClick={() => go('/tickets')}>‹ All tickets</button>
       <div className="adm-card">
         <div className="adm-flag-top"><h2 style={{ margin: 0 }}>{t.subject}</h2><Badge tone={STATUS_TONE[t.status]}>{t.status}</Badge><span className="adm-muted adm-right">Opened {fmtDate(t.createdAt)}</span></div>
-        <div className="adm-row"><UserChip user={t.user} onOpen={(uid) => go(`/users/${uid}`)} /><span className="adm-muted">Category: {t.category}</span>
+        <div className="adm-row">{t.user ? <UserChip user={t.user} onOpen={(uid) => go(`/users/${uid}`)} /> : <GuestChip guest={t.guest} />}<span className="adm-muted">Category: {t.category}</span>
           <select value={t.priority} onChange={(e) => patch({ priority: e.target.value })}>{['low', 'normal', 'high', 'urgent'].map((p) => <option key={p}>{p}</option>)}</select>
           {t.status !== 'closed' ? <button className="adm-btn ghost" onClick={() => patch({ status: 'closed' })}>Close ticket</button> : <button className="adm-btn ghost" onClick={() => patch({ status: 'open' })}>Reopen</button>}
         </div>
       </div>
       <div className="adm-card adm-thread">
         {t.messages.map((m, i) => (
-          <div key={i} className={`adm-msg ${m.from === 'user' ? 'left' : 'right'}`}><div className="adm-msg-bubble"><span className="adm-msg-text">{m.text}</span><div className="adm-msg-meta">{m.from === 'user' ? `@${t.user?.username}` : m.adminName || 'Admin'} · {fmtDate(m.at)}</div></div></div>
+          <div key={i} className={`adm-msg ${m.from === 'user' ? 'left' : 'right'}`}><div className="adm-msg-bubble"><span className="adm-msg-text">{m.text}</span><div className="adm-msg-meta">{m.from === 'user' ? (t.user ? `@${t.user.username}` : `${t.guest?.name} (guest)`) : m.adminName || 'Admin'} · {fmtDate(m.at)}</div></div></div>
         ))}
       </div>
       <div className="adm-card adm-reply">
-        <textarea rows={4} placeholder="Write a reply to the user…" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
+        {!t.user && <p className="adm-muted" style={{ marginTop: 0 }}>This person isn't logged in — your reply will be emailed to <b>{t.guest?.email}</b>.</p>}
+        <textarea rows={4} placeholder={t.user ? 'Write a reply to the user…' : 'Write a reply (sent by email)…'} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
         <div className="adm-actions row"><button disabled={busy || !text.trim()} onClick={() => reply('pending')}>Send reply</button><button className="ghost" disabled={busy || !text.trim()} onClick={() => reply('closed')}>Send & close</button></div>
       </div>
     </div>

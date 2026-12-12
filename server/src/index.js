@@ -67,6 +67,7 @@ app.use('/api/gifs', requireAuth, gifRoutes);
 app.use('/api/ice', requireAuth, iceRoutes);
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/media', mediaRoutes);
+app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin/auth', adminLogin.router);
 app.use('/api/admin', adminRoutes);

@@ -71,4 +71,35 @@ router.post('/reports', async (req, res) => {
   res.status(201).json({ ok: true });
 });
 
+// ---------- Guests (not logged in): raise a concern from the login page ----------
+const { checkCaptcha } = require('../captcha');
+const publicRouter = express.Router();
+const ipHits = new Map();
+publicRouter.post('/tickets', async (req, res) => {
+  try {
+    const now = Date.now();
+    const hits = (ipHits.get(req.ip) || []).filter((t) => now - t < 3600000);
+    if (hits.length >= 5) return res.status(429).json({ error: 'You have sent several concerns already. Please wait an hour and try again.' });
+    const captchaError = checkCaptcha(req.body.captchaId, req.body.captcha);
+    if (captchaError) return res.status(400).json({ error: captchaError, captcha: true });
+    const name = String(req.body.name || '').trim().slice(0, 60);
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
+    const subject = String(req.body.subject || '').trim().slice(0, 120);
+    const text = String(req.body.text || '').trim().slice(0, 4000);
+    const category = ['account', 'bug', 'calls', 'abuse', 'feedback', 'other'].includes(req.body.category) ? req.body.category : 'other';
+    if (!name) return res.status(400).json({ error: 'Please enter your name.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email so we can reply.' });
+    if (!subject || text.length < 5) return res.status(400).json({ error: 'Please add a subject and describe the problem.' });
+    hits.push(now);
+    ipHits.set(req.ip, hits);
+    const t = await Ticket.create({ guest: { name, email }, subject, category, priority: category === 'abuse' || category === 'account' ? 'high' : 'normal', messages: [{ from: 'user', text }] });
+    toAdmins(req, 'ticket:new', { _id: t._id, subject, category, user: { name, username: `${name} (guest)` } });
+    res.status(201).json({ ok: true, ref: String(t._id).slice(-6).toUpperCase() });
+  } catch (err) {
+    console.error('guest ticket:', err.message);
+    res.status(500).json({ error: 'Could not send your concern. Please try again.' });
+  }
+});
+
 module.exports = router;
+module.exports.publicRouter = publicRouter;

@@ -15,6 +15,7 @@ const { isOnline, listOnline, connectedCount } = require('../presence');
 const { requireAdmin, requireRole, audit } = require('./auth');
 const { strongPassword } = require('./loginRoutes');
 const { dayKey } = require('./activity');
+const { emailReady, sendMail } = require('../mailer');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -307,12 +308,12 @@ router.get('/tickets', async (req, res) => {
     Ticket.find(filter).sort({ lastActivity: -1 }).skip(skip).limit(limit).populate('user', USER_FIELDS).lean(),
     Ticket.countDocuments(filter),
   ]);
-  res.json({ total, tickets: tickets.map((t) => ({ ...t, user: userCard(t.user), messages: undefined, count: t.messages.length, lastFrom: t.messages.at(-1)?.from })) });
+  res.json({ total, tickets: tickets.map((t) => ({ ...t, user: userCard(t.user), guest: t.user ? undefined : t.guest, messages: undefined, count: t.messages.length, lastFrom: t.messages.at(-1)?.from })) });
 });
 router.get('/tickets/:id', async (req, res) => {
   const t = oid(req.params.id) && (await Ticket.findById(req.params.id).populate('user', USER_FIELDS).lean());
   if (!t) return res.status(404).json({ error: 'Ticket not found' });
-  res.json({ ticket: { ...t, user: userCard(t.user) } });
+  res.json({ ticket: { ...t, user: userCard(t.user), guest: t.user ? undefined : t.guest }, emailReady: emailReady() });
 });
 router.post('/tickets/:id/reply', async (req, res) => {
   const text = String(req.body.text || '').trim().slice(0, 4000);
@@ -324,9 +325,19 @@ router.post('/tickets/:id/reply', async (req, res) => {
   t.unreadForUser = true;
   t.lastActivity = new Date();
   await t.save();
-  req.app.get('io').to(String(t.user)).emit('support:update', { ticketId: String(t._id), status: t.status });
-  await audit(req, 'ticket_reply', 'ticket', t._id, { status: t.status });
-  res.json({ ok: true });
+  let emailed = false;
+  if (t.user) req.app.get('io').to(String(t.user)).emit('support:update', { ticketId: String(t._id), status: t.status });
+  else if (t.guest?.email && emailReady()) {
+    // Guests aren't logged in, so the reply goes to their email
+    try {
+      await sendMail({ to: t.guest.email, ...guestReplyEmail(t, text, req.admin.name) });
+      emailed = true;
+    } catch (err) {
+      console.error('guest reply email:', err.message);
+    }
+  }
+  await audit(req, 'ticket_reply', 'ticket', t._id, { status: t.status, emailed: emailed || undefined });
+  res.json({ ok: true, emailed, guest: !t.user });
 });
 router.patch('/tickets/:id', async (req, res) => {
   const update = {};
@@ -338,6 +349,20 @@ router.patch('/tickets/:id', async (req, res) => {
   await audit(req, 'ticket_update', 'ticket', t._id, update);
   res.json({ ok: true });
 });
+
+function guestReplyEmail(t, text, adminName) {
+  const ref = String(t._id).slice(-6).toUpperCase();
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<!doctype html><html><body style="margin:0;background:#2a2548;font-family:Segoe UI,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
+  <table width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#48426d;border-radius:24px;padding:28px;color:#fff;">
+    <tr><td style="font-size:20px;font-weight:700;">💬 Chat Net support</td></tr>
+    <tr><td style="padding-top:14px;color:#d0cbe6;font-size:14px;">Hi ${esc(t.guest.name)}, here's our reply to your concern <b style="color:#f0c38e;">“${esc(t.subject)}”</b> (ref ${ref}):</td></tr>
+    <tr><td style="padding:16px 0;"><div style="background:#f0c38e;color:#312c51;border-radius:16px;padding:16px;font-size:15px;line-height:1.5;white-space:pre-wrap;">${esc(text)}</div></td></tr>
+    <tr><td style="font-size:13px;color:#b3aed0;">— ${esc(adminName)}, Chat Net team<br><br>Need more help? Raise another concern from the Chat Net login page and mention ref ${ref}.</td></tr>
+  </table></td></tr></table></body></html>`;
+  return { subject: `Re: ${t.subject} [Chat Net #${ref}]`, html, text: `Hi ${t.guest.name},\n\n${text}\n\n— ${adminName}, Chat Net team (ref ${ref})` };
+}
 
 // ---------- Activity log ----------
 router.get('/audit', async (req, res) => {

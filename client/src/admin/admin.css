@@ -175,3 +175,4 @@
   .adm-grid2 { grid-template-columns: 1fr; }
 }
 .adm-stat:disabled { color: #fff; opacity: 1; }
+.adm-guest-av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font-size: 16px; }
