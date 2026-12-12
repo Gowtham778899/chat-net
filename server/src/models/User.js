@@ -13,7 +13,10 @@ const userSchema = new mongoose.Schema(
       trim: true,
       match: /^[a-z0-9_.]{3,20}$/,
     },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String }, // empty for Google-only accounts
+    googleId: { type: String, unique: true, sparse: true },
+    email: { type: String, lowercase: true, trim: true, index: true, sparse: true },
+    avatarUrl: { type: String },
     about: { type: String, default: 'Hey there! I am using Chat Net.', maxlength: 140 },
     avatarColor: {
       type: String,
@@ -31,6 +34,7 @@ userSchema.methods.toPublic = function () {
     username: this.username,
     about: this.about,
     avatarColor: this.avatarColor,
+    avatarUrl: this.avatarUrl || undefined,
     lastSeen: this.lastSeen,
   };
 };

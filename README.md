@@ -7,6 +7,7 @@ A real-time **1-on-1 messaging web app** with **voice and video calls**, in the 
 ## Features
 
 - **Login and sign-up** with a username and password (passwords hashed with bcrypt, JWT sessions)
+- **Continue with Google** sign-in (uses your Google name and photo)
 - **1-on-1 chats** with a chat list, last message preview, unread badges and search
 - **Real-time messages** over Socket.io
 - **Message ticks:** 🕓 sending → ✓ sent → ✓✓ delivered → <span style="color:#0ea5e9">✓✓</span> read
@@ -84,7 +85,22 @@ GEMINI_API_KEY=...        # free: https://aistudio.google.com/apikey
 ANTHROPIC_API_KEY=...     # https://console.anthropic.com
 ```
 
-## 4. Important notes about calls
+## 4. Google sign-in
+
+1. Open https://console.cloud.google.com/apis/credentials (make a project if asked).
+2. **OAuth consent screen**: choose *External*, fill in the app name and your email, save. Under *Audience*, click **Publish app** so anyone can sign in.
+3. **Credentials → Create credentials → OAuth client ID → Web application**.
+4. Under **Authorized JavaScript origins** add:
+   - `https://chat-net.onrender.com`
+   - `http://localhost:5173`
+   - `http://localhost`
+5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and add it to `server/.env` and Render → Environment:
+   ```
+   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   ```
+No client secret is needed. The "Continue with Google" button appears once the ID is set.
+
+## 5. Important notes about calls
 
 - **Browsers only allow the microphone and camera on `https://` or `localhost`.** If you open the app from another device on your Wi-Fi (`http://192.168.x.x:5173`), calls won't start. Use the deployed HTTPS link to test between a phone and a laptop.
 - Calls first try to connect the two browsers **directly** (free STUN servers). On mobile data and many Wi-Fi networks that is blocked, and the call would stay on "Connecting…". A **TURN server** relays the call in that case. Set one up for free:

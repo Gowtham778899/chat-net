@@ -23,5 +23,7 @@ services:
         sync: false # optional: AI message helper (free key at https://aistudio.google.com/apikey)
       - key: ANTHROPIC_API_KEY
         sync: false # optional: use Claude for the AI helper instead
+      - key: GOOGLE_CLIENT_ID
+        sync: false # Google sign-in (see README)
       - key: NODE_VERSION
         value: "20"
