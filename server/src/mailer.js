@@ -14,7 +14,7 @@ const nodemailer = require('nodemailer');
   With neither set, sign up works without email codes and "Forgot password" is hidden.
 */
 
-const BREVO_API_KEY = (process.env.BREVO_API_KEY || '').trim();
+const BREVO_API_KEY = (process.env.BREVO_API_KEY || '').replace(/\s+/g, ''); // ignore stray spaces or line breaks from pasting
 const SMTP_USER = (process.env.SMTP_USER || '').trim();
 const SMTP_PASS = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
 const MAIL_FROM = (process.env.MAIL_FROM || SMTP_USER || '').trim();
