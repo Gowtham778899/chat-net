@@ -42,9 +42,9 @@ export default function CallScreen({ c }) {
   if (status === 'incoming') {
     return (
       <div className="call-screen incoming" role="dialog" aria-label="Incoming call">
-        <Background3D points={140} particles={80} scale={0.4} offsetY={-0.12} opacity={0.7} />
+        <Background3D bubbles={0} dots={40} />
         <div className="call-info">
-          <div className="orbit3d"><i /><i /><i /><div className="pulse-ring"><Avatar user={peer} size={112} /></div></div>
+          <div className="ripples ringing"><i /><i /><i /><div className="pulse-ring"><Avatar user={peer} size={112} /></div></div>
           <h2>{peer.name}</h2>
           <p>Incoming {isVideo ? 'video' : 'voice'} call</p>
         </div>
@@ -72,11 +72,11 @@ export default function CallScreen({ c }) {
     <div className={`call-screen ${isVideo ? 'video' : 'voice'}`} role="dialog" aria-label="Call">
       {isVideo && <video ref={remoteRef} className={`remote-video ${hasRemoteVideo ? '' : 'hidden'}`} autoPlay playsInline />}
       {!isVideo && <audio ref={audioRef} autoPlay />}
-      {!hasRemoteVideo && <Background3D points={140} particles={80} scale={0.4} offsetY={-0.12} opacity={0.6} />}
+      {!hasRemoteVideo && <Background3D bubbles={0} dots={40} />}
 
       {!hasRemoteVideo && (
         <div className="call-info">
-          <div className="orbit3d"><i /><i /><i />
+          <div className={`ripples ${status === 'connected' || status === 'ended' ? '' : 'ringing'}`}><i /><i /><i />
             <div className={status === 'connected' || status === 'ended' ? '' : 'pulse-ring'}>
               <Avatar user={peer} size={112} />
             </div>

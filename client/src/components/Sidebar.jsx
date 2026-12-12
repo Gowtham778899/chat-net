@@ -70,7 +70,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
 
   return (
     <aside className={`sidebar ${hidden ? 'mobile-hidden' : ''}`}>
-      <div className="sidebar-3d"><Background3D points={110} particles={40} scale={0.42} offsetY={0.22} opacity={0.35} /></div>
+      <div className="sidebar-3d"><Background3D bubbles={0} dots={30} opacity={0.7} /></div>
       {view === 'calls' ? (
         <CallsPanel
           me={me}
