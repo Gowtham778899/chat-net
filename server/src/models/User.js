@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String }, // empty for Google-only accounts
     googleId: { type: String, unique: true, sparse: true },
     email: { type: String, lowercase: true, trim: true, index: true, sparse: true },
+    emailVerified: { type: Boolean, default: false },
     avatarUrl: { type: String },
     about: { type: String, default: 'Hey there! I am using Chat Net.', maxlength: 140 },
     avatarColor: {

@@ -7,6 +7,8 @@ A real-time **1-on-1 messaging web app** with **voice and video calls**, in the 
 ## Features
 
 - **Login and sign-up** with a username and password (passwords hashed with bcrypt, JWT sessions)
+- **Email OTP**: a 6-digit code verifies your email when you sign up, and lets you reset a forgotten password
+- **Captcha** on log in, sign up and password reset
 - **Continue with Google** sign-in (uses your Google name and photo)
 - **1-on-1 chats** with a chat list, last message preview, unread badges and search
 - **Real-time messages** over Socket.io
@@ -100,7 +102,23 @@ ANTHROPIC_API_KEY=...     # https://console.anthropic.com
    ```
 No client secret is needed. The "Continue with Google" button appears once the ID is set.
 
-## 5. Important notes about calls
+## 5. Email OTP codes (sign up + forgot password)
+
+Render's **free** plan blocks normal email sending (SMTP), so the live site uses **Brevo**, a free email service that sends over HTTPS (300 emails a day).
+
+1. Sign up at https://app.brevo.com (free).
+2. **Senders, domains & dedicated IPs → Senders → Add a sender**: enter your Gmail address and click the link Brevo emails you.
+3. **SMTP & API → API keys → Generate a new API key**. Copy it (starts with `xkeysib-`).
+4. On Render → Environment add:
+   ```
+   BREVO_API_KEY=xkeysib-...
+   MAIL_FROM=yourname@gmail.com
+   ```
+On your laptop you can use the same two lines in `server/.env`, or a Gmail app password instead (`SMTP_USER` + `SMTP_PASS`, from https://myaccount.google.com/apppasswords).
+
+Until one of these is set, sign up works without a code and "Forgot password?" is hidden.
+
+## 6. Important notes about calls
 
 - **Browsers only allow the microphone and camera on `https://` or `localhost`.** If you open the app from another device on your Wi-Fi (`http://192.168.x.x:5173`), calls won't start. Use the deployed HTTPS link to test between a phone and a laptop.
 - Calls first try to connect the two browsers **directly** (free STUN servers). On mobile data and many Wi-Fi networks that is blocked, and the call would stay on "Connecting…". A **TURN server** relays the call in that case. Set one up for free:
