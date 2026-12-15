@@ -62,6 +62,8 @@ app.use((req, res, next) => {
     'Permissions-Policy': 'geolocation=(self)', // live location needs it for our own pages
   });
   if (req.path.startsWith('/api/admin')) res.set('Cache-Control', 'no-store');
+  // Keep private pages out of search engines (the admin site isn't listed in robots.txt so it stays hidden)
+  if (/^\/(admin|api|uploads|socket\.io)(\/|$)/.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
 });
 app.use(cors({ origin: CLIENT_URLS }));

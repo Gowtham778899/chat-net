@@ -1,0 +1,22 @@
+# Chat Net — https://chat-net.onrender.com
+# The public home / login page can be indexed. Chats, files and the API are private.
+# (Private pages also send an "X-Robots-Tag: noindex" header, so they stay out of search
+#  results even without being listed here.)
+
+User-agent: *
+Allow: /$
+Disallow: /api/
+Disallow: /uploads/
+Disallow: /socket.io/
+
+# AI training crawlers: no
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+Sitemap: https://chat-net.onrender.com/sitemap.xml
