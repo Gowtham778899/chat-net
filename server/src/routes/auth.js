@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { OAuth2Client } = require('google-auth-library');
 const { signToken, requireAuth } = require('../middleware/auth');
+const { passwordProblem } = require('../passwordRule');
 const { createCaptcha, checkCaptcha } = require('../captcha');
 
 const { emailReady } = require('../mailer');
@@ -48,7 +49,8 @@ router.post('/register', async (req, res) => {
     if (!/^[a-z0-9_.]{3,20}$/.test(username))
       return res.status(400).json({ error: 'Username must be 3-20 characters: letters, numbers, _ or .' });
     if (!EMAIL_RE.test(email) || email.length > 120) return res.status(400).json({ error: 'Please enter a valid email address' });
-    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    const weak = passwordProblem(password, { username, email });
+    if (weak) return res.status(400).json({ error: weak });
 
     if (await User.exists({ username })) return res.status(409).json({ error: 'That username is already taken' });
     if (await User.exists({ email })) return res.status(409).json({ error: 'An account with this email already exists. Try logging in or "Forgot password".' });
@@ -126,11 +128,13 @@ router.post('/forgot', async (req, res) => {
 router.post('/forgot/verify', async (req, res) => {
   try {
     const password = req.body.password || '';
-    if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
     const { otp, error, status } = await verifyOtp(req.body.otpId, req.body.code, 'reset');
     if (error) return res.status(status).json({ error });
     const user = otp.payload?.userId ? await User.findById(otp.payload.userId) : null;
     if (!user) return res.status(400).json({ error: 'Wrong code.' });
+    const weak = passwordProblem(password, user);
+    if (weak) return res.status(400).json({ error: weak });
     user.passwordHash = await bcrypt.hash(password, 10);
     user.emailVerified = true;
     await user.save();

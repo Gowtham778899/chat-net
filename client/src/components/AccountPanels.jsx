@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import { api, setToken } from '../api';
 import { BackIcon } from './Icons';
+import PasswordRules from './PasswordRules';
 
 
 export function SubPanel({ title, onBack, children }) {
@@ -103,7 +104,7 @@ export function SecurityPanel({ me, onBack, onUserUpdate, getSocketId }) {
       <form className="acc-card auth-form" onSubmit={changePassword}>
         {!me.hasPassword && <p className="acc-text">You sign in with Google. Set a password to also log in with your username.</p>}
         {me.hasPassword && <label>Current password<input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" required /></label>}
-        <label>New password<input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={6} placeholder="At least 6 characters" required /></label>
+        <label>New password<input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} placeholder="8+ characters, a letter and a number" required /><PasswordRules value={next} /></label>
         <button className="btn-primary" disabled={busy}>Save password</button>
       </form>
 
