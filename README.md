@@ -215,9 +215,9 @@ Open **Profile** (dock) to find:
 - **Profile photo**: tap 📷 to upload, drag/zoom to crop, or remove it. Photos are stored in MongoDB (max 2 MB).
 - **Privacy**: hide your online status / last seen, and turn blue ticks (read receipts) off.
 - **Blocked contacts**: block from a chat's **⋮** menu. Blocked people can't message or call you, and they aren't told.
-- **Security & Face ID**: add Face ID, Touch ID, fingerprint or Windows Hello (passkeys/WebAuthn) and then tap **Log in with Face ID** on the login page. You can also change or set your password and log out of all other devices.
+- **Security**: change or set your password and log out of all other devices.
 
-Passkeys only work on the site where they were created (e.g. `chat-net.onrender.com`). If you move to a new domain, people add Face ID again.
+**Face ID is for the admin panel only.** Admins add it in `/admin` → My account, then tap **Log in with Face ID** on the admin login page (no password or email code needed). Passkeys only work on the site where they were created (e.g. `chat-net.onrender.com`). An owner can reset an admin's Face ID from Admin team if a phone is lost.
 
 ## Groups, Status, and message actions
 

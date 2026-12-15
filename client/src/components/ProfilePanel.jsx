@@ -131,7 +131,7 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
         <div className="acc-menu">
           <Row icon="🔒" title="Privacy" hint={`${me.privacy?.hideLastSeen ? 'Last seen hidden' : 'Last seen visible'} · ${me.privacy?.readReceipts === false ? 'blue ticks off' : 'blue ticks on'}`} onClick={() => setSub('privacy')} />
           <Row icon="🚫" title="Blocked contacts" hint={me.blocked?.length ? `${me.blocked.length} blocked` : 'None'} onClick={() => setSub('blocked')} />
-          <Row icon="🛡️" title="Security & Face ID" hint="Face ID login, password, devices" onClick={() => setSub('security')} />
+          <Row icon="🛡️" title="Security" hint="Password and logged-in devices" onClick={() => setSub('security')} />
           <Row icon="⭐" title="Starred messages" hint="Messages you saved" onClick={onStarred} />
           <Row icon="🛟" title="Help & support" hint="Raise a concern with the Chat Net team" onClick={onSupport} />
         </div>
