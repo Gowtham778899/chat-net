@@ -51,6 +51,9 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: CLIENT_URLS }, pingInterval: 10000, pingTimeout: 10000 });
 app.set('io', io);
 
+// One failing request must never take the whole server down (Node stops on unhandled errors)
+process.on('unhandledRejection', (err) => console.error('Unhandled error:', err?.stack || err));
+
 app.set('trust proxy', 1); // Render sits in front: use the real visitor IP
 app.disable('x-powered-by');
 app.use((req, res, next) => {
@@ -83,6 +86,8 @@ app.use('/api/status', requireAuth, statusRoutes);
 app.use('/api/tools', requireAuth, toolsRoutes);
 app.use('/api/scheduled', requireAuth, scheduledRoutes);
 app.use('/api/secret', requireAuth, secretRoutes);
+app.use('/api/premium', requireAuth, require('./routes/premium'));
+app.use('/api/study', requireAuth, require('./routes/study'));
 app.use('/api/vibe', requireAuth, vibeRoutes);
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);

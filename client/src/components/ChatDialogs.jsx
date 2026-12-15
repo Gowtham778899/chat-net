@@ -8,7 +8,7 @@ const EDIT_MS = 15 * 60 * 1000;
 const DELETE_MS = 48 * 60 * 60 * 1000;
 
 // Popup next to a message: quick reactions + actions
-export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, onForward, onStar, onEdit, onDelete, onSmart, onTranslate }) {
+export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, onForward, onStar, onEdit, onDelete, onSmart, onTranslate, onTranscript }) {
   const ref = useRef(null);
   const [pos, setPos] = useState({ top: -9999, left: 0 });
   const [more, setMore] = useState(false);
@@ -18,7 +18,7 @@ export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, 
   const canEdit = mine && m.type === 'text' && !m.forwarded && age < EDIT_MS;
   const canDeleteAll = mine && age < DELETE_MS;
   const myReaction = m.reactions?.find((r) => r.user === me._id)?.emoji;
-  const canForward = !m.viewOnce && !['call', 'poll', 'todo', 'expense', 'location'].includes(m.type);
+  const canForward = !m.viewOnce && !['call', 'poll', 'todo', 'expense', 'location', 'studyset', 'room'].includes(m.type);
   const isText = m.type === 'text' && !!m.text && !m.deleted && !m.auto;
 
   useLayoutEffect(() => {
@@ -62,9 +62,10 @@ export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, 
             )}
             <div className="menu-list">
               {!m.deleted && <button role="menuitem" onClick={onReply}><ReplyIcon /> Reply</button>}
-              {!m.deleted && m.text && !m.viewOnce && !['poll', 'todo', 'expense'].includes(m.type) && <button role="menuitem" onClick={onCopy}><CopyIcon size={18} /> Copy</button>}
+              {!m.deleted && m.text && !m.viewOnce && !['poll', 'todo', 'expense', 'studyset', 'room'].includes(m.type) && <button role="menuitem" onClick={onCopy}><CopyIcon size={18} /> Copy</button>}
               {isText && !mine && <button role="menuitem" onClick={onSmart}>✨ Reply ideas</button>}
               {isText && <button role="menuitem" onClick={onTranslate}>🌐 Translate</button>}
+              {m.type === 'audio' && !m.deleted && !m.transcript?.text && <button role="menuitem" onClick={onTranscript}>📝 Transcript ✨</button>}
               {!m.deleted && canForward && <button role="menuitem" onClick={onForward}><ForwardIcon /> Forward</button>}
               {!m.deleted && <button role="menuitem" onClick={onStar}><StarIcon filled={m.starred} /> {m.starred ? 'Unstar' : 'Star'}</button>}
               {canEdit && !m.deleted && <button role="menuitem" onClick={onEdit}><EditIcon /> Edit</button>}

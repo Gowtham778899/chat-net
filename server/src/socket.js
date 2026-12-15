@@ -11,6 +11,7 @@ const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapsho
 const { maybeAutoReply, focusBlocksCall } = require('./focus');
 const { endLocation, patchFor } = require('./liveLocation');
 const mongoose = require('mongoose');
+const studyRooms = require('./studyRooms');
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000; // edit within 15 minutes
 const DELETE_WINDOW_MS = 48 * 60 * 60 * 1000; // delete for everyone within 2 days
@@ -32,6 +33,7 @@ const calls = new Map();
 const userCall = new Map();
 
 module.exports = function setupSocket(io) {
+  studyRooms.init(io);
   io.use(async (socket, next) => {
     try {
       const payload = verifyToken(socket.handshake.auth?.token);
@@ -69,6 +71,7 @@ module.exports = function setupSocket(io) {
   io.on('connection', async (socket) => {
     const me = socket.userId;
     socket.join(me);
+    studyRooms.attach(socket, me);
     // Join a room for every group I'm in
     try {
       const groups = await Group.find({ members: me }).select('_id').lean();
@@ -131,9 +134,9 @@ module.exports = function setupSocket(io) {
         if (forwardOf) {
           // Forward: copy the content of a message I can see
           const orig = await getMsg(forwardOf);
-          if (!orig || orig.deleted || orig.removedByAdmin || isViewOnce(orig) || ['call', 'system', 'poll', 'todo', 'expense', 'location'].includes(orig.type) || !(await canSee(me, orig)))
+          if (!orig || orig.deleted || orig.removedByAdmin || isViewOnce(orig) || ['call', 'system', 'poll', 'todo', 'expense', 'location', 'studyset', 'room'].includes(orig.type) || !(await canSee(me, orig)))
             return ack({ error: 'This message can’t be forwarded' });
-          Object.assign(data, { type: orig.type, text: orig.text, imageUrl: orig.imageUrl, audioUrl: orig.audioUrl, sticker: orig.sticker, media: orig.media, forwarded: true });
+          Object.assign(data, { type: orig.type, text: orig.text, imageUrl: orig.imageUrl, audioUrl: orig.audioUrl, sticker: orig.sticker, media: orig.media, file: orig.type === 'file' ? orig.file : undefined, forwarded: true });
         } else if (type === 'gif') {
           if (!gif || !GIF_URL.test(gif.url || '')) return ack({ error: 'Invalid GIF' });
           data.type = 'gif';

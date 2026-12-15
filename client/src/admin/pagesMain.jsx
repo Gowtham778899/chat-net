@@ -36,6 +36,7 @@ export function Dashboard({ go, live }) {
         <Stat label="Open reports" value={t.openReports} tone={t.openReports ? 'orange' : ''} onClick={() => go('/reports')} />
         <Stat label="Open tickets" value={t.openTickets} onClick={() => go('/tickets')} />
         <Stat label="Banned" value={t.banned} onClick={() => go('/users?filter=banned')} />
+        <Stat label="Premium users" value={t.premiumUsers ?? 0} tone={t.premiumPending ? 'orange' : ''} hint={t.premiumPending ? `${t.premiumPending} waiting` : '₹9 / ₹99'} onClick={() => go('/premium')} />
       </div>
       <div className="adm-grid2">
         <Bars data={data.daily} field="messages" label="Messages · last 14 days" />

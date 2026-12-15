@@ -10,6 +10,8 @@ import ProfilePanel from './ProfilePanel';
 import SupportPanel from './SupportPanel';
 import StatusPanel from './StatusPanel';
 import StarredPanel from './StarredPanel';
+import StudyPanel from './Study';
+import { PremiumBadge } from './Premium';
 import { NewGroupPanel } from './GroupInfo';
 import { GroupIcon } from './Icons';
 
@@ -67,12 +69,20 @@ function NewChatPanel({ onClose, onPick, online, onNewGroup }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId }) {
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId, onJoinRoom }) {
   const [filter, setFilter] = useState('');
   const [view, setView] = useState('chats'); // chats | new | calls | profile
   const showNew = view === 'new';
   const setShowNew = (on) => setView(on ? 'new' : 'chats');
   const back = () => setView('chats');
+  // Other parts of the app can open a page here (e.g. "See Premium", "Study Buddy")
+  const [navSub, setNavSub] = useState(null);
+  useEffect(() => {
+    const go = (e) => { setView(e.detail.view); setNavSub({ view: e.detail.view, sub: e.detail.sub, at: Date.now() }); };
+    window.addEventListener('chatnet:nav', go);
+    return () => window.removeEventListener('chatnet:nav', go);
+  }, []);
+  const subFor = (v) => (navSub?.view === v ? navSub.sub : undefined);
   // Red dot on Help when support replied and you haven't looked yet
   const [seenSupport, setSeenSupport] = useState(0);
   // Dot on Status when there are updates you haven't watched
@@ -107,10 +117,12 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
         <StarredPanel me={me} onClose={() => setView('profile')} onOpen={(chat, id) => onSelect(chat, id)} />
       ) : view === 'newgroup' ? (
         <NewGroupPanel online={online} onClose={() => setView('new')} onCreated={(g) => { setView('chats'); onSelect(g); }} />
+      ) : view === 'study' ? (
+        <StudyPanel key={`study-${navSub?.at || 0}`} me={me} conversations={conversations} onClose={back} onJoinRoom={onJoinRoom} initialSub={subFor('study')} />
       ) : view === 'support' ? (
-        <SupportPanel onClose={back} refreshKey={supportKey} />
+        <SupportPanel onClose={() => setView('profile')} refreshKey={supportKey} />
       ) : view === 'profile' ? (
-        <ProfilePanel me={me} conversations={conversations} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} onStarred={() => setView('starred')} getSocketId={getSocketId} />
+        <ProfilePanel key={`profile-${navSub?.at || 0}`} me={me} conversations={conversations} initialSub={subFor('profile')} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} onStarred={() => setView('starred')} getSocketId={getSocketId} />
       ) : showNew ? (
         <NewChatPanel
           online={online}
@@ -161,7 +173,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
                   <Avatar user={user} online={!user.isGroup && online[user._id]} />
                   <div className="row-body">
                     <div className="row-top">
-                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
+                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{!user.isGroup && user.premium && <PremiumBadge small />}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
                       {lastMessage && <span className={`row-time ${unread ? 'unread' : ''}`}>{listTime(lastMessage.createdAt)}</span>}
                     </div>
                     <div className="row-bottom">
@@ -184,7 +196,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           </div>
         </>
       )}
-      <Dock view={['newgroup'].includes(view) ? 'new' : view === 'starred' ? 'profile' : view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} statusDot={statusUnseen && view !== 'status'} />
+      <Dock view={['newgroup'].includes(view) ? 'new' : ['starred', 'support'].includes(view) ? 'profile' : view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} statusDot={statusUnseen && view !== 'status'} />
     </aside>
   );
 }

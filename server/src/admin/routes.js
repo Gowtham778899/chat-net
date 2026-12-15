@@ -15,6 +15,8 @@ const Photo = require('../models/Photo');
 const Group = require('../models/Group');
 const AdminPasskey = require('../models/AdminPasskey');
 const Status = require('../models/Status');
+const PremiumRequest = require('../models/PremiumRequest');
+const { PLANS, isPremium } = require('../premium');
 const { groupRoom, emitTo, patchOf } = require('../chat');
 const { isOnline, listOnline, connectedCount } = require('../presence');
 const { requireAdmin, requireRole, audit } = require('./auth');
@@ -45,8 +47,9 @@ const userCard = (u) => u && ({
   banned: !!u.banned, bannedReason: u.bannedReason, mutedUntil: u.mutedUntil && u.mutedUntil > new Date() ? u.mutedUntil : null,
   emailVerified: !!u.emailVerified, google: !!u.googleId, createdAt: u.createdAt, lastSeen: u.lastSeen,
   lastLoginAt: u.lastLoginAt, lastIp: u.lastIp, online: isOnline(u._id),
+  premium: isPremium(u) ? { until: u.premium.until, plan: u.premium.plan } : undefined,
 });
-const USER_FIELDS = 'name username email avatarColor avatarUrl banned bannedReason mutedUntil emailVerified googleId createdAt lastSeen lastLoginAt lastIp';
+const USER_FIELDS = 'name username email avatarColor avatarUrl banned bannedReason mutedUntil emailVerified googleId createdAt lastSeen lastLoginAt lastIp premium';
 const days = (n) => Array.from({ length: n }, (_, i) => dayKey(Date.now() - (n - 1 - i) * 86400000));
 const startOfDayIST = (key) => new Date(`${key}T00:00:00+05:30`);
 
@@ -81,7 +84,8 @@ router.get('/stats', async (req, res) => {
   const map = (arr, key = 'n') => Object.fromEntries(arr.map((x) => [x._id, x[key]]));
   const m = map(msgDaily), s = map(signupDaily), h = map(hoursDaily, 's'), au = map(hoursDaily, 'u');
   res.json({
-    totals: { users, newToday, new7, banned, onlineNow: listOnline().length, connected: connectedCount(), msgsToday, msgs7, callsToday, openTickets, openReports, openFlags, highFlags },
+    totals: { users, newToday, new7, banned, onlineNow: listOnline().length, connected: connectedCount(), msgsToday, msgs7, callsToday, openTickets, openReports, openFlags, highFlags,
+      premiumUsers: await User.countDocuments({ 'premium.until': { $gt: new Date() } }), premiumPending: await PremiumRequest.countDocuments({ status: 'pending' }) },
     daily: d14.map((d) => ({ day: d, messages: m[d] || 0, signups: s[d] || 0, hours: +((h[d] || 0) / 3600).toFixed(1), activeUsers: au[d] || 0 })),
     flagKinds: map(flagKinds),
     topSenders: topSenders.map((t) => ({ user: userCard(t.u), messages: t.n })),
@@ -443,6 +447,67 @@ Use "escalate" for imminent danger to someone (threats, self-harm, terrorism).`;
   res.json({ scan });
 });
 router.get('/ai-scan/status', (req, res) => res.json({ ai: hasAI() }));
+
+// ---------- Premium (given by hand until payments are added) ----------
+const premiumNotify = (req, user) => req.app.get('io')?.to(String(user._id)).emit('premium:update', { user: user.toSelf() });
+
+router.get('/premium', async (req, res) => {
+  const status = ['pending', 'approved', 'rejected', 'cancelled', 'all'].includes(req.query.status) ? req.query.status : 'pending';
+  const [requests, members, pending, active] = await Promise.all([
+    PremiumRequest.find(status === 'all' ? {} : { status }).sort({ createdAt: -1 }).limit(100).populate('user', USER_FIELDS).lean(),
+    User.find({ 'premium.until': { $gt: new Date() } }).sort({ 'premium.until': 1 }).limit(200).select(USER_FIELDS).lean(),
+    PremiumRequest.countDocuments({ status: 'pending' }),
+    User.countDocuments({ 'premium.until': { $gt: new Date() } }),
+  ]);
+  res.json({
+    plans: PLANS, pending, active,
+    requests: requests.map((r) => ({ ...r, _id: String(r._id), user: userCard(r.user) })),
+    members: members.map((u) => ({ ...userCard(u), premium: { until: u.premium.until, plan: u.premium.plan, since: u.premium.since, by: u.premium.by } })),
+  });
+});
+
+// Give or extend Premium: { userId, plan: monthly|yearly } or { userId, days } (gift); optional requestId
+router.post('/premium/grant', async (req, res) => {
+  const user = oid(req.body.userId) && (await User.findById(req.body.userId));
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  let plan = req.body.plan; let days;
+  if (PLANS[plan]) days = PLANS[plan].days;
+  else { days = Math.round(Number(req.body.days)); plan = 'gift'; if (!(days >= 1 && days <= 730)) return res.status(400).json({ error: 'Choose a plan, or 1–730 days.' }); }
+  const request = req.body.requestId && oid(req.body.requestId) ? await PremiumRequest.findOne({ _id: req.body.requestId, user: user._id }) : null;
+  if (req.body.requestId && !request) return res.status(404).json({ error: 'Request not found' });
+  // Extend from the current end date if they're already premium
+  const start = isPremium(user) ? new Date(user.premium.until) : new Date();
+  user.premium = { until: new Date(start.getTime() + days * 86400000), plan, since: isPremium(user) ? user.premium.since : new Date(), by: req.admin.name || req.admin.email };
+  await user.save();
+  if (request) Object.assign(request, { status: 'approved', decidedBy: req.admin.name || req.admin.email, decidedAt: new Date(), reply: String(req.body.reply || '').slice(0, 300) || undefined }), await request.save();
+  await audit(req, 'premium_granted', 'user', user._id, { plan, days, until: user.premium.until, request: request ? String(request._id) : undefined, reference: request?.reference });
+  premiumNotify(req, user);
+  res.json({ ok: true, premium: { until: user.premium.until, plan } });
+});
+
+router.post('/premium/revoke', async (req, res) => {
+  const user = oid(req.body.userId) && (await User.findById(req.body.userId));
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!isPremium(user)) return res.status(400).json({ error: 'This user doesn’t have Premium.' });
+  const reason = String(req.body.reason || '').slice(0, 300);
+  user.premium.until = new Date();
+  await user.save();
+  await audit(req, 'premium_revoked', 'user', user._id, { reason });
+  premiumNotify(req, user);
+  res.json({ ok: true });
+});
+
+router.patch('/premium/requests/:id', async (req, res) => {
+  const r = oid(req.params.id) && (await PremiumRequest.findById(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Request not found' });
+  if (req.body.status !== 'rejected') return res.status(400).json({ error: 'Use Approve to grant Premium.' });
+  if (r.status !== 'pending') return res.status(400).json({ error: 'This request was already handled.' });
+  Object.assign(r, { status: 'rejected', reply: String(req.body.reply || '').slice(0, 300) || undefined, decidedBy: req.admin.name || req.admin.email, decidedAt: new Date() });
+  await r.save();
+  await audit(req, 'premium_rejected', 'premium_request', r._id, { reply: r.reply });
+  req.app.get('io')?.to(String(r.user)).emit('premium:update', {});
+  res.json({ ok: true });
+});
 
 // ---------- Support tickets ----------
 router.get('/tickets', async (req, res) => {

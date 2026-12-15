@@ -4,7 +4,7 @@
 |---|---|
 | **Product** | Chat Net: a WhatsApp-style chat app for the web |
 | **Owner** | Gowtham |
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Last updated** | 15 December 2026 |
 | **Status** | Live at https://chat-net.onrender.com (all features in this document are shipped unless marked *Planned*) |
 | **Repository** | `Gowtham778899/chat-net` |
@@ -73,6 +73,7 @@ A separate, hidden **admin site** lets the Chat Net team moderate accounts and c
 | Wellbeing & privacy | Focus mode, mood / vibe status, secret chats (PIN), view-once / timed photos |
 | Support & safety | Report a user, Help & support tickets, guest concerns, automatic safety flags |
 | Admin site | Dashboard, users, groups, chat viewer, message search, flags, reports, support, activity log, admin team, AI safety review, passkey (Face ID / fingerprint) login |
+| Premium (students) | ₹9/month or ₹99/year: Study Buddy, quizzes & flashcards, lecture notes, transcripts, study rooms, homework tracker, streaks, documents, longer voice notes, chat export, themes |
 | Look & feel | Glassmorphism design, purple / peach palette, 3D logo and background, glass dock, mobile-first layout |
 
 ---
@@ -250,6 +251,30 @@ The admin site is not linked anywhere in the app and is excluded from search eng
 | ADM-9 | **Activity log:** every admin action (logins, failed logins, views, bans, removals, AI scans, replies, team changes) is recorded with admin, time and IP, and can't be edited from the site. | P0 |
 | ADM-10 | Admins can't see view-once photos. | P0 |
 
+### 6.16 Chat Net Premium for students
+
+**Pricing:** ₹9 per month or ₹99 per year (`PLANS` in `server/src/premium.js`). **Payments:** not connected yet. Students request Premium (optionally with a payment reference such as a UPI transaction ID) and an admin approves it. A payment gateway (Razorpay recommended for UPI) is *Planned*.
+
+| ID | Requirement | Free | Premium | Priority |
+|---|---|---|---|---|
+| PRM-1 | Premium page: perks, today's usage meters, plan choice, request with optional payment reference and note, request status (waiting / approved / rejected with reply), cancel request. | ✓ | ✓ | P0 |
+| PRM-2 | Admin **Premium** page: waiting requests (approve with plan, reject with reason), Premium users (extend +30 days, remove), gift 7–365 days. Granting again extends from the current end date. All actions audit-logged; live pop-up for new requests; dashboard counts. | — | — | P0 |
+| PRM-3 | Upgrade sheet appears whenever a free user hits a Premium feature or a daily limit (server answers 402 with `upgrade: true`). | ✓ | — | P0 |
+| PRM-4 | ✨ badge shown next to Premium users' names; activation and expiry reach the user's app instantly. | — | ✓ | P1 |
+| STU-1 | **Study Buddy** AI tutor: text or photo questions; modes Explain, Step by step, Just a hint, Quiz me; remembers the last 10 turns; answers in the student's language; failed AI calls aren't counted. | 5/day | 200/day | P0 |
+| STU-2 | **Quizzes & flashcards** from pasted notes, a chat (last 150 messages), a photo, a PDF (≤12 MB) or a lecture note: 5–20 MCQs (4 options, explanation) + 0–25 flashcards; quiz and flip-card modes; best score saved; share into a chat; recipients can practise and save a copy. | 1/day | 30/day | P0 |
+| STU-3 | **Homework & exam tracker**: title, type (homework, assignment, exam, project, other), subject, due date, reminder (1 h / 1 day before / morning of); overdue, upcoming (exam countdown) and done lists; reminders as an in-app pop-up + browser notification. | 10 open | unlimited | P1 |
+| STU-4 | **Focus timer** (25/5 or 50/10 Pomodoro) and **streaks**: every finished focus round logs minutes; a streak day needs 25+ minutes; 7-day chart, best streak. | ✓ | ✓ | P1 |
+| STU-5 | **Study rooms**: started from any chat (the invite appears there); up to 6 people on video (browser-to-browser); server-run shared Pomodoro controlled by the host; focus minutes credited to everyone present; host handover if the host leaves; closes when empty or ended. | join | host | P1 |
+| STU-6 | **Lecture notes**: upload a recording (≤20 MB) → transcript + key points; make a quiz from it; audio not stored. | — | 30/day | P1 |
+| STU-7 | **Voice note transcripts** from the message menu; saved on the message so everyone in the chat can read it free. | read | 30/day | P1 |
+| STU-8 | **Documents**: PDF, Word, PowerPoint, Excel, OpenDocument, text, CSV, ZIP up to 25 MB, stored in 1 MB chunks; download only for people who can see a message with the file; programs refused; forwarding keeps access. | download | send | P1 |
+| STU-9 | Voice notes up to 30 minutes. | 5 min | 30 min | P2 |
+| STU-10 | Export a chat (up to 10,000 messages, with documents and transcripts listed) to a printable page → Save as PDF. | — | ✓ | P2 |
+| STU-11 | Six glass themes (Peach, Aurora, Ocean, Forest, Sunset, Midnight). | — | ✓ | P2 |
+
+**Known limits:** transcripts need a Gemini key; some recording formats may not be accepted by the AI (the student gets a clear error); documents count against the MongoDB storage quota; study rooms across networks need TURN.
+
 ---
 
 ## 7. Design and user experience
@@ -359,6 +384,8 @@ All secrets are environment variables on Render (never in the repo): `MONGO_URI`
 | Day-7 retention of new sign-ups | ≥ 40% |
 | Call success rate (connected / attempted, excluding declines) | ≥ 90% |
 | Share of chats using a smart feature (AI, poll, to-do, expense, schedule) weekly | ≥ 25% |
+| Free → Premium conversion (requests approved / weekly active users) | ≥ 3% |
+| Premium users with a 7-day study streak | ≥ 30% |
 | Median time to first moderator action on a high-risk flag | < 12 hours |
 | Support tickets answered within 24 hours | ≥ 90% |
 | Uptime of `/api/health` | ≥ 99% (needs a paid plan or uptime pinger) |
@@ -369,8 +396,8 @@ Most of these can be read from the admin dashboard (users, messages, online hour
 
 ## 11. Testing and release
 
-- **Automated server tests** (fake database, real HTTP and sockets): admin (71 checks), accounts (29), core features (61), new features (124), OTP flow, admin passkey login (13).
-- **Browser tests** (Playwright, Chromium): sign-in, catch-up banner, reply ideas, attach menu, polls, to-dos, expenses, live location, scheduling, secret chats, mood and focus (20 checks), plus visual screenshots of every screen.
+- **Automated server tests** (fake database, real HTTP and sockets): admin (71 checks), accounts (29), core features (61), new features (124), Premium & study (89), OTP flow, admin passkey login (13).
+- **Browser tests** (Playwright, Chromium): sign-in, catch-up banner, reply ideas, attach menu, polls, to-dos, expenses, live location, scheduling, secret chats, mood and focus (20 checks); Premium walkthrough with a free and a Premium user and an admin — Study Buddy, quizzes, upgrade sheet, request → approval, themes, tracker, timer, lecture notes, documents, transcripts, a 2-person video study room, export (25 checks); plus screenshots of every screen.
 - **Release:** push to `main` → Render builds the client and restarts the server automatically.
 - **Before each release:** run the test suites, build the client, check `git status` so no secrets or stray files are committed.
 
@@ -393,9 +420,10 @@ Most of these can be read from the admin dashboard (users, messages, online hour
 
 ## 13. Roadmap (*Planned*)
 
-1. **Push notifications** when the tab is closed (Web Push).
-2. **Group voice and video calls.**
-3. **Documents and file sharing** (PDF, DOCX) with size limits.
+1. **Online payments** for Premium (Razorpay: UPI, UPI AutoPay, cards) with automatic renewal and receipts.
+2. **Push notifications** when the tab is closed (Web Push).
+3. **Group voice and video calls** (study rooms already cover up to 6 people).
+4. **Cloud file storage** for documents (S3 / R2) so the database stays small.
 4. **Message export / backup** for users.
 5. **End-to-end encryption** for 1-on-1 chats (research).
 6. **Multi-language interface** (Hindi, Telugu, Tamil…).

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler } from '../api';
+import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler, setUpgradeHandler } from '../api';
+import { applyTheme, UpgradeSheet } from './Premium';
+import StudyRoom from './StudyRoom';
+import { QuizPlayer } from './Quiz';
+import { chime, notifyBrowser } from './Study';
 import { UnlockDialog } from './VibePanels';
 import { makeId } from '../utils';
 import Sidebar from './Sidebar';
@@ -27,6 +31,11 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const [unlockFor, setUnlockFor] = useState(null); // a locked chat waiting for its PIN: { chat, focusId }
   const [catchUp, setCatchUp] = useState(null); // { chatId, unread } when you open a chat with lots of new messages
   const [toastMsg, setToastMsg] = useState('');
+  const [upgrade, setUpgrade] = useState(null); // { error, feature } from a 402 answer
+  const [roomId, setRoomId] = useState(null);   // open study room
+  const [setId, setSetId] = useState(null);     // open quiz from a chat
+  useEffect(() => { setUpgradeHandler((info) => setUpgrade(info)); return () => setUpgradeHandler(null); }, []);
+  useEffect(() => { applyTheme(me.theme); }, [me.theme]);
   const toastTimer = useRef(null);
   const notify = useCallback((t) => { setToastMsg(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToastMsg(''), 4000); }, []);
   const meRef = useRef(me);
@@ -301,6 +310,18 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       const who = convRef.current.find((c) => c.user._id === (group || to))?.user.name;
       notify(`⏰ Your scheduled message${who ? ` to ${who}` : ''} couldn’t be sent: ${error}${text ? ` (“${text}”)` : ''}`);
     };
+    const onPremium = ({ user }) => {
+      if (user) {
+        const was = !!meRef.current.plan?.active;
+        onUserUpdate(user);
+        if (user.plan?.active && !was) { notify('✨ Premium is active! Enjoy unlimited Study Buddy and more.'); chime(); }
+        else if (!user.plan?.active && was) notify('Your Premium has ended.');
+      } else notify('Your Premium request was updated. See Profile → Chat Net Premium.');
+    };
+    const onReminder = (t) => {
+      const msg = `🔔 ${t.kind === 'exam' ? 'Exam' : 'Reminder'}: ${t.title}${t.subject ? ` (${t.subject})` : ''} — due ${new Date(t.due).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
+      notify(msg); chime(); notifyBrowser('Chat Net reminder', msg);
+    };
     const onMood = ({ userId, mood }) => userId !== me._id && patchUser(userId, { mood: mood || undefined });
     const onFocus = ({ userId, focusUntil }) => userId !== me._id && patchUser(userId, { focusUntil: focusUntil || undefined });
 
@@ -310,11 +331,11 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     const handlers = {
       'message:new': onNew, 'messages:delivered': onDelivered, 'messages:read': onRead, presence: onPresence, typing: onTyping,
       'conversation:read': onConvRead, 'message:patch': onPatch, 'message:removed': onRemoved, 'group:update': onGroup,
-      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
+      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'premium:update': onPremium, 'study:reminder': onReminder, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
     };
     Object.entries(handlers).forEach(([e, h]) => socket.on(e, h));
     return () => Object.entries(handlers).forEach(([e, h]) => socket.off(e, h));
-  }, [socket, me._id, markRead, bumpConversation, patchUser, notify, stopShare]);
+  }, [socket, me._id, markRead, bumpConversation, patchUser, notify, stopShare, onUserUpdate]);
 
   // Mark as read when coming back to the tab
   useEffect(() => {
@@ -493,6 +514,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     addItem: async (m, text) => { const d = await toolCall(`/tools/todo/${m._id}/add`, { text }); if (d?.todo) patchLocal(m._id, { todo: d.todo }); },
     settle: async (m, user) => { const d = await toolCall(`/tools/expense/${m._id}/settle`, { user }); if (d?.expense) patchLocal(m._id, { expense: d.expense }); },
     stopLocation: async (m) => { const d = await toolCall(`/tools/location/${m._id}/stop`); stopShare(m._id); if (d?.location) patchLocal(m._id, { location: { ...m.location, ...d.location } }); },
+    patch: (id, fields) => patchLocal(id, fields),
     markOpened: (m) => patchLocal(m._id, { viewOnce: { ...m.viewOnce, openedBy: [...new Set([...(m.viewOnce.openedBy || []), me._id])] } }),
   };
 
@@ -518,6 +540,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         supportKey={supportKey}
         statusKey={statusKey}
         onOpenLocked={(chat) => setUnlockFor({ chat })}
+        onJoinRoom={setRoomId}
         getSocketId={() => socket?.id}
       />
       <ChatWindow
@@ -540,6 +563,8 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onTyping={sendTyping}
         actions={actions}
         tools={tools}
+        onJoinRoom={setRoomId}
+        onOpenSet={setSetId}
         catchUp={catchUp && peer && catchUp.chatId === peer._id ? catchUp : null}
         onDismissCatchUp={() => setCatchUp(null)}
         onOpenChat={openChat}
@@ -551,6 +576,9 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       />
       <CallScreen c={callApi} />
       {unlockFor && <UnlockDialog chat={unlockFor.chat} onClose={() => setUnlockFor(null)} onUnlocked={(c) => { const f = unlockFor.focusId; setUnlockFor(null); openChat(c, f); }} />}
+      {upgrade && <UpgradeSheet info={upgrade} onClose={() => setUpgrade(null)} />}
+      {roomId && socket && <StudyRoom id={roomId} me={me} socket={socket} onClose={() => setRoomId(null)} />}
+      {setId && <QuizPlayer id={setId} onClose={() => setSetId(null)} />}
       {toastMsg && <div className="app-toast" role="status" onClick={() => setToastMsg('')}>{toastMsg}</div>}
     </div>
   );
