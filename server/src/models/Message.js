@@ -1,13 +1,41 @@
 const mongoose = require('mongoose');
 const { ObjectId } = mongoose.Schema.Types;
 
+const sub = (def) => new mongoose.Schema(def, { _id: false });
+const viewOnceSchema = sub({
+  seconds: Number, // 0 = open once, otherwise it disappears after this many seconds
+  key: String,
+  openedBy: [{ type: ObjectId, ref: 'User' }],
+  expired: { type: Boolean, default: false },
+});
+const pollSchema = sub({
+  question: String,
+  multi: Boolean,
+  options: [{ _id: false, text: String, votes: [{ type: ObjectId, ref: 'User' }] }],
+});
+const todoSchema = sub({
+  title: String,
+  items: [{ _id: false, text: String, done: { type: Boolean, default: false }, by: { type: ObjectId, ref: 'User' } }],
+});
+const expenseSchema = sub({
+  title: String,
+  amount: Number, // in paise (₹1 = 100)
+  paidBy: { type: ObjectId, ref: 'User' },
+  shares: [{ _id: false, user: { type: ObjectId, ref: 'User' }, amount: Number, paid: { type: Boolean, default: false } }],
+});
+const locationSchema = sub({
+  lat: Number, lng: Number, accuracy: Number,
+  startedAt: Date, expiresAt: Date, updatedAt: Date,
+  ended: { type: Boolean, default: false },
+});
+
 const messageSchema = new mongoose.Schema(
   {
     from: { type: ObjectId, ref: 'User', required: true, index: true },
     // A message goes either to one person (`to`) or to a group (`group`)
     to: { type: ObjectId, ref: 'User', index: true, required: function () { return !this.group; } },
     group: { type: ObjectId, ref: 'Group', index: true },
-    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker', 'audio', 'system'], default: 'text' },
+    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker', 'audio', 'system', 'poll', 'todo', 'expense', 'location'], default: 'text' },
     text: { type: String, default: '', maxlength: 4000 },
     imageUrl: { type: String }, // photo, or GIF link
     audioUrl: { type: String }, // voice message
@@ -27,6 +55,15 @@ const messageSchema = new mongoose.Schema(
       type: { type: String },
       text: String,
     },
+    // View-once / timed photo: the picture is kept private and handed out once per person
+    viewOnce: { type: viewOnceSchema },
+    // Group tools (also work in 1-to-1 chats)
+    poll: { type: pollSchema },
+    todo: { type: todoSchema },
+    expense: { type: expenseSchema },
+    // Live location: only the latest point is kept, and it is wiped when sharing ends
+    location: { type: locationSchema },
+    auto: { type: Boolean, default: false }, // sent by Focus mode auto-reply
     reactions: [{ _id: false, user: { type: ObjectId, ref: 'User' }, emoji: String }],
     forwarded: { type: Boolean, default: false },
     editedAt: Date,

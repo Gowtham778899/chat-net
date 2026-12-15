@@ -31,7 +31,7 @@ router.get('/photo/:key', async (req, res) => {
   try {
   if (!/^[a-f0-9]{32}$/.test(req.params.key)) return res.sendStatus(404);
   const p = await Photo.findOne({ key: req.params.key }).lean();
-  if (!p) return res.sendStatus(404);
+  if (!p || p.private) return res.sendStatus(404);
   const d = p.data;
   const buf = Buffer.isBuffer(d) ? d : d?.buffer ? Buffer.from(d.buffer) : Buffer.from(d?.data || []);
   res.set({ 'Content-Type': p.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Length': buf.length });

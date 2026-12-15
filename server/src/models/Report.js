@@ -11,6 +11,7 @@ const reportSchema = new mongoose.Schema(
     status: { type: String, enum: ['open', 'reviewing', 'resolved', 'dismissed'], default: 'open', index: true },
     resolution: { type: String, maxlength: 500 },
     handledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+    aiScan: mongoose.Schema.Types.Mixed, // last AI safety scan (a recommendation only)
   },
   { timestamps: true }
 );

@@ -61,7 +61,14 @@ export function previewText(msg, myId) {
   if (!msg) return '';
   if (msg.removedByAdmin) return '🚫 Message removed';
   if (msg.deleted) return msg.from === myId ? '🚫 You deleted this message' : '🚫 This message was deleted';
+  if (msg.masked) return msg.text;
   if (msg.type === 'system') return msg.text;
+  if (msg.viewOnce) return msg.viewOnce.seconds ? `🕶️ Photo (${msg.viewOnce.seconds} seconds)` : '🕶️ View-once photo';
+  if (msg.type === 'poll') return `📊 ${msg.poll?.question || 'Poll'}`;
+  if (msg.type === 'todo') return `✅ ${msg.todo?.title || 'List'}`;
+  if (msg.type === 'expense') return `💸 ${msg.expense?.title || 'Expense'}`;
+  if (msg.type === 'location') return msg.location?.ended ? '📍 Live location ended' : '📍 Live location';
+  if (msg.auto) return `🤖 ${msg.text}`;
   if (msg.type === 'image') return `📷 ${msg.text || 'Photo'}`;
   if (msg.type === 'gif') return '🎞️ GIF';
   if (msg.type === 'sticker') return '✨ Sticker';
@@ -109,3 +116,30 @@ export async function shrinkImage(file, max = 1600, quality = 0.85) {
     return file;
   }
 }
+
+// "₹1,250" from paise
+export const rupees = (paise = 0) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+// "In 25 min" / "Today 9:00 pm" / "Sat, 20 Dec, 12:00 am"
+export function whenText(d) {
+  const t = new Date(d);
+  const day = dayLabel(t);
+  const time = timeOf(t);
+  if (day === 'Today') return `Today, ${time}`;
+  if (day === 'Yesterday') return `Yesterday, ${time}`;
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  if (startOfDay(t) === startOfDay(tomorrow)) return `Tomorrow, ${time}`;
+  return `${t.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+export function agoText(d) {
+  const s = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 1000));
+  if (s < 20) return 'just now';
+  if (s < 90) return `${s} sec ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  return `${Math.round(m / 60)} h ago`;
+}
+
+export const moodLine = (u) => (u?.mood ? [[u.mood.emoji, u.mood.text].filter(Boolean).join(' '), u.mood.song && `🎵 ${u.mood.song}`].filter(Boolean).join(' · ') : '');
+export const inFocus = (u) => !!(u?.focusUntil && new Date(u.focusUntil) > new Date());

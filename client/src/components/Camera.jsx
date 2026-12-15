@@ -1,3 +1,4 @@
+import { ModeChips } from './ViewOnce';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shrinkImage } from '../utils';
@@ -5,7 +6,7 @@ import { CloseIcon, FlipIcon, GalleryIcon, SendIcon } from './Icons';
 
 // Full-screen camera: take a photo (front or back), or pick one from the gallery,
 // then add a caption and send. `withCaption={false}` shows "Use photo" instead.
-export default function Camera({ onClose, onDone, title = 'Camera', withCaption = true, sendLabel = 'Send' }) {
+export default function Camera({ onClose, onDone, title = 'Camera', withCaption = true, sendLabel = 'Send', modes = false }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileRef = useRef(null);
@@ -15,6 +16,7 @@ export default function Camera({ onClose, onDone, title = 'Camera', withCaption 
   const [canFlip, setCanFlip] = useState(false);
   const [shot, setShot] = useState(null); // { file, url }
   const [caption, setCaption] = useState('');
+  const [mode, setMode] = useState(''); // '' | once | 5 | 10 (only when `modes` is on)
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(false);
 
@@ -75,7 +77,7 @@ export default function Camera({ onClose, onDone, title = 'Camera', withCaption 
 
   const send = async () => {
     setBusy(true);
-    try { await onDone(shot.file, caption.trim()); }
+    try { await onDone(shot.file, mode ? '' : caption.trim(), mode); }
     catch (err) { alert(err.message || 'Couldn’t send the photo'); setBusy(false); }
   };
 
@@ -91,11 +93,14 @@ export default function Camera({ onClose, onDone, title = 'Camera', withCaption 
         <>
           <img className="cam-preview" src={shot.url} alt="Your photo" />
           <div className="cam-bottom">
-            {withCaption ? (
+            {modes && <ModeChips mode={mode} onChange={setMode} />}
+            {withCaption && !mode ? (
               <div className="cam-caption">
                 <input value={caption} maxLength={700} autoFocus onChange={(e) => setCaption(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && send()} placeholder="Add a caption…" />
                 <button className="cam-send" onClick={send} disabled={busy} aria-label={sendLabel}><SendIcon /></button>
               </div>
+            ) : mode ? (
+              <button className="btn-primary cam-use" onClick={send} disabled={busy}>{busy ? 'Sending…' : `Send (${mode === 'once' ? 'view once' : `${mode} sec`})`}</button>
             ) : (
               <button className="btn-primary cam-use" onClick={send} disabled={busy}>{busy ? 'Saving…' : sendLabel}</button>
             )}

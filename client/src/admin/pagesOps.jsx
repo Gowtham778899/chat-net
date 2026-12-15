@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { adminApi, fmtAgo, fmtDate } from './adminApi';
 import { useLoad } from './pagesMain';
-import { Badge, Empty, KIND_TONE, Pager, SEV_TONE, STATUS_TONE, UserChip } from './ui';
+import { AiScanCard, Badge, Empty, KIND_TONE, Pager, SEV_TONE, STATUS_TONE, UserChip } from './ui';
 
 const GuestChip = ({ guest }) => (
   <span className="adm-userchip"><span className="adm-guest-av">👤</span><span><strong>{guest?.name || 'Guest'}</strong><small>{guest?.email} · not logged in</small></span><Badge tone="blue">Guest</Badge></span>
@@ -36,6 +36,7 @@ export function Flags({ go, toast, live }) {
               {f.snippet && <blockquote>“{f.snippet}”</blockquote>}
               <div className="adm-row"><UserChip user={f.user} onOpen={(id) => go(`/users/${id}`)} /> {f.to && <><span className="adm-muted">to</span><UserChip user={f.to} onOpen={(id) => go(`/users/${id}`)} /></>}</div>
               {f.note && <p className="adm-muted">Note: {f.note}</p>}
+              <AiScanCard body={{ flagId: f._id }} initial={f.aiScan} toast={toast} onOpenMessage={(id) => go(f.group ? `/group/${f.group}?focus=${id}` : `/chat/${f.user._id}/${f.to._id}?focus=${id}`)} />
               <div className="adm-actions row">
                 {f.group ? <button onClick={() => go(`/group/${f.group}?focus=${f.message}`)}>Open group chat</button> : f.user && f.to && <button onClick={() => go(`/chat/${f.user._id}/${f.to._id}?focus=${f.message}`)}>Open chat</button>}
                 {f.user && <button onClick={() => go(`/users/${f.user._id}`)}>User actions</button>}
@@ -73,6 +74,7 @@ export function Reports({ go, toast, live }) {
               <div className="adm-row"><span className="adm-muted">Reported:</span><UserChip user={r.reported} onOpen={(id) => go(`/users/${id}`)} /><span className="adm-muted">by</span><UserChip user={r.reporter} onOpen={(id) => go(`/users/${id}`)} /></div>
               {r.details && <blockquote>“{r.details}”</blockquote>}
               {r.message && <p className="adm-muted">Reported message: “{r.message.text || `[${r.message.type}]`}”</p>}
+              {r.reported && r.reporter && <AiScanCard body={{ reportId: r._id }} initial={r.aiScan} toast={toast} onOpenMessage={(id) => go(`/chat/${r.reported._id}/${r.reporter._id}?focus=${id}`)} />}
               {r.resolution && <p className="adm-muted">Decision: {r.resolution} {r.handledBy ? `— ${r.handledBy.name}` : ''}</p>}
               <div className="adm-actions row">
                 {r.reported && r.reporter && <button onClick={() => go(`/chat/${r.reported._id}/${r.reporter._id}${r.message ? `?focus=${r.message._id}` : ''}`)}>Open chat</button>}

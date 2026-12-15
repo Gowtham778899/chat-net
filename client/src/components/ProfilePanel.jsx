@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import PhotoCropper from './PhotoCropper';
 import Camera from './Camera';
 import { BlockedPanel, PrivacyPanel, SecurityPanel } from './AccountPanels';
+import { FocusPanel, MoodPanel, SecretChatsPanel } from './VibePanels';
+import { moodLine, whenText } from '../utils';
 import Avatar from './Avatar';
 import { api } from '../api';
 import { BackIcon, CheckIcon, EditIcon, LogoutIcon } from './Icons';
@@ -56,7 +58,7 @@ function EditableField({ label, value, maxLength, onSave }) {
   );
 }
 
-export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSupport, onStarred, getSocketId }) {
+export default function ProfilePanel({ me, conversations = [], onClose, onUserUpdate, onLogout, onSupport, onStarred, getSocketId }) {
   const [sub, setSub] = useState(null); // privacy | blocked | security
   const [file, setFile] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -84,6 +86,9 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
   };
 
   const common = { me, onBack: () => setSub(null), onUserUpdate };
+  if (sub === 'focus') return <FocusPanel {...common} conversations={conversations} />;
+  if (sub === 'mood') return <MoodPanel {...common} />;
+  if (sub === 'secret') return <SecretChatsPanel {...common} conversations={conversations} />;
   if (sub === 'privacy') return <PrivacyPanel {...common} />;
   if (sub === 'blocked') return <BlockedPanel {...common} />;
   if (sub === 'security') return <SecurityPanel {...common} getSocketId={getSocketId} />;
@@ -129,6 +134,9 @@ export default function ProfilePanel({ me, onClose, onUserUpdate, onLogout, onSu
         </div>
 
         <div className="acc-menu">
+          <Row icon="🎯" title="Focus mode" hint={me.focus ? `On until ${whenText(me.focus.until)}` : 'Mute everyone except chosen people'} onClick={() => setSub('focus')} />
+          <Row icon="😊" title="Mood & vibe" hint={moodLine(me) || 'Studying, gaming, busy… + now playing'} onClick={() => setSub('mood')} />
+          <Row icon="🔐" title="Secret chats" hint={me.hasChatPin ? `${me.lockedChats?.length || 0} locked` : 'Lock chats with a PIN'} onClick={() => setSub('secret')} />
           <Row icon="🔒" title="Privacy" hint={`${me.privacy?.hideLastSeen ? 'Last seen hidden' : 'Last seen visible'} · ${me.privacy?.readReceipts === false ? 'blue ticks off' : 'blue ticks on'}`} onClick={() => setSub('privacy')} />
           <Row icon="🚫" title="Blocked contacts" hint={me.blocked?.length ? `${me.blocked.length} blocked` : 'None'} onClick={() => setSub('blocked')} />
           <Row icon="🛡️" title="Security" hint="Password and logged-in devices" onClick={() => setSub('security')} />

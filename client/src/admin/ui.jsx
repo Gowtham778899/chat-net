@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { adminApi } from './adminApi';
 import Avatar from '../components/Avatar';
 
 export const Badge = ({ tone = 'grey', children }) => <span className={`adm-badge ${tone}`}>{children}</span>;
@@ -56,3 +58,49 @@ export function Pager({ page, total, limit, onPage }) {
 }
 
 export const Empty = ({ children }) => <div className="adm-empty">{children}</div>;
+
+
+// ---------- AI safety review (advice only: a person decides) ----------
+const RISK_TONE = { none: 'green', low: 'blue', medium: 'orange', high: 'red' };
+const ACTION_TEXT = { dismiss: 'Nothing to do (dismiss)', warn: 'Warn the user', mute: 'Mute the user', remove_message: 'Remove the message(s)', ban: 'Ban the account', escalate: 'Escalate: possible danger to someone' };
+
+export function AiScanCard({ body, initial, onOpenMessage, toast }) {
+  const [scan, setScan] = useState(initial || null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { const d = await adminApi('/ai-scan', { method: 'POST', body }); setScan(d.scan); }
+    catch (e) { toast?.(e.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="adm-aiscan">
+      <div className="adm-actions row">
+        <button onClick={run} disabled={busy}>{busy ? 'Reviewing…' : scan ? '🤖 Review again' : '🤖 AI review'}</button>
+        <small className="adm-muted">Sends the last 60 text messages of this chat to the AI. Advice only.</small>
+      </div>
+      {scan && (
+        <div className={`adm-aibox risk-${scan.risk}`}>
+          <div className="adm-flag-top">
+            <Badge tone={RISK_TONE[scan.risk]}>{scan.risk === 'none' ? 'No risk found' : `${scan.risk} risk`}</Badge>
+            {(scan.categories || []).map((c) => <Badge key={c} tone="orange">{c}</Badge>)}
+            <span className="adm-muted adm-right">{scan.source === 'rules' ? 'Keyword check (no AI)' : 'AI'} · {scan.confidence} confidence · {scan.count} messages</span>
+          </div>
+          <p>{scan.summary}</p>
+          {(scan.evidence || []).length > 0 && (
+            <ul className="adm-evidence">
+              {scan.evidence.map((e, i) => (
+                <li key={i}>
+                  <blockquote>“{e.snippet}”</blockquote>
+                  <small className="adm-muted">{e.from} · {e.why}</small>
+                  {onOpenMessage && <button className="adm-linkbtn" onClick={() => onOpenMessage(e.messageId)}>Open in chat</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="adm-suggest">AI suggests: <strong>{ACTION_TEXT[scan.suggestedAction] || scan.suggestedAction}</strong> <span className="adm-muted">— you decide.</span></p>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -39,6 +39,7 @@ const END_MESSAGES = {
   declined: 'Call declined',
   busy: 'User is on another call',
   blocked: "You can't call this person",
+  focus: "They're in focus mode right now. Try again later",
   'no-answer': 'No answer',
   disconnected: 'Call ended',
   hangup: 'Call ended',
@@ -245,7 +246,7 @@ export default function useCall(socket) {
 
       socket.emit('call:invite', { callId: id, to: peer._id, kind, offer: pc.localDescription.toJSON() }, (res) => {
         if (callRef.current?.id !== id) return;
-        if (!res?.ok) return finish(res?.reason === 'busy' ? 'busy' : res?.reason === 'blocked' ? 'blocked' : 'hangup');
+        if (!res?.ok) return finish(res?.reason === 'busy' ? 'busy' : res?.reason === 'blocked' ? 'blocked' : res?.reason === 'focus' ? 'focus' : 'hangup');
         update({ status: res.ringing ? 'ringing' : 'calling' });
         ringer.current.start('outgoing');
       });

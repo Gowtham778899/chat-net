@@ -2,8 +2,11 @@
 const mongoose = require('mongoose');
 const Group = require('./models/Group');
 const User = require('./models/User');
+const Message = require('./models/Message');
 const { blockedBetween } = require('./blocking');
 
+// Mongoose always creates empty nested objects, so a number in `seconds` is what marks a view-once photo
+const isViewOnce = (m) => typeof m?.viewOnce?.seconds === 'number';
 const sid = (v) => (v == null ? v : String(v._id || v));
 const groupRoom = (id) => `g:${sid(id)}`;
 
@@ -52,8 +55,14 @@ function forUser(doc, me) {
   // Reader turned off blue ticks → sender only ever sees "delivered"
   if (m.readHidden && sid(m.from) === me && m.status === 'read') m.status = 'delivered';
   delete m.readHidden;
+  // View-once photo: never reveal the private key; send who has opened it
+  if (isViewOnce(m)) {
+    m.viewOnce = { seconds: m.viewOnce.seconds || 0, openedBy: (m.viewOnce.openedBy || []).map(String), expired: !!m.viewOnce.expired };
+  } else delete m.viewOnce;
+  for (const k of ['poll', 'todo', 'expense', 'location']) if (m.type !== k) delete m[k];
   if (m.deleted) {
     m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.reactions = []; m.replyTo = undefined;
+    m.viewOnce = undefined; m.poll = undefined; m.todo = undefined; m.expense = undefined; m.location = undefined;
   }
   return m;
 }
@@ -63,17 +72,46 @@ function patchOf(m) {
   const o = m.toObject ? m.toObject() : m;
   const p = { _id: sid(o._id), to: sid(o.to), from: sid(o.from), group: sid(o.group), reactions: o.reactions || [], editedAt: o.editedAt, deleted: !!o.deleted };
   if (!o.deleted) p.text = o.text;
-  else { p.text = ''; p.type = o.type === 'image' || o.type === 'audio' || o.type === 'gif' || o.type === 'sticker' ? 'text' : o.type; p.reactions = []; }
+  else { p.text = ''; p.type = ['image', 'audio', 'gif', 'sticker', 'poll', 'todo', 'expense', 'location'].includes(o.type) ? 'text' : o.type;
+    p.viewOnce = undefined; p.poll = undefined; p.todo = undefined; p.expense = undefined; p.location = undefined; p.reactions = []; }
   return p;
 }
 
 // What a reply shows of the original message
 function replySnapshot(orig) {
   if (!orig || orig.deleted) return undefined;
-  const labels = { image: '📷 Photo', gif: '🎞️ GIF', sticker: '✨ Sticker', audio: '🎤 Voice message' };
+  const labels = { image: '📷 Photo', gif: '🎞️ GIF', sticker: '✨ Sticker', audio: '🎤 Voice message', poll: '📊 Poll', todo: '✅ List', expense: '💸 Expense', location: '📍 Live location' };
+  if (isViewOnce(orig)) return { _id: orig._id, from: orig.from, type: orig.type, text: '🕶️ View-once photo' };
   return { _id: orig._id, from: orig.from, type: orig.type, text: (orig.text || labels[orig.type] || '').slice(0, 200) };
+}
+
+// Can I read this chat (a person or a group)? Returns { to } | { group } | { error }
+async function chatAccess(me, { to, group }) {
+  if (group) {
+    if (!mongoose.isValidObjectId(group)) return { error: 'Unknown group' };
+    return (await Group.exists({ _id: group, members: me })) ? { group: String(group) } : { error: "You're not in this group." };
+  }
+  if (!to || !mongoose.isValidObjectId(to) || !(await User.exists({ _id: to }))) return { error: 'Unknown user' };
+  return { to: String(to) };
+}
+
+// The latest text-like messages of a chat as plain lines for the AI ("Name: text"), oldest first
+async function chatLines(me, t, limit = 40) {
+  const filter = t.group ? { group: t.group } : { $or: [{ from: me, to: t.to }, { from: t.to, to: me }] };
+  const msgs = await Message.find({ ...filter, hiddenFor: { $ne: me }, deleted: { $ne: true }, removedByAdmin: { $ne: true }, type: { $nin: ['call', 'system', 'sticker'] } })
+    .sort({ createdAt: -1 }).limit(limit).lean();
+  msgs.reverse();
+  const ids = [...new Set(msgs.map((m) => String(m.from)))];
+  const names = new Map((await User.find({ _id: { $in: ids } }).select('name').lean()).map((u) => [String(u._id), u.name.split(' ')[0]]));
+  const lines = msgs.map((m) => {
+    const who = String(m.from) === String(me) ? 'Me' : names.get(String(m.from)) || 'Someone';
+    const body = isViewOnce(m) ? '[view-once photo]' : m.type === 'image' ? `[photo]${m.text ? ' ' + m.text : ''}` : m.type === 'audio' ? '[voice message]' : m.type === 'gif' ? '[GIF]'
+      : m.type === 'poll' || m.type === 'todo' || m.type === 'expense' ? `[${m.type}] ${m.text}` : m.type === 'location' ? '[live location]' : m.text;
+    return `${who}: ${String(body).replace(/\s+/g, ' ').slice(0, 300)}`;
+  });
+  return { lines, msgs };
 }
 
 const sameChat = (a, b) => (a.group || b.group ? sid(a.group) === sid(b.group) : [sid(a.from), sid(a.to)].sort().join() === [sid(b.from), sid(b.to)].sort().join());
 
-module.exports = { sid, groupRoom, roomsOf, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat };
+module.exports = { chatAccess, chatLines, isViewOnce, sid, groupRoom, roomsOf, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat };

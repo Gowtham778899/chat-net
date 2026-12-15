@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { api, API_BASE, getToken } from '../api';
+import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler } from '../api';
+import { UnlockDialog } from './VibePanels';
 import { makeId } from '../utils';
 import Sidebar from './Sidebar';
 import ChatWindow from './ChatWindow';
@@ -23,6 +24,14 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const [typing, setTyping] = useState({}); // chatId -> true (person) or userId of who's typing (group)
   const [lastSeen, setLastSeen] = useState({});
   const [jumpTo, setJumpTo] = useState(null); // message id to scroll to (from Starred)
+  const [unlockFor, setUnlockFor] = useState(null); // a locked chat waiting for its PIN: { chat, focusId }
+  const [catchUp, setCatchUp] = useState(null); // { chatId, unread } when you open a chat with lots of new messages
+  const [toastMsg, setToastMsg] = useState('');
+  const toastTimer = useRef(null);
+  const notify = useCallback((t) => { setToastMsg(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToastMsg(''), 4000); }, []);
+  const meRef = useRef(me);
+  meRef.current = me;
+  const lockedList = () => meRef.current.lockedChats || [];
 
   const peerRef = useRef(null);
   peerRef.current = peer;
@@ -31,6 +40,65 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const typingTimers = useRef({});
 
   const callApi = useCall(socket);
+
+  // ---------- Live location: while a share is active, send my position to the server ----------
+  const socketRef = useRef(null);
+  socketRef.current = socket;
+  const shares = useRef(new Map()); // messageId -> { watchId, expiresAt }
+  const stopShare = useCallback((id) => {
+    const s = shares.current.get(String(id));
+    if (!s) return;
+    navigator.geolocation?.clearWatch(s.watchId);
+    shares.current.delete(String(id));
+  }, []);
+  const startShare = useCallback((id, expiresAt) => {
+    id = String(id);
+    if (!navigator.geolocation || shares.current.has(id)) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (new Date(expiresAt) <= new Date()) return stopShare(id);
+        socketRef.current?.emit('location:update', { id, lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }, (r) => { if (r?.ended) stopShare(id); });
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }
+    );
+    shares.current.set(id, { watchId, expiresAt });
+  }, [stopShare]);
+  useEffect(() => () => { for (const id of [...shares.current.keys()]) stopShare(id); }, [stopShare]);
+  // Resume shares that are still running (after a refresh or reconnect)
+  useEffect(() => {
+    if (!socket) return;
+    api('/tools/location/active').then((d) => d.shares.forEach((x) => startShare(x._id, x.expiresAt))).catch(() => {});
+  }, [socket, startShare]);
+
+  // A person's mood / focus changed: update every place that shows them
+  const patchUser = useCallback((userId, patch) => {
+    const upd = (u) => (u._id === userId ? { ...u, ...patch } : u);
+    setConversations((cs) => cs.map((c) => ({ ...c, user: c.user.isGroup ? { ...c.user, members: c.user.members.map(upd) } : upd(c.user) })));
+    setPeer((p) => (p ? (p.isGroup ? { ...p, members: p.members.map(upd) } : upd(p)) : p));
+  }, []);
+
+  // ---------- Secret chats: lock again when you leave, or after the app was hidden for a minute ----------
+  const lastPeerRef = useRef(null);
+  useEffect(() => {
+    const prev = lastPeerRef.current;
+    lastPeerRef.current = peer;
+    if (prev && lockedList().includes(prev._id) && !(peer && lockedList().includes(peer._id))) setChatLock(null);
+  }, [peer?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 60000) {
+        const p = peerRef.current;
+        if (p && lockedList().includes(p._id)) { setPeer(null); setMessages([]); }
+        setChatLock(null);
+      }
+      hiddenAt = 0;
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   // ---------- Connect ----------
   useEffect(() => {
@@ -204,6 +272,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         return;
       }
       const { _id, to, from, group, ...rest } = p;
+      if (rest.location?.ended) stopShare(_id);
       const apply = (m) => (m && m._id === _id ? { ...m, ...rest } : m);
       setMessages((ms) => ms.map(apply));
       setConversations((cs) => cs.map((c) => (c.lastMessage?._id === _id ? { ...c, lastMessage: apply(c.lastMessage) } : c)));
@@ -228,17 +297,24 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       }
     };
 
+    const onSchedFailed = ({ error, to, group, text }) => {
+      const who = convRef.current.find((c) => c.user._id === (group || to))?.user.name;
+      notify(`⏰ Your scheduled message${who ? ` to ${who}` : ''} couldn’t be sent: ${error}${text ? ` (“${text}”)` : ''}`);
+    };
+    const onMood = ({ userId, mood }) => userId !== me._id && patchUser(userId, { mood: mood || undefined });
+    const onFocus = ({ userId, focusUntil }) => userId !== me._id && patchUser(userId, { focusUntil: focusUntil || undefined });
+
     const onSupport = () => setSupportKey((k) => k + 1);
     const onStatus = () => setStatusKey((k) => k + 1);
 
     const handlers = {
       'message:new': onNew, 'messages:delivered': onDelivered, 'messages:read': onRead, presence: onPresence, typing: onTyping,
       'conversation:read': onConvRead, 'message:patch': onPatch, 'message:removed': onRemoved, 'group:update': onGroup,
-      'group:removed': onGroupRemoved, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
+      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
     };
     Object.entries(handlers).forEach(([e, h]) => socket.on(e, h));
     return () => Object.entries(handlers).forEach(([e, h]) => socket.off(e, h));
-  }, [socket, me._id, markRead, bumpConversation]);
+  }, [socket, me._id, markRead, bumpConversation, patchUser, notify, stopShare]);
 
   // Mark as read when coming back to the tab
   useEffect(() => {
@@ -256,6 +332,10 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     async (chat, focusId) => {
       setJumpTo(focusId || null);
       if (peerRef.current?._id === chat._id) { if (focusId) setJumpTo(focusId); return; }
+      // Secret chats need the PIN first
+      if (lockedList().includes(chat._id) && !hasChatLock()) { setUnlockFor({ chat, focusId }); return; }
+      const unread = convRef.current.find((c) => c.user._id === chat._id)?.unread || 0;
+      setCatchUp(unread >= 10 ? { chatId: chat._id, unread } : null);
       setPeer(chat);
       if (!chat.isGroup) {
         // Get the latest online / last seen status (the list may be out of date)
@@ -287,6 +367,15 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     [markRead]
   );
 
+  // The server says a chat is locked again (token expired): ask for the PIN
+  useEffect(() => {
+    setLockedHandler(() => {
+      const p = peerRef.current;
+      if (p && lockedList().includes(p._id)) { setUnlockFor({ chat: p }); setPeer(null); setMessages([]); }
+    });
+    return () => setLockedHandler(null);
+  }, []);
+
   // ---------- Send ----------
   const target = (chat = peer) => (chat.isGroup ? { group: chat._id } : { to: chat._id });
 
@@ -312,12 +401,13 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     });
   };
 
-  const sendImage = async (file, caption) => {
+  const sendImage = async (file, caption, viewOnce) => {
     const form = new FormData();
     form.append('image', file);
     const t = target();
     form.append(t.group ? 'group' : 'to', peer._id);
     if (caption) form.append('caption', caption);
+    if (viewOnce) form.append('viewOnce', viewOnce);
     const { message } = await api('/messages/image', { method: 'POST', form });
     setMessages((ms) => (ms.some((m) => m._id === message._id) ? ms : [...ms, message]));
     bumpConversation(message);
@@ -387,6 +477,25 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     },
   };
 
+  // Poll / to-do / expense / live-location helpers
+  const addMessage = (message) => {
+    setMessages((ms) => (ms.some((m) => m._id === message._id) ? ms : [...ms, message]));
+    bumpConversation(message);
+  };
+  const toolCall = async (path, body) => {
+    try { return await api(path, { method: 'POST', body: body || {} }); }
+    catch (e) { alert(e.message); return null; }
+  };
+  const tools = {
+    added: (message) => { addMessage(message); if (message.type === 'location') startShare(message._id, message.location.expiresAt); },
+    vote: async (m, i) => { const d = await toolCall(`/tools/poll/${m._id}/vote`, { option: i }); if (d?.poll) patchLocal(m._id, { poll: d.poll }); },
+    toggle: async (m, i) => { const d = await toolCall(`/tools/todo/${m._id}/toggle`, { index: i }); if (d?.todo) patchLocal(m._id, { todo: d.todo }); },
+    addItem: async (m, text) => { const d = await toolCall(`/tools/todo/${m._id}/add`, { text }); if (d?.todo) patchLocal(m._id, { todo: d.todo }); },
+    settle: async (m, user) => { const d = await toolCall(`/tools/expense/${m._id}/settle`, { user }); if (d?.expense) patchLocal(m._id, { expense: d.expense }); },
+    stopLocation: async (m) => { const d = await toolCall(`/tools/location/${m._id}/stop`); stopShare(m._id); if (d?.location) patchLocal(m._id, { location: { ...m.location, ...d.location } }); },
+    markOpened: (m) => patchLocal(m._id, { viewOnce: { ...m.viewOnce, openedBy: [...new Set([...(m.viewOnce.openedBy || []), me._id])] } }),
+  };
+
   const sendTyping = (isTyping) => peer && socket?.emit('typing', { ...target(), isTyping });
 
   const peerWithSeen = peer && !peer.isGroup ? { ...peer, lastSeen: lastSeen[peer._id] !== undefined ? lastSeen[peer._id] : peer.lastSeen } : peer;
@@ -408,6 +517,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onUserUpdate={onUserUpdate}
         supportKey={supportKey}
         statusKey={statusKey}
+        onOpenLocked={(chat) => setUnlockFor({ chat })}
         getSocketId={() => socket?.id}
       />
       <ChatWindow
@@ -419,6 +529,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onlineMap={online}
         typing={peer ? typing[peer._id] || false : false}
         conversations={conversations}
+        notify={notify}
         jumpTo={jumpTo}
         onSend={sendText}
         onSendImage={sendImage}
@@ -428,6 +539,9 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onUserUpdate={onUserUpdate}
         onTyping={sendTyping}
         actions={actions}
+        tools={tools}
+        catchUp={catchUp && peer && catchUp.chatId === peer._id ? catchUp : null}
+        onDismissCatchUp={() => setCatchUp(null)}
         onOpenChat={openChat}
         onGroupUpdate={(g) => { setPeer(g); setConversations((cs) => cs.map((c) => (c.user._id === g._id ? { ...c, user: g } : c))); }}
         onLeftGroup={(id) => { setConversations((cs) => cs.filter((c) => c.user._id !== id)); setPeer(null); }}
@@ -436,6 +550,8 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         callBusy={!!callApi.call}
       />
       <CallScreen c={callApi} />
+      {unlockFor && <UnlockDialog chat={unlockFor.chat} onClose={() => setUnlockFor(null)} onUnlocked={(c) => { const f = unlockFor.focusId; setUnlockFor(null); openChat(c, f); }} />}
+      {toastMsg && <div className="app-toast" role="status" onClick={() => setToastMsg('')}>{toastMsg}</div>}
     </div>
   );
 }

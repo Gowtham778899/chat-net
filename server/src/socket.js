@@ -7,7 +7,9 @@ const { blockedBetween } = require('./blocking');
 const Group = require('./models/Group');
 const VoiceNote = require('./models/VoiceNote');
 const Photo = require('./models/Photo');
-const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat, sid } = require('./chat');
+const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat, sid, isViewOnce } = require('./chat');
+const { maybeAutoReply, focusBlocksCall } = require('./focus');
+const { endLocation, patchFor } = require('./liveLocation');
 const mongoose = require('mongoose');
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000; // edit within 15 minutes
@@ -129,7 +131,7 @@ module.exports = function setupSocket(io) {
         if (forwardOf) {
           // Forward: copy the content of a message I can see
           const orig = await getMsg(forwardOf);
-          if (!orig || orig.deleted || orig.removedByAdmin || ['call', 'system'].includes(orig.type) || !(await canSee(me, orig)))
+          if (!orig || orig.deleted || orig.removedByAdmin || isViewOnce(orig) || ['call', 'system', 'poll', 'todo', 'expense', 'location'].includes(orig.type) || !(await canSee(me, orig)))
             return ack({ error: 'This message can’t be forwarded' });
           Object.assign(data, { type: orig.type, text: orig.text, imageUrl: orig.imageUrl, audioUrl: orig.audioUrl, sticker: orig.sticker, media: orig.media, forwarded: true });
         } else if (type === 'gif') {
@@ -162,6 +164,7 @@ module.exports = function setupSocket(io) {
         }
         ack({ message: out });
         scanMessage(io, message); // safety checks (never blocks sending)
+        if (!target.group) maybeAutoReply(io, message); // Focus mode
       } catch (err) {
         console.error(err);
         ack({ error: 'Could not send' });
@@ -218,6 +221,8 @@ module.exports = function setupSocket(io) {
         if (Date.now() - new Date(m.createdAt) > DELETE_WINDOW_MS) return ack({ error: 'Messages older than 2 days can only be deleted for you.' });
         const voiceKey = m.audioUrl && !m.forwarded ? m.audioUrl.split('/').pop() : null;
         const photoUrl = m.type === 'image' && m.imageUrl?.startsWith('/api/media/photo/') ? m.imageUrl : null;
+        if (isViewOnce(m) && m.viewOnce.key) { Photo.deleteOne({ key: m.viewOnce.key }).catch(() => {}); m.viewOnce.key = undefined; m.viewOnce.expired = true; }
+        if (m.type === 'location') { m.location.ended = true; m.location.lat = undefined; m.location.lng = undefined; }
         m.deleted = true;
         m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.reactions = []; m.replyTo = undefined;
         await m.save();
@@ -237,6 +242,31 @@ module.exports = function setupSocket(io) {
         io.to(me).emit('message:patch', { _id: sid(m._id), starred: !!on });
         ack({ ok: true });
       } catch (err) { console.error(err); ack({ error: 'Could not star' }); }
+    });
+
+    // Live location: my phone sends new positions while I share
+    socket.on('location:update', async ({ id, lat, lng, accuracy } = {}, ack = () => {}) => {
+      try {
+        const m = await getMsg(id);
+        if (!m || m.type !== 'location' || String(m.from) !== me || m.deleted) return ack({ error: 'Not found' });
+        if (m.location.ended) return ack({ ended: true });
+        if (m.location.expiresAt <= new Date()) { await endLocation(io, m); return ack({ ended: true }); }
+        lat = Number(lat); lng = Number(lng);
+        if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return ack({ error: 'Bad position' });
+        if (m.location.updatedAt && Date.now() - new Date(m.location.updatedAt) < 1000) return ack({ ok: true }); // at most once a second
+        m.location.lat = lat; m.location.lng = lng; m.location.accuracy = Math.min(Number(accuracy) || 0, 100000); m.location.updatedAt = new Date();
+        await m.save();
+        emitTo(io, m, 'message:patch', patchFor(m));
+        ack({ ok: true });
+      } catch (err) { console.error(err); ack({ error: 'Could not update' }); }
+    });
+    socket.on('location:stop', async ({ id } = {}, ack = () => {}) => {
+      try {
+        const m = await getMsg(id);
+        if (!m || m.type !== 'location' || String(m.from) !== me) return ack({ error: 'Not found' });
+        await endLocation(io, m);
+        ack({ ok: true });
+      } catch (err) { console.error(err); ack({ error: 'Could not stop' }); }
     });
 
     socket.on('messages:read', async ({ from, group }) => {
@@ -277,6 +307,14 @@ module.exports = function setupSocket(io) {
       if (await blockedBetween(me, to)) return ack({ ok: false, reason: 'blocked' });
 
       const call = { id: callId, from: me, to, kind, startedAt: null, timer: null };
+
+      // The other person is in Focus mode and you're not on their list: it shows as a missed call for them
+      const focusUntil = await focusBlocksCall(to, me);
+      if (focusUntil) {
+        calls.set(callId, call);
+        finishCall(call, 'missed');
+        return ack({ ok: false, reason: 'focus', until: focusUntil });
+      }
 
       if (userCall.has(me)) return ack({ ok: false, reason: 'busy-self' });
       if (userCall.has(to)) {

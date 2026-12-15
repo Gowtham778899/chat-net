@@ -3,6 +3,8 @@ import Sticker from './Sticker';
 import VoicePlayer from './VoicePlayer';
 import { bigEmojiCount } from '../emojis';
 import { fileUrl } from '../api';
+import { ToolBody } from './Tools';
+import { ViewOnceBody } from './ViewOnce';
 import { callLabel, nameColor, timeOf } from '../utils';
 import { ArrowIcon, ChevronIcon, ForwardIcon, PhoneIcon, StarIcon, Ticks, VideoIcon } from './Icons';
 
@@ -56,7 +58,7 @@ export function Reactions({ m, myId, onOpen }) {
   );
 }
 
-export default function Bubble({ m, mine, me, peer, sender, showName, onImage, onMenu, onReactions, onQuote, q, flash }) {
+export default function Bubble({ m, mine, me, peer, people, sender, showName, onImage, onMenu, onReactions, onQuote, q, flash, tools, translation, onHideTranslation }) {
   const press = usePress((el) => onMenu(m, el));
   const isGroup = !!peer?.isGroup;
 
@@ -128,6 +130,25 @@ export default function Bubble({ m, mine, me, peer, sender, showName, onImage, o
   const fwd = m.forwarded && <div className="fwd-label"><ForwardIcon size={13} /> Forwarded</div>;
   const reactions = <Reactions m={m} myId={me._id} onOpen={onReactions} />;
 
+  // View-once photos and the chat tools (poll, to-do, expense, live location)
+  if (m.viewOnce || ['poll', 'todo', 'expense', 'location'].includes(m.type)) {
+    return (
+      <div className={rowCls} data-mid={m._id}>
+        <div className="msg-wrap" {...press}>
+          <div className="bubble tool-bubble">
+            {nameTag}{quote}
+            {m.viewOnce
+              ? <ViewOnceBody m={m} me={me} mine={mine} isGroup={isGroup} onOpen={tools.openOnce} />
+              : <ToolBody m={m} me={me} mine={mine} people={people} tools={tools} />}
+            {meta}
+          </div>
+          {menuBtn}
+          {reactions}
+        </div>
+      </div>
+    );
+  }
+
   // Stickers and GIFs float without a bubble, like WhatsApp
   if ((m.type === 'sticker' || m.type === 'gif') && !m.replyTo) {
     return (
@@ -188,7 +209,15 @@ export default function Bubble({ m, mine, me, peer, sender, showName, onImage, o
           {m.type === 'image' && <img src={fileUrl(m.imageUrl)} alt="Photo" loading="lazy" onClick={() => onImage(fileUrl(m.imageUrl))} />}
           {m.type === 'sticker' && <Sticker id={m.sticker} size={120} />}
           {m.type === 'gif' && <img src={m.imageUrl} alt="GIF" loading="lazy" />}
+          {m.auto && <div className="auto-label">🤖 Auto-reply</div>}
           {m.text && <span className="text"><Highlight text={m.text} q={q} /></span>}
+          {translation && (
+            <div className="translation">
+              <small>🌐 {translation.to}{translation.from && translation.from !== translation.to ? ` · from ${translation.from}` : ''}</small>
+              <span>{translation.text}</span>
+              <button type="button" onClick={(e) => { e.stopPropagation(); onHideTranslation(m._id); }}>Hide</button>
+            </div>
+          )}
           {meta}
         </div>
         {menuBtn}

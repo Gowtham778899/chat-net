@@ -14,6 +14,7 @@ const flagSchema = new mongoose.Schema(
     status: { type: String, enum: ['open', 'reviewed', 'dismissed'], default: 'open', index: true },
     handledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
     note: { type: String, maxlength: 500 },
+    aiScan: mongoose.Schema.Types.Mixed, // last AI safety scan (a recommendation only)
   },
   { timestamps: true }
 );

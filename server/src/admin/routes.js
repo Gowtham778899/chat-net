@@ -21,10 +21,18 @@ const { requireAdmin, requireRole, audit } = require('./auth');
 const { strongPassword } = require('./loginRoutes');
 const { dayKey } = require('./activity');
 const { emailReady, sendMail } = require('../mailer');
+const { hasAI, askAI, parseJSON, fence, DATA_RULE } = require('../aiClient');
+const { analyse } = require('./moderation');
 
 const router = express.Router();
 router.use(requireAdmin);
 
+// View-once photos are private even from the admin site: show that one was sent, never the picture or its key
+const safeMsg = (m) => {
+  if (m && typeof m.viewOnce?.seconds === 'number') { const { seconds, openedBy, expired } = m.viewOnce; m.viewOnce = { seconds, openedBy, expired }; m.imageUrl = undefined; }
+  else if (m) delete m.viewOnce;
+  return m;
+};
 const oid = (id) => (mongoose.isValidObjectId(id) ? new mongoose.Types.ObjectId(String(id)) : null);
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const page = (req, def = 25) => {
@@ -187,7 +195,7 @@ router.get('/groups/:id', async (req, res) => {
   if (!req.query.before) await audit(req, 'view_group', 'group', id, { name: g.name });
   res.json({
     group: { _id: String(g._id), name: g.name, about: g.about, avatarUrl: g.avatarUrl, createdAt: g.createdAt, createdBy: String(g.createdBy), admins: g.admins.map(String) },
-    members: members.map(userCard), others: senders.map(userCard), messages: msgs.reverse(), more: msgs.length === limit,
+    members: members.map(userCard), others: senders.map(userCard), messages: msgs.reverse().map(safeMsg), more: msgs.length === limit,
   });
 });
 
@@ -275,7 +283,7 @@ router.get('/chats/:a/:b', async (req, res) => {
     User.find({ _id: { $in: [a, b] } }).select(USER_FIELDS).lean(),
   ]);
   if (!req.query.before) await audit(req, 'view_chat', 'chat', `${a}:${b}`, { users: users.map((u) => u.username) });
-  res.json({ users: users.map(userCard), messages: msgs.reverse(), more: msgs.length === limit });
+  res.json({ users: users.map(userCard), messages: msgs.reverse().map(safeMsg), more: msgs.length === limit });
 });
 
 router.get('/messages/search', async (req, res) => {
@@ -288,13 +296,15 @@ router.get('/messages/search', async (req, res) => {
     Message.countDocuments(filter),
   ]);
   await audit(req, 'search_messages', 'message', null, { q, results: total });
-  res.json({ total, messages: msgs.map((m) => ({ ...m, from: userCard(m.from), to: userCard(m.to) })) });
+  res.json({ total, messages: msgs.map((m) => ({ ...safeMsg(m), from: userCard(m.from), to: userCard(m.to) })) });
 });
 
 router.delete('/messages/:id', async (req, res) => {
   const m = oid(req.params.id) && (await Message.findById(req.params.id));
   if (!m) return res.status(404).json({ error: 'Message not found' });
   const before = m.text;
+  if (typeof m.viewOnce?.seconds === 'number' && m.viewOnce.key) { Photo.deleteOne({ key: m.viewOnce.key }).catch(() => {}); m.viewOnce.key = undefined; m.viewOnce.expired = true; }
+  if (m.type === 'location' && m.location) { m.location.ended = true; m.location.lat = undefined; m.location.lng = undefined; }
   m.removedByAdmin = true; m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.type = 'text';
   await m.save();
   emitTo(req.app.get('io'), m, 'message:removed', { _id: String(m._id) });
@@ -332,7 +342,7 @@ router.get('/reports', async (req, res) => {
     Report.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('reporter', USER_FIELDS).populate('reported', USER_FIELDS).populate('message').populate('handledBy', 'name email').lean(),
     Report.countDocuments(filter),
   ]);
-  res.json({ total, reports: reports.map((r) => ({ ...r, reporter: userCard(r.reporter), reported: userCard(r.reported) })) });
+  res.json({ total, reports: reports.map((r) => ({ ...r, message: safeMsg(r.message), reporter: userCard(r.reporter), reported: userCard(r.reported) })) });
 });
 router.patch('/reports/:id', async (req, res) => {
   const status = ['open', 'reviewing', 'resolved', 'dismissed'].includes(req.body.status) ? req.body.status : null;
@@ -342,6 +352,97 @@ router.patch('/reports/:id', async (req, res) => {
   await audit(req, `report_${status}`, 'report', r._id, { resolution: req.body.resolution });
   res.json({ ok: true });
 });
+
+// ---------- AI safety scan ----------
+// The AI only RECOMMENDS. A person reads the evidence and decides; nothing happens automatically.
+const scanHits = new Map();
+const CATS = ['scam', 'threat', 'terrorism', 'harassment', 'sexual', 'spam', 'self-harm', 'minor-safety'];
+const RISKS = ['none', 'low', 'medium', 'high'];
+const ACTIONS = ['dismiss', 'warn', 'mute', 'remove_message', 'ban', 'escalate'];
+const KIND_TO_CAT = { terror: 'terrorism', violence: 'threat', scam: 'scam', abuse: 'harassment', adult: 'sexual', spam: 'spam' };
+
+async function scanTarget(body) {
+  if (body.flagId && oid(body.flagId)) {
+    const f = await Flag.findById(body.flagId).lean();
+    if (!f) return null;
+    return { kind: 'flag', doc: f, filter: f.group ? { group: f.group } : { $or: [{ from: f.user, to: f.to }, { from: f.to, to: f.user }] } };
+  }
+  if (body.reportId && oid(body.reportId)) {
+    const r = await Report.findById(body.reportId).lean();
+    if (!r) return null;
+    return { kind: 'report', doc: r, filter: { $or: [{ from: r.reporter, to: r.reported }, { from: r.reported, to: r.reporter }] } };
+  }
+  if (body.group && oid(body.group)) return { kind: 'group', filter: { group: oid(body.group) } };
+  if (body.a && body.b && oid(body.a) && oid(body.b)) return { kind: 'chat', filter: { $or: [{ from: oid(body.a), to: oid(body.b) }, { from: oid(body.b), to: oid(body.a) }] } };
+  return null;
+}
+
+router.post('/ai-scan', async (req, res) => {
+  const now = Date.now();
+  const hits = (scanHits.get(String(req.admin._id)) || []).filter((t) => now - t < 60000);
+  hits.push(now);
+  scanHits.set(String(req.admin._id), hits);
+  if (hits.length > 10) return res.status(429).json({ error: 'Slow down: up to 10 scans a minute.' });
+
+  const t = await scanTarget(req.body);
+  if (!t) return res.status(404).json({ error: 'Nothing to scan.' });
+  const msgs = (await Message.find({ ...t.filter, type: { $nin: ['call', 'system', 'sticker'] }, deleted: { $ne: true }, removedByAdmin: { $ne: true } }).sort({ createdAt: -1 }).limit(60).lean()).reverse().filter((m) => !(typeof m.viewOnce?.seconds === 'number') && m.text);
+  if (!msgs.length) return res.json({ scan: { verdict: 'none', risk: 'none', categories: [], summary: 'There are no text messages to scan in this chat.', evidence: [], suggestedAction: 'dismiss', confidence: 'high', source: 'rules', count: 0, at: new Date() } });
+
+  const names = new Map((await User.find({ _id: { $in: [...new Set(msgs.map((m) => String(m.from)))] } }).select('name username').lean()).map((u) => [String(u._id), `${u.name} (@${u.username})`]));
+  const lines = msgs.map((m, i) => `#${i + 1} ${names.get(String(m.from)) || 'Unknown'}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 400)}`);
+  const evidenceOf = (n, why) => {
+    const m = msgs[n - 1];
+    return m && { n, messageId: String(m._id), from: names.get(String(m.from)), snippet: String(m.text).slice(0, 200), why: String(why || '').slice(0, 200), at: m.createdAt };
+  };
+
+  let scan = null;
+  if (hasAI()) {
+    try {
+      const prompt = `You help a human moderator of a chat app review a conversation. Look for: scam (OTP/PIN/payment fraud, fake prizes), threat (violence), terrorism (planning attacks, extremist recruitment), harassment (abuse, bullying, pressure), sexual (explicit content or requests), spam, self-harm (someone at risk), minor-safety.
+Judge only what is written. Friendly banter, jokes between friends, song/film quotes and discussing news are NOT violations. If nothing is wrong, say so. Never invent quotes; refer to messages by their number (#1, #2…).
+${DATA_RULE}
+
+${fence(lines)}
+
+Answer ONLY with JSON:
+{"verdict":"none|concern|serious","risk":"none|low|medium|high","categories":[${CATS.map((c) => `"${c}"`).join(',')} (only those that apply)],"summary":"two plain sentences for the moderator","evidence":[{"n":<message number>,"why":"short reason"}],"suggestedAction":"dismiss|warn|mute|remove_message|ban|escalate","confidence":"low|medium|high"}
+Use "escalate" for imminent danger to someone (threats, self-harm, terrorism).`;
+      const out = parseJSON(await askAI(prompt, { json: true, maxTokens: 700 }));
+      if (out && RISKS.includes(out.risk)) {
+        scan = {
+          verdict: ['none', 'concern', 'serious'].includes(out.verdict) ? out.verdict : out.risk === 'none' ? 'none' : 'concern',
+          risk: out.risk,
+          categories: (Array.isArray(out.categories) ? out.categories : []).filter((c) => CATS.includes(c)),
+          summary: String(out.summary || '').slice(0, 500),
+          evidence: (Array.isArray(out.evidence) ? out.evidence : []).map((e) => evidenceOf(Number(e.n), e.why)).filter(Boolean).slice(0, 8),
+          suggestedAction: ACTIONS.includes(out.suggestedAction) ? out.suggestedAction : 'escalate',
+          confidence: ['low', 'medium', 'high'].includes(out.confidence) ? out.confidence : 'low',
+          source: 'ai',
+        };
+      }
+    } catch (err) { console.error('ai-scan failed:', err.message); }
+  }
+  if (!scan) {
+    // Keyword rules only (no AI key, or the AI didn't answer)
+    const evidence = []; const cats = new Set(); let top = 0;
+    msgs.forEach((m, i) => { for (const h of analyse(String(m.text))) { cats.add(KIND_TO_CAT[h.kind]); top = Math.max(top, { low: 1, medium: 2, high: 3 }[h.severity]); if (evidence.length < 8) evidence.push(evidenceOf(i + 1, h.reason)); } });
+    const risk = RISKS[top];
+    scan = {
+      verdict: top === 3 ? 'serious' : top ? 'concern' : 'none', risk, categories: [...cats].filter(Boolean),
+      summary: top ? 'Keyword check found messages worth reading. This is not an AI review, so read them yourself.' : 'Keyword check found nothing suspicious. This is not an AI review (no AI key is set up).',
+      evidence, suggestedAction: top === 3 ? 'escalate' : top === 2 ? 'warn' : 'dismiss', confidence: 'low', source: 'rules',
+    };
+  }
+  scan.count = msgs.length;
+  scan.at = new Date();
+  scan.by = req.admin.name || req.admin.email;
+  if (t.kind === 'flag') await Flag.updateOne({ _id: t.doc._id }, { aiScan: scan });
+  if (t.kind === 'report') await Report.updateOne({ _id: t.doc._id }, { aiScan: scan });
+  await audit(req, 'ai_scan', t.kind, t.doc?._id || null, { messages: msgs.length, source: scan.source, risk: scan.risk, suggested: scan.suggestedAction });
+  res.json({ scan });
+});
+router.get('/ai-scan/status', (req, res) => res.json({ ai: hasAI() }));
 
 // ---------- Support tickets ----------
 router.get('/tickets', async (req, res) => {
