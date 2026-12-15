@@ -1543,3 +1543,113 @@ ul.catchup { margin: 6px 0; padding-left: 20px; display: grid; gap: 8px; font-si
 .btn-primary.small { padding: 8px 14px; width: auto; }
 .pin-input { letter-spacing: .5em; text-align: center; font-size: 20px; }
 .acc-ok { color: #8be0a8; font-size: 13.5px; }
+
+/* ===================================================================
+   GLASS EVERYWHERE — one frosted-glass look for every surface
+   (menus, dialogs, sheets, side panels, toasts, viewers, new features)
+   =================================================================== */
+:root {
+  --gl-float: linear-gradient(150deg, rgba(122, 112, 186, .50), rgba(62, 56, 104, .55));
+  --gl-line: rgba(255, 255, 255, .22);
+  --gl-shine: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .04);
+  --gl-shadow: 0 24px 60px rgba(14, 10, 32, .5);
+  --gl-blur: blur(28px) saturate(185%);
+  --gl-soft: rgba(255, 255, 255, .08);
+}
+
+/* Brighter light behind the glass, so the frost has something to blur */
+body::before { opacity: .85; }
+body::after { opacity: .8; }
+#root::before { opacity: 1; }
+
+/* Floating surfaces: menus, pickers, panels, toasts */
+.chat-menu, .attach-menu, .msg-menu, .avatar-menu, .media-picker, .ai-panel, .app-toast, .story-sheet {
+  background: var(--gl-float) !important;
+  border: 1px solid var(--gl-line) !important;
+  box-shadow: var(--gl-shadow), var(--gl-shine) !important;
+  backdrop-filter: var(--gl-blur) !important; -webkit-backdrop-filter: var(--gl-blur) !important;
+}
+.chat-menu, .attach-menu, .avatar-menu { border-radius: 20px; padding: 8px; }
+.attach-menu { min-width: 220px; }
+.attach-menu button, .chat-menu button { white-space: nowrap; border-radius: 12px; }
+.attach-menu button:hover, .chat-menu button:hover, .avatar-menu button:hover, .msg-menu button:hover { background: rgba(255, 255, 255, .14) !important; }
+.react-bar { border-bottom-color: var(--gl-line); }
+.app-toast { border-radius: 18px; }
+
+/* Dialogs: a light tint over the app, a clear frosted card on top */
+.modal-back { background: rgba(18, 14, 38, .28) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.modal-card {
+  background: var(--gl-float) !important;
+  border: 1px solid var(--gl-line) !important;
+  box-shadow: 0 30px 80px rgba(14, 10, 32, .55), var(--gl-shine) !important;
+  backdrop-filter: blur(34px) saturate(190%) !important; -webkit-backdrop-filter: blur(34px) saturate(190%) !important;
+}
+.modal-card input:not([type=checkbox]), .modal-card select, .modal-card textarea {
+  background: rgba(255, 255, 255, .1) !important; border: 1px solid var(--gl-line) !important; box-shadow: var(--gl-shine);
+}
+.modal-card input::placeholder, .modal-card textarea::placeholder { color: rgba(255, 255, 255, .55); }
+
+/* Panels that slide over the chat (Group info): frosted layer behind the content.
+   (A blur on the panel itself would trap its pop-ups, so it sits on ::after.) */
+.group-info { background: transparent !important; isolation: isolate; }
+.group-info::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(170deg, rgba(92, 84, 150, .42), rgba(46, 41, 80, .55));
+  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border-left: 1px solid var(--gl-line);
+}
+.group-info .panel-header { background: rgba(255, 255, 255, .06) !important; }
+
+/* Full-screen photo viewer */
+.viewer { background: rgba(26, 22, 48, .55) !important; backdrop-filter: blur(26px) saturate(160%); -webkit-backdrop-filter: blur(26px) saturate(160%); }
+
+/* Cards and rows in settings / profile / support / status / calls */
+.acc-card, .gi-member-menu, .support-msg, .concern-hero, .sched-item, .bal-row, .split-row, .mood-grid button, .ai-reply, .catchup-bar, .focus-banner {
+  background: var(--gl-soft) !important;
+  border: 1px solid var(--gl-line) !important;
+  box-shadow: 0 8px 22px rgba(14, 10, 32, .18), var(--gl-shine) !important;
+}
+.split-row.on, .mood-grid button.on { background: rgba(240, 195, 142, .22) !important; border-color: rgba(240, 195, 142, .6) !important; }
+.bal-row.owe { background: rgba(255, 120, 100, .18) !important; } .bal-row.owed { background: rgba(120, 220, 150, .16) !important; }
+.catchup-bar, .focus-banner { border-radius: 16px; margin: 8px 12px 0; width: auto; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.acc-menu-row:hover { background: rgba(255, 255, 255, .08); }
+.chip-row button, .ideas-row button { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: var(--gl-shine); }
+.chip-row button.on { background-image: linear-gradient(135deg, rgba(243,205,159,.98), rgba(241,170,155,.9)); border-color: rgba(255,255,255,.4); }
+
+/* Reply / edit bar, reaction pills */
+.reply-bar {
+  background: rgba(255, 255, 255, .09) !important; border: 1px solid var(--gl-line) !important;
+  box-shadow: var(--gl-shine) !important; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+}
+.reactions { background: rgba(70, 63, 115, .62) !important; border: 1px solid var(--gl-line) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 4px 12px rgba(14,10,32,.3), var(--gl-shine); }
+
+/* Inside the new feature bubbles: glass chips instead of flat dark boxes */
+.poll-opt, .vo-body, .todo-add input, .translation {
+  background: rgba(255, 255, 255, .14) !important; border: 1px solid rgba(255, 255, 255, .25); box-shadow: var(--gl-shine);
+}
+.msg-row.mine .poll-opt, .msg-row.mine .vo-body, .msg-row.mine .todo-add input, .msg-row.mine .translation { background: rgba(255, 255, 255, .32) !important; border-color: rgba(255, 255, 255, .5); }
+.exp-row button { background: rgba(255, 255, 255, .3) !important; border: 1px solid rgba(255, 255, 255, .45); }
+.loc-map { border: 1px solid var(--gl-line); }
+
+/* Typing bubble and pills match the message glass */
+.typing-bubble { background: rgba(255, 255, 255, .12) !important; border: 1px solid var(--gl-line); }
+
+/* Phones: lighter blur for speed, a bit more tint so text stays readable */
+@media (max-width: 768px) {
+  .modal-card, .chat-menu, .attach-menu, .msg-menu { backdrop-filter: blur(22px) saturate(170%) !important; -webkit-backdrop-filter: blur(22px) saturate(170%) !important; }
+  .modal-card { background: linear-gradient(150deg, rgba(110, 100, 170, .62), rgba(58, 52, 98, .68)) !important; }
+}
+/* If a browser can't blur, fall back to solid-enough glass so text is readable */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .chat-menu, .attach-menu, .msg-menu, .avatar-menu, .media-picker, .ai-panel, .app-toast, .modal-card, .story-sheet { background: rgba(62, 56, 104, .96) !important; }
+  .group-info::after { background: #342f56; }
+}
+/* Surfaces that sit inside an already-blurred bar can't blur again, so give them thicker frost */
+.chat-menu, .attach-menu, .avatar-menu, .ai-panel, .media-picker {
+  background: linear-gradient(150deg, rgba(112, 102, 172, .88), rgba(60, 54, 102, .92)) !important;
+}
+.group-info::after { background: linear-gradient(170deg, rgba(78, 71, 128, .9), rgba(44, 39, 76, .94)); }
+/* Menus that live inside a blurred bar: no second blur (Chrome draws them under the messages otherwise) */
+.chat-menu, .attach-menu, .avatar-menu { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.chat-menu, .attach-menu, .avatar-menu, .ai-panel, .media-picker { background: linear-gradient(150deg, rgba(108, 98, 166, .95), rgba(58, 52, 98, .97)) !important; }
+.chat-menu, .attach-menu, .avatar-menu { background: linear-gradient(150deg, rgb(104, 94, 160), rgb(62, 56, 104)) !important; }
