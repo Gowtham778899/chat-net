@@ -1653,3 +1653,7 @@ body::after { opacity: .8; }
 .chat-menu, .attach-menu, .avatar-menu { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .chat-menu, .attach-menu, .avatar-menu, .ai-panel, .media-picker { background: linear-gradient(150deg, rgba(108, 98, 166, .95), rgba(58, 52, 98, .97)) !important; }
 .chat-menu, .attach-menu, .avatar-menu { background: linear-gradient(150deg, rgb(104, 94, 160), rgb(62, 56, 104)) !important; }
+/* Password checklist */
+.pw-rules { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; font-weight: 500; }
+.pw-rules i { font-style: normal; color: rgba(255, 255, 255, .6); transition: color .15s; }
+.pw-rules i.ok { color: #8be0a8; }

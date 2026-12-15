@@ -86,7 +86,7 @@ Every requirement below is shipped unless marked *Planned*.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| AUTH-1 | Users sign up with name, username, email and password. Passwords need at least 6 characters and are stored only as bcrypt hashes. *(Planned: require letters + numbers, like admin passwords.)* | P0 |
+| AUTH-1 | Users sign up with name, username, email and password. Passwords need **8+ characters with at least one letter and one number**, can't be a very common password or contain the username/email, and are stored only as bcrypt hashes. The same rule applies to sign-up, password reset and password change, with a live checklist under the box. Existing passwords keep working until changed. | P0 |
 | AUTH-2 | Sign-up is confirmed with a **6-digit email code** (OTP). Codes expire, allow up to 5 tries, and at most 5 codes can be sent per sign-up. If email isn't configured, sign-up skips the code. | P0 |
 | AUTH-3 | Log in with username **or** email plus password. A **captcha** is required on log in, sign up and password reset. | P0 |
 | AUTH-4 | Too many failed log-ins from one network are blocked for 15 minutes. | P0 |

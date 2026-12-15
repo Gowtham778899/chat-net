@@ -7,6 +7,7 @@ import OtpInput from './OtpInput';
 import GuestConcern from './GuestConcern';
 import { BackIcon } from './Icons';
 import { api, setToken } from '../api';
+import PasswordRules from './PasswordRules';
 
 // Screens: login · register · verify (sign-up code) · forgot (ask for code) · reset (code + new password)
 export default function AuthPage({ onAuth }) {
@@ -207,7 +208,8 @@ export default function AuthPage({ onAuth }) {
                   <button type="button" className="link-btn" onClick={() => { setIdentifier(form.username); go('forgot'); }}>Forgot password?</button>
                 )}
               </span>
-              <input type="password" value={form.password} onChange={set('password')} placeholder={isRegister ? 'At least 6 characters' : 'Your password'} autoComplete={isRegister ? 'new-password' : 'current-password'} required />
+              <input type="password" value={form.password} onChange={set('password')} placeholder={isRegister ? '8+ characters, a letter and a number' : 'Your password'} autoComplete={isRegister ? 'new-password' : 'current-password'} required />
+              {isRegister && <PasswordRules value={form.password} />}
             </label>
             {isRegister && (
               <label>
@@ -269,7 +271,8 @@ export default function AuthPage({ onAuth }) {
             <OtpInput value={code} onChange={setCode} disabled={busy} />
             <label>
               New password
-              <input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="At least 6 characters" autoComplete="new-password" required minLength={6} />
+              <input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="8+ characters, a letter and a number" autoComplete="new-password" required minLength={8} />
+              <PasswordRules value={newPass} />
             </label>
             <label>
               Confirm new password

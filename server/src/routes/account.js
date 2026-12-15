@@ -1,3 +1,4 @@
+const { passwordProblem } = require('../passwordRule');
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -87,7 +88,8 @@ router.post('/password', async (req, res) => {
   const next = String(req.body.next || '');
   if (user.passwordHash && !(await bcrypt.compare(String(req.body.current || ''), user.passwordHash)))
     return res.status(400).json({ error: 'Your current password is wrong.' });
-  if (next.length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters.' });
+  const weak = passwordProblem(next, user);
+  if (weak) return res.status(400).json({ error: weak.replace(/^Password/, 'New password') });
   user.passwordHash = await bcrypt.hash(next, 10);
   user.tokenVersion = (user.tokenVersion || 0) + 1; // log out other devices
   await user.save();
