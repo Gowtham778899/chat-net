@@ -4,6 +4,8 @@ A real-time **1-on-1 messaging web app** with **voice and video calls**, in the 
 
 **Stack:** React (Vite) · Node.js + Express · Socket.io · WebRTC · MongoDB (Mongoose) · JWT auth
 
+📄 **Product requirements (PRD):** [docs/PRD.md](docs/PRD.md)
+
 ## Features
 
 - **Login and sign-up** with a username and password (passwords hashed with bcrypt, JWT sessions)
