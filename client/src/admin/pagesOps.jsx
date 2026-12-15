@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { adminApi, fmtAgo, fmtDate } from './adminApi';
 import { useLoad } from './pagesMain';
 import { Badge, Empty, KIND_TONE, Pager, SEV_TONE, STATUS_TONE, UserChip } from './ui';
@@ -211,6 +212,10 @@ export function Admins({ me, toast }) {
     catch (er) { toast(er.message, 'error'); }
   };
   const patch = async (a, body) => { try { await adminApi(`/admins/${a._id}`, { method: 'PATCH', body }); toast('Updated'); reload(); } catch (e) { toast(e.message, 'error'); } };
+  const resetFaceId = async (a) => {
+    if (!confirm(`Remove all Face ID devices of ${a.name}? (e.g. a lost phone) They can add them again after logging in with password + email code.`)) return;
+    try { await adminApi(`/admins/${a._id}/passkeys`, { method: 'DELETE' }); toast('Face ID reset'); reload(); } catch (e) { toast(e.message, 'error'); }
+  };
   const kick = async (a) => { try { await adminApi(`/admins/${a._id}/logout`, { method: 'POST' }); toast('Logged out everywhere'); } catch (e) { toast(e.message, 'error'); } };
   return (
     <div className="adm-page">
@@ -218,14 +223,15 @@ export function Admins({ me, toast }) {
       <div className="adm-card adm-table-wrap">
         <h3>Admin team</h3>
         <table className="adm-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Face ID</th><th>Last login</th><th /></tr></thead>
           <tbody>{data?.admins.map((a) => (
             <tr key={a._id}>
               <td>{a.name} {a._id === me._id && <Badge tone="blue">you</Badge>}</td><td>{a.email}</td>
               <td>{me.role === 'owner' && a._id !== me._id ? <select value={a.role} onChange={(e) => patch(a, { role: e.target.value })}><option>owner</option><option>admin</option><option>moderator</option></select> : a.role}</td>
               <td>{a.active ? <Badge tone="green">active</Badge> : <Badge tone="red">disabled</Badge>} {a.mustChangePassword && <Badge tone="orange">temp password</Badge>}</td>
+              <td>{a.faceIdDevices ? <Badge tone="green">{a.faceIdDevices} device{a.faceIdDevices > 1 ? 's' : ''}</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{fmtDate(a.lastLoginAt)}<br /><small className="adm-muted">{a.lastLoginIp}</small></td>
-              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button></div>}</td>
+              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}</div>}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -248,6 +254,49 @@ export function Admins({ me, toast }) {
 }
 
 // ---------------- My account ----------------
+// Face ID / fingerprint for admin login
+function FaceIdCard({ toast }) {
+  const { data, reload } = useLoad(() => adminApi('/auth/passkeys'), []);
+  const [busy, setBusy] = useState(false);
+  const supported = browserSupportsWebAuthn();
+  const add = async () => {
+    setBusy(true);
+    try {
+      const { options, challengeId } = await adminApi('/auth/passkeys/options', { method: 'POST' });
+      const response = await startRegistration({ optionsJSON: options });
+      await adminApi('/auth/passkeys/verify', { method: 'POST', body: { challengeId, response } });
+      toast('Face ID added. Next time, tap “Log in with Face ID”.');
+      reload();
+    } catch (e) {
+      toast(e.name === 'NotAllowedError' ? 'Cancelled — Face ID was not added.' : e.name === 'InvalidStateError' ? 'This device is already added.' : e.message, 'error');
+    } finally { setBusy(false); }
+  };
+  const remove = async (p) => {
+    if (!confirm(`Remove Face ID for “${p.deviceName}”? You'll need your password + email code on that device.`)) return;
+    try { await adminApi(`/auth/passkeys/${p._id}`, { method: 'DELETE' }); toast('Face ID removed'); reload(); } catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <div className="adm-card">
+      <h3>🔐 Face ID login</h3>
+      <p className="adm-muted">Log in to the admin panel with Face ID, Touch ID, your fingerprint or Windows Hello — no password or email code needed. Only works on this website, and your face/fingerprint never leaves your device.</p>
+      {supported ? <button className="adm-btn" onClick={add} disabled={busy}>{busy ? 'Waiting for your device…' : '+ Add Face ID on this device'}</button>
+        : <p className="adm-warn">This browser doesn't support Face ID. Try Safari on iPhone or Chrome.</p>}
+      {data?.passkeys?.length > 0 && (
+        <table className="adm-table adm-faceid-table">
+          <thead><tr><th>Device</th><th>Added</th><th>Last used</th><th /></tr></thead>
+          <tbody>{data.passkeys.map((p) => (
+            <tr key={p._id}>
+              <td>{/iPhone|iPad|Android/.test(p.deviceName) ? '📱' : '💻'} {p.deviceName}{p.backedUp && <> <Badge tone="blue">synced</Badge></>}</td>
+              <td>{fmtDate(p.createdAt)}</td><td>{p.lastUsedAt ? fmtAgo(p.lastUsedAt) : 'never'}</td>
+              <td><button className="adm-btn ghost small" onClick={() => remove(p)}>Remove</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export function Account({ me, toast, onToken, onLogout }) {
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
@@ -272,6 +321,7 @@ export function Account({ me, toast, onToken, onLogout }) {
         </div>
         <button className="adm-btn">Change password</button>
       </form>
+      <FaceIdCard toast={toast} />
       <div className="adm-card"><h3>Security</h3><p className="adm-muted">Sessions last 2 hours, end when you close the tab, and log out after 30 minutes without activity.</p><button className="adm-btn ghost" onClick={all}>Log out of all devices</button></div>
     </div>
   );

@@ -2,8 +2,9 @@ import { useRef, useState } from 'react';
 import Captcha from '../components/Captcha';
 import OtpInput from '../components/OtpInput';
 import { adminApi } from './adminApi';
+import { startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 
-// Step 1: email + password + captcha. Step 2: 6-digit code from email.
+// Log in with Face ID, or: step 1 email + password + captcha, step 2 6-digit code from email.
 export default function AdminLogin({ onDone }) {
   const [step, setStep] = useState('password');
   const [email, setEmail] = useState('');
@@ -48,6 +49,17 @@ export default function AdminLogin({ onDone }) {
     } finally { setBusy(false); }
   }
 
+  async function faceId() {
+    setBusy(true); setError('');
+    try {
+      const { options, challengeId } = await adminApi('/auth/passkey/options', { method: 'POST' });
+      const response = await startAuthentication({ optionsJSON: options });
+      handle(await adminApi('/auth/passkey/verify', { method: 'POST', body: { challengeId, response } }));
+    } catch (err) {
+      setError(err.name === 'NotAllowedError' ? 'Face ID was cancelled. Try again or use your password.' : err.message);
+    } finally { setBusy(false); }
+  }
+
   async function resend() {
     setError('');
     try { await adminApi('/auth/login/resend', { method: 'POST', body: { ticket, otpId } }); setError('A new code was sent.'); }
@@ -70,6 +82,18 @@ export default function AdminLogin({ onDone }) {
             <Captcha ref={captchaRef} value={captcha} onChange={setCaptcha} onId={setCaptchaId} />
             {error && <div className="auth-error">{error}</div>}
             <button className="btn-primary" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
+            {browserSupportsWebAuthn() && (
+              <>
+                <div className="adm-or"><span>or</span></div>
+                <button type="button" className="faceid-btn adm-faceid" onClick={faceId} disabled={busy}>
+                  <span className="faceid-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0" /></svg>
+                  </span>
+                  Log in with Face ID / fingerprint
+                </button>
+                <p className="adm-faceid-hint">First time? Log in with your password, then add Face ID in <b>My account</b>.</p>
+              </>
+            )}
           </form>
         )}
 

@@ -11,9 +11,9 @@ const Flag = require('../models/Flag');
 const Activity = require('../models/Activity');
 const VoiceNote = require('../models/VoiceNote');
 const Otp = require('../models/Otp');
-const Passkey = require('../models/Passkey');
 const Photo = require('../models/Photo');
 const Group = require('../models/Group');
+const AdminPasskey = require('../models/AdminPasskey');
 const Status = require('../models/Status');
 const { groupRoom, emitTo, patchOf } = require('../chat');
 const { isOnline, listOnline, connectedCount } = require('../presence');
@@ -254,7 +254,6 @@ router.delete('/users/:id', requireRole('admin'), async (req, res) => {
     Activity.deleteMany({ user: u._id }),
     Ticket.deleteMany({ user: u._id }),
     Otp.deleteMany({ email: u.email }).catch(() => {}),
-    Passkey.deleteMany({ user: u._id }),
     Photo.deleteMany({ owner: u._id }),
     Status.deleteMany({ user: u._id }),
     Group.updateMany({ members: u._id }, { $pull: { members: u._id, admins: u._id } }),
@@ -422,7 +421,17 @@ router.get('/audit', async (req, res) => {
 
 // ---------- Admin team (owner manages) ----------
 router.get('/admins', requireRole('admin'), async (req, res) => {
-  res.json({ admins: (await Admin.find().sort({ createdAt: 1 })).map((a) => a.toPublic()) });
+  const admins = await Admin.find().sort({ createdAt: 1 });
+  const keys = await AdminPasskey.find({ admin: { $in: admins.map((a) => a._id) } }).select('admin').lean();
+  res.json({ admins: admins.map((a) => ({ ...a.toPublic(), faceIdDevices: keys.filter((k) => String(k.admin) === String(a._id)).length })) });
+});
+// Owner: remove all Face ID devices of an admin (e.g. lost phone)
+router.delete('/admins/:id/passkeys', requireRole('owner'), async (req, res) => {
+  const a = oid(req.params.id) && (await Admin.findById(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Admin not found' });
+  const r = await AdminPasskey.deleteMany({ admin: a._id });
+  await audit(req, 'faceid_reset', 'admin', a._id, { email: a.email, removed: r.deletedCount });
+  res.json({ ok: true, removed: r.deletedCount });
 });
 router.post('/admins', requireRole('owner'), async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();

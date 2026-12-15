@@ -5,11 +5,22 @@ const { emailReady } = require('../mailer');
 const { startOtp, resendOtp, verifyOtp, maskEmail } = require('../otp');
 const { checkCaptcha } = require('../captcha');
 const { signTicket, readTicket, signAdmin, requireAdmin, audit } = require('./auth');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const {
+  generateRegistrationOptions, verifyRegistrationResponse,
+  generateAuthenticationOptions, verifyAuthenticationResponse,
+} = require('@simplewebauthn/server');
+const AdminPasskey = require('../models/AdminPasskey');
+const { rpFor, deviceNameFrom } = require('../webauthn');
 
 /*
-  Admin login — two steps, every time:
-    1. email + password (+ captcha)   → locks for 15 min after 5 wrong passwords
-    2. 6-digit code sent to the admin's email
+  Admin login — either:
+    A. email + password (+ captcha) → 6-digit code sent to the admin's email
+       (locks for 15 min after 5 wrong passwords), or
+    B. Face ID / fingerprint (a passkey the admin added in Account → Face ID).
+       A passkey is tied to this website and this device, and needs the face/finger,
+       so it is as strong as password + email code together.
   Then a 2-hour admin session. Every step is written to the audit log.
 */
 
@@ -76,12 +87,12 @@ router.post('/login', async (req, res) => {
   }
 });
 
-async function finishLogin(req, admin) {
+async function finishLogin(req, admin, method = 'password + email code') {
   admin.lastLoginAt = new Date();
   admin.lastLoginIp = req.ip;
   await admin.save();
   req.admin = admin;
-  await audit(req, 'login', 'admin', admin._id, { ua: String(req.headers['user-agent'] || '').slice(0, 120) });
+  await audit(req, 'login', 'admin', admin._id, { method, ua: String(req.headers['user-agent'] || '').slice(0, 120) });
   return { token: signAdmin(admin), admin: admin.toPublic() };
 }
 
@@ -109,6 +120,112 @@ router.post('/login/resend', async (req, res) => {
   } catch {
     fail(res, 401, 'Your login took too long. Please start again.');
   }
+});
+
+// ---------- Face ID login (no password needed) ----------
+const challenges = new Map(); // id -> { challenge, expires, purpose, adminId }
+setInterval(() => { const now = Date.now(); for (const [k, v] of challenges) if (v.expires < now) challenges.delete(k); }, 60000).unref();
+const newChallenge = (data) => { const id = crypto.randomBytes(16).toString('hex'); challenges.set(id, { ...data, expires: Date.now() + 5 * 60 * 1000 }); return id; };
+const takeChallenge = (id, purpose) => { const c = challenges.get(String(id || '')); challenges.delete(String(id || '')); return c && c.purpose === purpose && c.expires > Date.now() ? c : null; };
+
+router.post('/passkey/options', async (req, res) => {
+  if (ipLimited(req.ip)) return fail(res, 429, 'Too many attempts from this network. Try again in 15 minutes.');
+  const { rpID } = rpFor(req);
+  const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', allowCredentials: [] });
+  res.json({ options, challengeId: newChallenge({ challenge: options.challenge, purpose: 'login' }) });
+});
+
+router.post('/passkey/verify', async (req, res) => {
+  try {
+    const c = takeChallenge(req.body.challengeId, 'login');
+    if (!c) return fail(res, 400, 'That took too long. Please try again.');
+    const response = req.body.response || {};
+    const pk = await AdminPasskey.findOne({ credentialId: String(response.id || '') });
+    if (!pk) {
+      await audit(req, 'login_failed', 'admin', null, { reason: 'unknown Face ID key' });
+      return fail(res, 401, 'This Face ID isn’t linked to an admin account. Log in with your password, then add Face ID in My account.');
+    }
+    const admin = await Admin.findById(pk.admin);
+    if (!admin || !admin.active) {
+      await audit(req, 'login_failed', 'admin', pk.admin, { reason: 'disabled account (Face ID)' });
+      return fail(res, 401, 'This admin account is disabled.');
+    }
+    if (admin.lockedUntil && admin.lockedUntil > new Date()) return fail(res, 423, 'This admin account is locked for a few minutes. Try again later.');
+    const { rpID, origin } = rpFor(req);
+    const v = await verifyAuthenticationResponse({
+      response, expectedChallenge: c.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+      credential: { id: pk.credentialId, publicKey: Buffer.from(pk.publicKey, 'base64url'), counter: pk.counter, transports: pk.transports },
+    });
+    if (!v.verified) throw new Error('not verified');
+    pk.counter = v.authenticationInfo.newCounter;
+    pk.lastUsedAt = new Date();
+    await pk.save();
+    res.json(await finishLogin(req, admin, `Face ID (${pk.deviceName})`));
+  } catch (err) {
+    console.error('admin passkey login:', err.message);
+    await audit(req, 'login_failed', 'admin', null, { reason: 'Face ID check failed' });
+    fail(res, 401, 'Face ID check failed. Please try again.');
+  }
+});
+
+// ---------- Manage my Face ID devices (logged in) ----------
+const shapeKey = (p) => ({ _id: String(p._id), deviceName: p.deviceName, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, backedUp: p.backedUp });
+
+router.get('/passkeys', requireAdmin, async (req, res) => {
+  const list = await AdminPasskey.find({ admin: req.admin._id }).sort({ createdAt: -1 }).lean();
+  res.json({ passkeys: list.map(shapeKey) });
+});
+
+router.post('/passkeys/options', requireAdmin, async (req, res) => {
+  const existing = await AdminPasskey.find({ admin: req.admin._id }).lean();
+  if (existing.length >= 10) return fail(res, 400, 'You can add up to 10 devices. Remove one first.');
+  const { rpID } = rpFor(req);
+  const options = await generateRegistrationOptions({
+    rpName: 'Chat Net Admin',
+    rpID,
+    userID: new TextEncoder().encode(`admin:${req.admin._id}`),
+    userName: req.admin.email,
+    userDisplayName: `${req.admin.name} (Chat Net admin)`,
+    attestationType: 'none',
+    excludeCredentials: existing.map((p) => ({ id: p.credentialId, transports: p.transports })),
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+  });
+  res.json({ options, challengeId: newChallenge({ challenge: options.challenge, purpose: 'register', adminId: String(req.admin._id) }) });
+});
+
+router.post('/passkeys/verify', requireAdmin, async (req, res) => {
+  const c = takeChallenge(req.body.challengeId, 'register');
+  if (!c || c.adminId !== String(req.admin._id)) return fail(res, 400, 'That took too long. Please try again.');
+  const { rpID, origin } = rpFor(req);
+  let v;
+  try {
+    v = await verifyRegistrationResponse({ response: req.body.response, expectedChallenge: c.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true });
+  } catch (err) {
+    console.error('admin passkey register:', err.message);
+    return fail(res, 400, 'Could not set up Face ID on this device.');
+  }
+  if (!v.verified) return fail(res, 400, 'Could not set up Face ID on this device.');
+  const cred = v.registrationInfo.credential;
+  if (await AdminPasskey.exists({ credentialId: cred.id })) return fail(res, 409, 'This device is already added.');
+  const pk = await AdminPasskey.create({
+    admin: req.admin._id,
+    credentialId: cred.id,
+    publicKey: Buffer.from(cred.publicKey).toString('base64url'),
+    counter: cred.counter,
+    transports: cred.transports || req.body.response?.response?.transports || [],
+    deviceName: String(req.body.deviceName || '').trim().slice(0, 60) || deviceNameFrom(req.headers['user-agent']),
+    backedUp: v.registrationInfo.credentialBackedUp,
+  });
+  await audit(req, 'faceid_added', 'admin', req.admin._id, { device: pk.deviceName });
+  res.status(201).json({ passkey: shapeKey(pk) });
+});
+
+router.delete('/passkeys/:id', requireAdmin, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return fail(res, 404, 'Not found');
+  const pk = await AdminPasskey.findOneAndDelete({ _id: req.params.id, admin: req.admin._id });
+  if (!pk) return fail(res, 404, 'Not found');
+  await audit(req, 'faceid_removed', 'admin', req.admin._id, { device: pk.deviceName });
+  res.json({ ok: true });
 });
 
 router.get('/me', requireAdmin, (req, res) => res.json({ admin: req.admin.toPublic() }));

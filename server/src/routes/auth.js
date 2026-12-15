@@ -4,10 +4,7 @@ const User = require('../models/User');
 const { OAuth2Client } = require('google-auth-library');
 const { signToken, requireAuth } = require('../middleware/auth');
 const { createCaptcha, checkCaptcha } = require('../captcha');
-const crypto = require('crypto');
-const { generateAuthenticationOptions, verifyAuthenticationResponse } = require('@simplewebauthn/server');
-const Passkey = require('../models/Passkey');
-const { rpFor } = require('../webauthn');
+
 const { emailReady } = require('../mailer');
 const { startOtp, resendOtp, verifyOtp, maskEmail } = require('../otp');
 
@@ -161,56 +158,6 @@ router.post('/login', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Could not log in' });
-  }
-});
-
-// ---------- Log in with Face ID / passkey ----------
-const loginChallenges = new Map(); // id -> { challenge, expires }
-const passkeyHits = new Map();
-setInterval(() => { const now = Date.now(); for (const [k, v] of loginChallenges) if (v.expires < now) loginChallenges.delete(k); }, 60000).unref();
-
-router.post('/passkey/options', async (req, res) => {
-  const now = Date.now();
-  const hits = (passkeyHits.get(req.ip) || []).filter((t) => now - t < 60000);
-  hits.push(now);
-  passkeyHits.set(req.ip, hits);
-  if (hits.length > 20) return res.status(429).json({ error: 'Too many attempts. Wait a minute.' });
-  const { rpID } = rpFor(req);
-  const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', allowCredentials: [] });
-  const challengeId = crypto.randomBytes(16).toString('hex');
-  loginChallenges.set(challengeId, { challenge: options.challenge, expires: now + 5 * 60 * 1000 });
-  res.json({ options, challengeId });
-});
-
-router.post('/passkey/verify', async (req, res) => {
-  try {
-    const c = loginChallenges.get(String(req.body.challengeId || ''));
-    loginChallenges.delete(String(req.body.challengeId || ''));
-    if (!c || c.expires < Date.now()) return res.status(400).json({ error: 'That took too long. Please try again.' });
-    const response = req.body.response || {};
-    const pk = await Passkey.findOne({ credentialId: String(response.id || '') });
-    if (!pk) return res.status(401).json({ error: 'This Face ID / passkey isn’t linked to a Chat Net account. Log in with your password, then add it in Profile → Security.' });
-    const { rpID, origin } = rpFor(req);
-    const v = await verifyAuthenticationResponse({
-      response,
-      expectedChallenge: c.challenge,
-      expectedOrigin: origin,
-      expectedRPID: rpID,
-      requireUserVerification: true,
-      credential: { id: pk.credentialId, publicKey: Buffer.from(pk.publicKey, 'base64url'), counter: pk.counter, transports: pk.transports },
-    });
-    if (!v.verified) return res.status(401).json({ error: 'Face ID check failed.' });
-    pk.counter = v.authenticationInfo.newCounter;
-    pk.lastUsedAt = new Date();
-    await pk.save();
-    const user = await User.findById(pk.user);
-    if (!user) return res.status(401).json({ error: 'Account not found.' });
-    if (user.banned) return res.status(403).json({ error: `This account has been banned${user.bannedReason ? `: ${user.bannedReason}` : '.'}`, banned: true });
-    User.updateOne({ _id: user._id }, { lastLoginAt: new Date(), lastIp: req.ip }).catch(() => {});
-    res.json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toSelf() });
-  } catch (err) {
-    console.error('passkey login:', err.message);
-    res.status(401).json({ error: 'Face ID check failed. Please try again.' });
   }
 });
 

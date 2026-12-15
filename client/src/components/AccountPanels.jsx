@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
-import { startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import Avatar from './Avatar';
 import { api, setToken } from '../api';
-import { BackIcon, TrashIcon } from './Icons';
+import { BackIcon } from './Icons';
 
-const when = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 export function SubPanel({ title, onBack, children }) {
   return (
@@ -75,34 +73,14 @@ export function BlockedPanel({ onBack, onUserUpdate }) {
   );
 }
 
-// ---------- Security & Face ID ----------
+// ---------- Security ----------
 export function SecurityPanel({ me, onBack, onUserUpdate, getSocketId }) {
-  const [data, setData] = useState(null);
   const [msg, setMsg] = useState({ text: '', kind: '' });
   const [busy, setBusy] = useState(false);
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
-  const supported = browserSupportsWebAuthn();
-  const load = () => api('/account').then(setData).catch((e) => setMsg({ text: e.message, kind: 'error' }));
-  useEffect(() => { load(); }, []);
   const note = (text, kind = 'ok') => setMsg({ text, kind });
 
-  const addFaceId = async () => {
-    setBusy(true); note('');
-    try {
-      const { options } = await api('/account/passkeys/options', { method: 'POST' });
-      const response = await startRegistration({ optionsJSON: options });
-      await api('/account/passkeys/verify', { method: 'POST', body: { response } });
-      note('Face ID is on for this device. Next time, tap “Log in with Face ID”.');
-      load();
-    } catch (e) {
-      note(e.name === 'NotAllowedError' ? 'Cancelled — Face ID was not added.' : e.name === 'InvalidStateError' ? 'This device is already added.' : e.message, 'error');
-    } finally { setBusy(false); }
-  };
-  const remove = async (p) => {
-    if (!confirm(`Remove Face ID for “${p.deviceName}”?`)) return;
-    try { await api(`/account/passkeys/${p._id}`, { method: 'DELETE' }); load(); } catch (e) { note(e.message, 'error'); }
-  };
   const changePassword = async (e) => {
     e.preventDefault(); setBusy(true); note('');
     try {
@@ -120,24 +98,6 @@ export function SecurityPanel({ me, onBack, onUserUpdate, getSocketId }) {
   return (
     <SubPanel title="Security" onBack={onBack}>
       {msg.text && <div className={`${msg.kind === 'error' ? 'auth-error' : 'auth-notice'} acc-pad`}>{msg.text}</div>}
-
-      <h3 className="acc-h">🔐 Face ID &amp; fingerprint</h3>
-      <div className="acc-card">
-        <p className="acc-text">Log in with Face ID, Touch ID, your fingerprint or Windows Hello — no password needed. Your face or fingerprint never leaves your device.</p>
-        {supported ? <button className="btn-primary" onClick={addFaceId} disabled={busy}>{busy ? 'Waiting for your device…' : '+ Add Face ID on this device'}</button>
-          : <p className="acc-text warn">This browser doesn't support Face ID / passkeys. Try Safari on iPhone or Chrome.</p>}
-        {data?.passkeys?.length > 0 && (
-          <div className="acc-list">
-            {data.passkeys.map((p) => (
-              <div key={p._id} className="acc-row slim">
-                <span className="acc-dev" aria-hidden="true">{/iPhone|iPad|Android/.test(p.deviceName) ? '📱' : '💻'}</span>
-                <div className="acc-row-body"><strong>{p.deviceName}</strong><small>Added {when(p.createdAt)}{p.lastUsedAt ? ` · last used ${when(p.lastUsedAt)}` : ''}{p.backedUp ? ' · synced' : ''}</small></div>
-                <button className="icon-btn" onClick={() => remove(p)} aria-label={`Remove ${p.deviceName}`}><TrashIcon size={18} /></button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
 
       <h3 className="acc-h">🔑 {me.hasPassword ? 'Change password' : 'Set a password'}</h3>
       <form className="acc-card auth-form" onSubmit={changePassword}>
