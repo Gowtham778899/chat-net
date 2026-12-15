@@ -8,12 +8,21 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t) =>
   t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY);
 
+// Secret chats: while a locked chat is open, its short unlock token rides along with every request
+let chatLockToken = null;
+export const setChatLock = (t) => { chatLockToken = t || null; };
+export const hasChatLock = () => !!chatLockToken;
+export const chatLockHeaders = () => (chatLockToken ? { 'x-chatlock': chatLockToken } : {});
+let onLocked = null;
+export const setLockedHandler = (fn) => { onLocked = fn; };
+
 export const fileUrl = (p) => (p && p.startsWith('/') ? API_BASE + p : p);
 
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (chatLockToken) headers['x-chatlock'] = chatLockToken;
 
   let payload;
   if (form) payload = form;
@@ -32,6 +41,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
+    if (res.status === 423) { chatLockToken = null; onLocked?.(); }
     throw err;
   }
   return data;

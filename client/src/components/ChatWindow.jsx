@@ -7,14 +7,20 @@ import { ForwardDialog, MessageMenu, ReactionsSheet } from './ChatDialogs';
 import Background3D from './Background3D';
 import Logo3D from './Logo3D';
 import MediaPicker from './MediaPicker';
-import { api } from '../api';
+import { api, setChatLock } from '../api';
+import { PhotoSendDialog, ViewOnceViewer } from './ViewOnce';
+import { SmartReplySheet, TranslateSheet, CatchUpSheet } from './AiSheets';
+import { ScheduleDialog, ScheduledList } from './ScheduleDialog';
+import { PollDialog, TodoDialog, ExpenseDialog, LocationDialog, BalancesSheet } from './Tools';
+import { SetPinDialog } from './VibePanels';
+import { moodLine, inFocus, whenText } from '../utils';
 import AIAgent from './AIAgent';
 import ReportDialog from './ReportDialog';
 import useVoiceRecorder, { MAX_SECONDS } from '../hooks/useVoiceRecorder';
 import { dayLabel, formatDuration, lastSeenText, memberNames, nameColor, shrinkImage } from '../utils';
 import { AttachIcon, CameraIcon, BackIcon, ChevronIcon, CloseIcon, EditIcon, MicIcon, PhoneIcon, ReplyIcon, SearchIcon, SendIcon, SmileIcon, TrashIcon, VideoIcon } from './Icons';
 
-export default function ChatWindow({ me, peer, messages, loading, online, onlineMap = {}, typing, conversations = [], jumpTo, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate, actions, onOpenChat, onGroupUpdate, onLeftGroup }) {
+export default function ChatWindow({ me, peer, messages, loading, online, onlineMap = {}, typing, conversations = [], notify = () => {}, tools, catchUp, onDismissCatchUp, jumpTo, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate, actions, onOpenChat, onGroupUpdate, onLeftGroup }) {
   const isGroup = !!peer?.isGroup;
   const [menu, setMenu] = useState(null); // { m, anchor }
   const [reactFor, setReactFor] = useState(null);
@@ -25,6 +31,15 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   const [camera, setCamera] = useState(false);
   const [search, setSearch] = useState(null); // { q, idx }
   const [flashId, setFlashId] = useState(null);
+  const [attachMenu, setAttachMenu] = useState(false);
+  const [dialog, setDialog] = useState(null); // 'poll' | 'todo' | 'expense' | 'location' | 'schedule' | 'scheduled' | 'catchup' | 'balances' | 'pin'
+  const [pendingFile, setPendingFile] = useState(null);
+  const [onceView, setOnceView] = useState(null);
+  const [smartFor, setSmartFor] = useState(null);
+  const [translateFor, setTranslateFor] = useState(null);
+  const [translations, setTranslations] = useState({}); // messageId -> { text, to, from }
+  const [schedCount, setSchedCount] = useState(0);
+  const [scheduleText, setScheduleText] = useState('');
   // Everyone we might need a name / photo for
   const people = useMemo(() => {
     const map = new Map();
@@ -54,6 +69,19 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
       const d = await api(`/account/block/${peer._id}`, { method: blockedByMe ? 'DELETE' : 'POST' });
       onUserUpdate?.(d.user);
     } catch (e) { alert(e.message); }
+  };
+  const locked = !!peer && (me.lockedChats || []).includes(peer._id);
+  const lockChat = async () => {
+    try { const d = await api(`/secret/lock/${peer._id}`, { method: 'POST' }); onUserUpdate?.(d.user); notify('🔒 Chat locked. It will ask for your PIN next time.'); }
+    catch (e) { alert(e.message); }
+  };
+  const toggleLock = async () => {
+    setMenuOpen(false);
+    if (locked) {
+      try { const d = await api(`/secret/lock/${peer._id}`, { method: 'DELETE' }); onUserUpdate?.(d.user); notify('🔓 Lock removed.'); }
+      catch (e) { alert(e.message); }
+    } else if (!me.hasChatPin) setDialog('pin');
+    else lockChat();
   };
   const [sendingVoice, setSendingVoice] = useState(false);
 
@@ -130,7 +158,10 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
     setInfo(false);
     setSearch(null);
     setMenu(null);
+    setDialog(null); setAttachMenu(false); setSmartFor(null); setTranslateFor(null); setTranslations({}); setOnceView(null);
     inputRef.current?.focus();
+    if (peer) api(`/scheduled?chat=${peer._id}`).then((d) => setSchedCount(d.scheduled?.length || 0)).catch(() => setSchedCount(0));
+    else setSchedCount(0);
   }, [peer?._id]);
 
   // Scroll to a message and make it glow (tap a quote, search, or open from Starred)
@@ -215,12 +246,13 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    try { setPendingFile(await shrinkImage(file)); } catch (err) { alert(err.message); }
+  };
+  const sendPending = async (file, caption, mode) => {
     setUploading(true);
     try {
-      await onSendImage(await shrinkImage(file), text.trim());
+      await onSendImage(file, caption, mode);
       setText('');
-    } catch (err) {
-      alert(err.message);
     } finally {
       setUploading(false);
     }
@@ -249,6 +281,10 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   const replyName = (m) => (m.from === me._id ? 'You' : people.get(m.from)?.name || peer.name);
   const previewOf = (m) => m.text || { image: '📷 Photo', gif: '🎞️ GIF', sticker: '✨ Sticker', audio: '🎤 Voice message' }[m.type] || 'Message';
 
+  const toolsW = { ...tools, openOnce: setOnceView };
+  const lastMsg = messages[messages.length - 1];
+  const canIdeas = !!lastMsg && lastMsg.from !== me._id && lastMsg.type === 'text' && !!lastMsg.text && !lastMsg.deleted && !lastMsg.auto && !lastMsg.removedByAdmin && !blockedByMe && !cantSend;
+
   let lastDay = null;
 
   return (
@@ -273,6 +309,8 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
           <div className="chat-title">
             <strong>{peer.name}</strong>
             <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
+            {!isGroup && inFocus(peer) && <small className="focus-tag">🎯 In focus mode · may reply late</small>}
+            {!isGroup && moodLine(peer) && <small className="mood-tag">{moodLine(peer)}</small>}
           </div>
         </button>
         <div className="header-actions">
@@ -285,6 +323,10 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
                 <div className="chat-menu-back" onClick={() => setMenuOpen(false)} />
                 <div className="chat-menu" role="menu">
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setSearch({ q: '', idx: 0 }); }}>🔍 Search</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setDialog('catchup'); }}>✨ Catch me up</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setDialog('scheduled'); }}>⏰ Scheduled messages{schedCount ? ` (${schedCount})` : ''}</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setDialog('balances'); }}>💸 Who owes whom</button>
+                  <button role="menuitem" onClick={toggleLock}>{locked ? '🔓 Remove lock' : '🔒 Lock chat'}</button>
                   {isGroup ? (
                     <button role="menuitem" onClick={() => { setMenuOpen(false); setInfo(true); }}>👥 Group info</button>
                   ) : (
@@ -301,6 +343,13 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
       </header>
       )}
 
+      {catchUp && !loading && (
+        <div className="catchup-bar">
+          <span>✨ {catchUp.unread} new messages</span>
+          <button onClick={() => { setDialog('catchup'); onDismissCatchUp(); }}>Catch me up</button>
+          <button className="x" onClick={onDismissCatchUp} aria-label="Dismiss">✕</button>
+        </div>
+      )}
       <div className="messages" ref={listRef} onScroll={onListScroll} onLoadCapture={stickOnLoad}>
         {loading && <div className="system-pill">Loading messages…</div>}
         {!loading && messages.length === 0 && (
@@ -316,7 +365,8 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
             <Fragment key={m._id}>
               {showDay && <div className="day-pill">{day}</div>}
               <Bubble
-                m={m} mine={m.from === me._id} me={me} peer={peer}
+                m={m} mine={m.from === me._id} me={me} peer={peer} people={people} tools={toolsW}
+                translation={translations[m._id]} onHideTranslation={(id) => setTranslations((t) => { const n = { ...t }; delete n[id]; return n; })}
                 sender={people.get(m.from) || (isGroup ? { _id: m.from, name: 'Former member' } : peer)}
                 showName={showName}
                 onImage={setViewer}
@@ -355,6 +405,9 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
         />
       )}
 
+      {canIdeas && !replyTo && !editing && !text && (
+        <div className="ideas-row"><button type="button" onClick={() => setSmartFor(lastMsg)}>✨ Reply ideas</button></div>
+      )}
       <AIAgent
         peer={peer}
         messages={messages}
@@ -408,9 +461,24 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
             >
               <SmileIcon />
             </button>
-            <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Send photo" title="Send photo">
-              <AttachIcon />
-            </button>
+            <div className="attach-wrap">
+              <button type="button" className={`icon-btn ${attachMenu ? 'on' : ''}`} onClick={() => setAttachMenu((v) => !v)} disabled={uploading} aria-label="Attach" title="Attach">
+                <AttachIcon />
+              </button>
+              {attachMenu && (
+                <>
+                  <div className="chat-menu-back" onClick={() => setAttachMenu(false)} />
+                  <div className="attach-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); fileRef.current?.click(); }}>🖼️ Photo</button>
+                    <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); setDialog('poll'); }}>📊 Poll</button>
+                    <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); setDialog('todo'); }}>✅ To-do list</button>
+                    <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); setDialog('expense'); }}>💸 Split expense</button>
+                    <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); setDialog('location'); }}>📍 Live location</button>
+                    <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); setScheduleText(text.trim()); setDialog('schedule'); }}>⏰ Schedule message</button>
+                  </div>
+                </>
+              )}
+            </div>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickFile} />
             {!text.trim() && !editing && <button type="button" className="icon-btn cam-open" onClick={() => { setPicker(false); stopTyping(); setCamera(true); }} disabled={uploading} aria-label="Camera" title="Camera">
               <CameraIcon />
@@ -424,6 +492,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
               onKeyDown={(e) => { if (e.key === 'Escape') { if (editing) cancelEdit(); else setReplyTo(null); } }}
               maxLength={4000}
             />
+            {text.trim() && !editing && <button type="button" className="icon-btn sched-btn" onClick={() => { setScheduleText(text.trim()); setDialog('schedule'); }} aria-label="Schedule this message" title="Send later">⏰</button>}
             {text.trim() || editing ? (
               <button className="send-btn" aria-label="Send"><SendIcon /></button>
             ) : (
@@ -440,7 +509,8 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
         <Camera
           title={`Send to ${peer.name}`}
           onClose={() => setCamera(false)}
-          onDone={async (file, caption) => { await onSendImage(file, caption); setCamera(false); }}
+          modes
+          onDone={async (file, caption, mode) => { await onSendImage(file, caption, mode); setCamera(false); }}
         />
       )}
       {menu && (
@@ -450,6 +520,8 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
           onReact={(e) => { actions.react(menu.m, e); setMenu(null); }}
           onReply={() => { setReplyTo(menu.m); setEditing(null); setMenu(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
           onCopy={() => { navigator.clipboard?.writeText(menu.m.text).catch(() => {}); setMenu(null); }}
+          onSmart={() => { setSmartFor(menu.m); setMenu(null); }}
+          onTranslate={() => { setTranslateFor(menu.m); setMenu(null); }}
           onForward={() => { setForwardMsg(menu.m); setMenu(null); }}
           onStar={() => { actions.star(menu.m); setMenu(null); }}
           onEdit={() => { startEdit(menu.m); setMenu(null); }}
@@ -467,6 +539,20 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
           onMessage={(u) => { setInfo(false); onOpenChat(u); }}
         />
       )}
+
+      {pendingFile && <PhotoSendDialog file={pendingFile} caption={text.trim()} onClose={() => setPendingFile(null)} onSend={sendPending} />}
+      {onceView && <ViewOnceViewer m={onceView} onClose={() => { tools.markOpened(onceView); setOnceView(null); }} />}
+      {smartFor && <SmartReplySheet m={smartFor} onClose={() => setSmartFor(null)} onUse={(t) => { setText(t); setSmartFor(null); requestAnimationFrame(() => inputRef.current?.focus()); }} />}
+      {translateFor && <TranslateSheet m={translateFor} onClose={() => setTranslateFor(null)} onDone={(id, t) => setTranslations((x) => ({ ...x, [id]: t }))} />}
+      {dialog === 'catchup' && <CatchUpSheet peer={peer} limit={catchUp?.unread || 40} onClose={() => setDialog(null)} />}
+      {dialog === 'poll' && <PollDialog peer={peer} onClose={() => setDialog(null)} onCreated={tools.added} />}
+      {dialog === 'todo' && <TodoDialog peer={peer} onClose={() => setDialog(null)} onCreated={tools.added} />}
+      {dialog === 'expense' && <ExpenseDialog peer={peer} me={me} onClose={() => setDialog(null)} onCreated={tools.added} />}
+      {dialog === 'location' && <LocationDialog peer={peer} onClose={() => setDialog(null)} onStart={tools.added} />}
+      {dialog === 'balances' && <BalancesSheet peer={peer} me={me} people={people} onClose={() => setDialog(null)} />}
+      {dialog === 'schedule' && <ScheduleDialog peer={peer} text={scheduleText} onClose={() => setDialog(null)} onScheduled={(when) => { setDialog(null); setText(''); setSchedCount((n) => n + 1); notify(`⏰ Scheduled for ${whenText(when)}`); }} />}
+      {dialog === 'scheduled' && <ScheduledList peer={peer} onClose={() => setDialog(null)} onChanged={(n) => setSchedCount(n)} />}
+      {dialog === 'pin' && <SetPinDialog onClose={() => setDialog(null)} onDone={(user, token) => { onUserUpdate?.(user); if (token) setChatLock(token); setDialog(null); lockChat(); }} />}
 
       {viewer && (
         <div className="viewer" onClick={() => setViewer(null)}>

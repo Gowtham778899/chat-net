@@ -8,7 +8,7 @@ const EDIT_MS = 15 * 60 * 1000;
 const DELETE_MS = 48 * 60 * 60 * 1000;
 
 // Popup next to a message: quick reactions + actions
-export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, onForward, onStar, onEdit, onDelete }) {
+export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, onForward, onStar, onEdit, onDelete, onSmart, onTranslate }) {
   const ref = useRef(null);
   const [pos, setPos] = useState({ top: -9999, left: 0 });
   const [more, setMore] = useState(false);
@@ -18,6 +18,8 @@ export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, 
   const canEdit = mine && m.type === 'text' && !m.forwarded && age < EDIT_MS;
   const canDeleteAll = mine && age < DELETE_MS;
   const myReaction = m.reactions?.find((r) => r.user === me._id)?.emoji;
+  const canForward = !m.viewOnce && !['call', 'poll', 'todo', 'expense', 'location'].includes(m.type);
+  const isText = m.type === 'text' && !!m.text && !m.deleted && !m.auto;
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -60,8 +62,10 @@ export function MessageMenu({ m, anchor, me, onClose, onReact, onReply, onCopy, 
             )}
             <div className="menu-list">
               {!m.deleted && <button role="menuitem" onClick={onReply}><ReplyIcon /> Reply</button>}
-              {!m.deleted && m.text && <button role="menuitem" onClick={onCopy}><CopyIcon size={18} /> Copy</button>}
-              {!m.deleted && m.type !== 'call' && <button role="menuitem" onClick={onForward}><ForwardIcon /> Forward</button>}
+              {!m.deleted && m.text && !m.viewOnce && !['poll', 'todo', 'expense'].includes(m.type) && <button role="menuitem" onClick={onCopy}><CopyIcon size={18} /> Copy</button>}
+              {isText && !mine && <button role="menuitem" onClick={onSmart}>✨ Reply ideas</button>}
+              {isText && <button role="menuitem" onClick={onTranslate}>🌐 Translate</button>}
+              {!m.deleted && canForward && <button role="menuitem" onClick={onForward}><ForwardIcon /> Forward</button>}
               {!m.deleted && <button role="menuitem" onClick={onStar}><StarIcon filled={m.starred} /> {m.starred ? 'Unstar' : 'Star'}</button>}
               {canEdit && !m.deleted && <button role="menuitem" onClick={onEdit}><EditIcon /> Edit</button>}
               <button role="menuitem" className="danger" onClick={() => setConfirmDel(true)}><TrashIcon size={18} /> Delete</button>

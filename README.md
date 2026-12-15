@@ -247,3 +247,27 @@ Open **Profile** (dock) to find:
 - The camera is also in Status (📷) and in Profile → photo → Take photo.
 - Chat photos are now stored in MongoDB and resized to 1600 px, so they survive Render restarts. Photos sent before this change were saved on Render's disk and may already be gone.
 - The camera needs HTTPS. Render provides it, and so does localhost.
+
+## Smart & unique features
+
+| Feature | Where | Notes |
+|---|---|---|
+| **Smart replies** (polite / casual / funny) | Tap a message → ✨ Reply ideas, or the chip above the typing box | Works without a key using built-in lines |
+| **Translate** a message (21 languages) | Tap a message → 🌐 Translate | Needs an AI key |
+| **Catch me up** (5-line summary) | Chat ⋮ menu, or the banner when you open a chat with 10+ unread | Basic summary without a key |
+| **Scheduled messages** | ⏰ next to the typing box, or 📎 → Schedule message. Manage in the chat ⋮ menu | See the sleep note below |
+| **View once / 5 s / 10 s photos** | Choose when sending a photo or from the camera | Deleted from the database once opened |
+| **Focus mode** | Profile → Focus mode | Auto-reply once per sender, calls show as missed, groups muted |
+| **Polls, to-do lists, expense splitter** | 📎 menu (groups and 1-on-1) | Chat ⋮ → *Who owes whom* adds it all up |
+| **Mood & vibe + now playing** | Profile → Mood & vibe | Shows under the name in the chat header |
+| **Live location** (15 min / 1 h / 8 h) | 📎 → Live location | Stops by itself; coordinates are wiped when it ends |
+| **Secret chats** (PIN lock) | Profile → Secret chats, then chat ⋮ → Lock chat | Hides the preview; PIN needed to open (5 wrong tries = 5 min lock) |
+| **Admin AI review** | Admin → Flags, Reports, and any chat/group viewer → 🤖 AI review | Advice only: a person decides. Every scan is logged |
+
+### Things to know
+- **AI features** use `GEMINI_API_KEY` (free) or `ANTHROPIC_API_KEY` (see section 3). Without a key: smart replies and summaries use basic built-in versions, translation says it needs a key, and the admin review falls back to keyword rules.
+- **Scheduled messages on Render's free plan:** the server sleeps when nobody is using it. A message that was due while it slept is sent as soon as it wakes. For on-time delivery, ping `/api/health` every 5–10 minutes with a free uptime monitor.
+- **View-once photos:** a website cannot truly block screenshots. Chat Net hides the picture when the window loses focus or PrintScreen is pressed, and never lets the photo be forwarded, but someone could still photograph the screen.
+- **Live location** only updates while Chat Net is open on the sharer's device (browsers pause location in the background).
+- **Secret chats** are a PIN lock and a server-side guard, not end-to-end encryption.
+- **Privacy from admins:** admins can't see view-once photos; they see only that one was sent.

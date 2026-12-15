@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import Background3D from './Background3D';
 import { api } from '../api';
-import { listTime, previewText } from '../utils';
+import { inFocus, listTime, moodLine, previewText, whenText } from '../utils';
 import { BackIcon, SearchIcon, Ticks } from './Icons';
 import Dock from './Dock';
 import CallsPanel from './CallsPanel';
@@ -110,7 +110,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
       ) : view === 'support' ? (
         <SupportPanel onClose={back} refreshKey={supportKey} />
       ) : view === 'profile' ? (
-        <ProfilePanel me={me} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} onStarred={() => setView('starred')} getSocketId={getSocketId} />
+        <ProfilePanel me={me} conversations={conversations} onClose={back} onUserUpdate={onUserUpdate} onLogout={onLogout} onSupport={() => setView('support')} onStarred={() => setView('starred')} getSocketId={getSocketId} />
       ) : showNew ? (
         <NewChatPanel
           online={online}
@@ -135,6 +135,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
             </button>
           </header>
 
+          {me.focus && <button className="focus-banner" onClick={() => setView('profile')}>🎯 Focus mode on until {whenText(me.focus.until)}<small>Tap to change</small></button>}
           <div className="search-bar">
             <SearchIcon />
             <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search chats" />
@@ -153,12 +154,14 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
               const typingWho = user.isGroup && isTyping ? user.members?.find((u) => u._id === isTyping)?.name.split(' ')[0] : null;
               const senderName = user.isGroup && lastMessage && !mine && lastMessage.type !== 'system' && !lastMessage.deleted
                 ? user.members?.find((u) => u._id === lastMessage.from)?.name.split(' ')[0] : null;
+              const lockedChat = (me.lockedChats || []).includes(user._id) || lastMessage?.masked;
+              const mood = !user.isGroup && moodLine(user);
               return (
                 <button key={user._id} className={`row ${activeId === user._id ? 'active' : ''}`} onClick={() => onSelect(user)}>
                   <Avatar user={user} online={!user.isGroup && online[user._id]} />
                   <div className="row-body">
                     <div className="row-top">
-                      <span className="row-name">{user.name}</span>
+                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
                       {lastMessage && <span className={`row-time ${unread ? 'unread' : ''}`}>{listTime(lastMessage.createdAt)}</span>}
                     </div>
                     <div className="row-bottom">
@@ -169,10 +172,10 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
                           {mine && !user.isGroup && lastMessage.type !== 'call' && !lastMessage.deleted && <Ticks status={lastMessage.status} />}
                           {mine && user.isGroup && lastMessage.type !== 'system' && 'You: '}
                           {senderName && `${senderName}: `}
-                          {lastMessage ? previewText(lastMessage, me._id) : user.isGroup ? 'Group created' : ''}
+                          {lastMessage ? previewText(lastMessage, me._id) : mood || (user.isGroup ? 'Group created' : '')}
                         </span>
                       )}
-                      {unread > 0 && <span className="badge">{unread}</span>}
+                      {unread > 0 && <span className={`badge ${me.focus && !(me.focus.allowed || []).includes(user._id) ? 'muted' : ''}`}>{unread}</span>}
                     </div>
                   </div>
                 </button>

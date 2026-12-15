@@ -8,7 +8,10 @@ const Message = require('../models/Message');
 const User = require('../models/User');
 const VoiceNote = require('../models/VoiceNote');
 const Group = require('../models/Group');
-const { resolveTarget, forUser, groupRoom } = require('../chat');
+const { resolveTarget, forUser, groupRoom, canSee, isViewOnce, sid } = require('../chat');
+const { chatReadable, lockedChatIds } = require('../chatlock');
+const { maybeAutoReply } = require('../focus');
+const { scanMessage } = require('../admin/moderation');
 const { isConnected } = require('../presence');
 
 const router = express.Router();
@@ -68,9 +71,16 @@ router.get('/conversations', async (req, res) => {
     const unread = await Message.countDocuments({ group: g._id, from: { $ne: req.userId }, type: { $ne: 'system' }, createdAt: { $gt: readAt } });
     conversations.push({ user: await groupCard(g), lastMessage: forUser(last, req.userId), unread });
   }
+  // Secret chats: no preview in the list
+  const locked = new Set(await lockedChatIds(req.userId));
+  const shown = conversations.map((c) => {
+    if (!locked.has(String(c.user._id))) return c;
+    const l = c.lastMessage;
+    return { ...c, locked: true, lastMessage: l && { _id: l._id, from: l.from, createdAt: l.createdAt, type: 'text', text: '🔒 Secret chat', masked: true, status: l.status } };
+  });
   const at = (c) => new Date(c.lastMessage?.createdAt || c.user.createdAt || 0).getTime();
-  conversations.sort((a, b) => at(b) - at(a));
-  res.json({ conversations });
+  shown.sort((a, b) => at(b) - at(a));
+  res.json({ conversations: shown });
 });
 
 // A group, shaped like a contact so the chat screens can show it
@@ -89,7 +99,9 @@ router.groupCard = groupCard;
 router.get('/starred', async (req, res) => {
   const msgs = await Message.find({ starredBy: req.userId, deleted: { $ne: true }, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).limit(200).lean();
   const myGroups = new Set((await Group.find({ members: req.userId }).select('_id').lean()).map((g) => String(g._id)));
-  const visible = msgs.filter((m) => !m.group || myGroups.has(String(m.group)));
+  const locked = new Set(await lockedChatIds(req.userId));
+  const chatKey = (m) => (m.group ? String(m.group) : String(m.from) === String(req.userId) ? String(m.to) : String(m.from));
+  const visible = msgs.filter((m) => (!m.group || myGroups.has(String(m.group))) && !locked.has(chatKey(m)));
   const userIds = new Set();
   visible.forEach((m) => { userIds.add(String(m.from)); if (m.to) userIds.add(String(m.to)); });
   const users = new Map((await User.find({ _id: { $in: [...userIds] } })).map((u) => [String(u._id), u.toCard()]));
@@ -124,6 +136,7 @@ router.get('/with/:userId', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.userId))
     return res.status(404).json({ error: 'Not found' });
   const other = req.params.userId;
+  if (!(await chatReadable(req, res, other))) return;
   const messages = await Message.find({
     $or: [
       { from: req.userId, to: other },
@@ -141,6 +154,7 @@ router.get('/group/:groupId', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.groupId)) return res.status(404).json({ error: 'Not found' });
   const g = await Group.findById(req.params.groupId).lean();
   if (!g || !g.members.map(String).includes(String(req.userId))) return res.status(404).json({ error: 'Not found' });
+  if (!(await chatReadable(req, res, g._id))) return;
   const messages = await Message.find({ group: g._id, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).limit(300);
   res.json({ messages: messages.reverse().map((m) => forUser(m, req.userId)), group: await groupCard(g) });
 });
@@ -158,17 +172,23 @@ router.post('/image', notMuted, upload.single('image'), async (req, res) => {
   const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
   if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });
   const key = crypto.randomBytes(16).toString('hex');
-  await Photo.create({ key, owner: req.userId, mime: req.file.mimetype, data: req.file.buffer });
+  // View once / timed photo: kept private, handed out once per person (never by the public photo link)
+  const mode = String(req.body.viewOnce || '');
+  const once = ['once', '5', '10', '30'].includes(mode);
+  await Photo.create({ key, owner: req.userId, mime: req.file.mimetype, data: req.file.buffer, private: once });
 
   const message = await Message.create({
     from: req.userId,
     ...(t.group ? { group: t.group } : { to: t.to }),
     type: 'image',
-    imageUrl: `/api/media/photo/${key}`,
-    text: (req.body.caption || '').slice(0, 1000),
+    ...(once
+      ? { viewOnce: { seconds: mode === 'once' ? 0 : Number(mode), key, openedBy: [], expired: false } }
+      : { imageUrl: `/api/media/photo/${key}`, text: (req.body.caption || '').slice(0, 1000) }),
     status: t.group || isConnected(t.to) ? 'delivered' : 'sent',
   });
   sendOut(req, message, t);
+  if (!t.group) maybeAutoReply(req.app.get('io'), message);
+  if (message.text) scanMessage(req.app.get('io'), Object.assign(message.toObject(), { type: 'text' }));
   res.status(201).json({ message: forUser(message, req.userId) });
 });
 
@@ -197,7 +217,45 @@ router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) =>
     status: t.group || isConnected(t.to) ? 'delivered' : 'sent',
   });
   sendOut(req, message, t);
+  if (!t.group) maybeAutoReply(req.app.get('io'), message);
   res.status(201).json({ message: forUser(message, req.userId) });
 });
 
+// Open a view-once / timed photo. It can be opened ONCE per person: the picture is sent only now.
+router.post('/:id/open', async (req, res) => {
+  const me = String(req.userId);
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const m = await Message.findById(req.params.id);
+  if (!m || !isViewOnce(m) || m.deleted || m.removedByAdmin || !(await canSee(me, m))) return res.status(404).json({ error: 'Not found' });
+  if (String(m.from) === me) return res.status(403).json({ error: 'You can’t open your own view-once photo.' });
+  if (!(await chatReadable(req, res, m.group ? m.group : m.from))) return;
+  if (m.viewOnce.expired || (m.viewOnce.openedBy || []).map(String).includes(me)) return res.status(410).json({ error: 'You already opened this photo.' });
+
+  const photo = await Photo.findOne({ key: m.viewOnce.key }).lean();
+  if (!photo) return res.status(410).json({ error: 'This photo is no longer available.' });
+  const claimed = await Message.updateOne({ _id: m._id, 'viewOnce.openedBy': { $ne: me } }, { $addToSet: { 'viewOnce.openedBy': me } });
+  if (!claimed.modifiedCount && !claimed.nModified) return res.status(410).json({ error: 'You already opened this photo.' });
+
+  // Everyone who can open it has? Then delete the picture for good.
+  const fresh = await Message.findById(m._id);
+  const recipients = m.group ? Math.max(0, ((await Group.findById(m.group).select('members').lean())?.members?.length || 1) - 1) : 1;
+  const done = (fresh.viewOnce.openedBy || []).length >= recipients;
+  if (done) {
+    fresh.viewOnce.expired = true;
+    fresh.viewOnce.key = undefined;
+    await fresh.save();
+    Photo.deleteOne({ key: photo.key }).catch(() => {});
+  }
+  const io = req.app.get('io');
+  const patch = { _id: String(m._id), viewOnce: { seconds: fresh.viewOnce.seconds || 0, openedBy: fresh.viewOnce.openedBy.map(String), expired: !!fresh.viewOnce.expired } };
+  const rooms = m.group ? [groupRoom(m.group)] : [String(m.to), String(m.from)];
+  rooms.reduce((t, r) => t.to(r), io).emit('message:patch', patch);
+
+  const d = photo.data;
+  const buf = Buffer.isBuffer(d) ? d : d?.buffer ? Buffer.from(d.buffer) : Buffer.from(d?.data || []);
+  res.set({ 'Content-Type': photo.mime, 'Cache-Control': 'no-store', 'Content-Length': buf.length, 'X-View-Seconds': String(m.viewOnce.seconds || 0) });
+  res.end(buf);
+});
+
+router.notMuted = notMuted;
 module.exports = router;

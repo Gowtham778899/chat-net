@@ -1,5 +1,11 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const LIBRARY = require('../ai-library');
+const Message = require('../models/Message');
+const Group = require('../models/Group');
+const { hasAI, askAI, parseJSON, fence, DATA_RULE } = require('../aiClient');
+const { canSee, chatAccess, chatLines, sid } = require('../chat');
+const { chatReadable } = require('../chatlock');
 
 /*
   AI message helper.
@@ -76,44 +82,8 @@ function parseList(text) {
   }
 }
 
-async function askAnthropic(prompt) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: process.env.AI_MODEL || 'claude-haiku-5-5',
-      max_tokens: 700,
-      messages: [{ role: 'user', content: prompt }],
-    }),
-  });
-  if (!r.ok) throw new Error(`Anthropic ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  return d.content?.map((c) => c.text || '').join('') || '';
-}
-
-async function askGemini(prompt) {
-  const model = process.env.AI_MODEL || 'gemini-2.5-flash';
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    signal: AbortSignal.timeout(20000),
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 1, maxOutputTokens: 700, responseMimeType: 'application/json' },
-    }),
-  });
-  if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  return d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-}
-
 router.get('/status', (req, res) => {
-  res.json({ ai: !!(process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY) });
+  res.json({ ai: hasAI() });
 });
 
 router.post('/suggest', async (req, res) => {
@@ -128,11 +98,10 @@ router.post('/suggest', async (req, res) => {
 
   if (limited(req.userId)) return res.status(429).json({ error: 'Slow down a little — try again in a minute.' });
 
-  const hasAI = process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY;
-  if (hasAI) {
+  if (hasAI()) {
     try {
       const prompt = buildPrompt({ category, recipient, topic, language, context });
-      const text = process.env.ANTHROPIC_API_KEY ? await askAnthropic(prompt) : await askGemini(prompt);
+      const text = await askAI(prompt, { json: true });
       const suggestions = parseList(text);
       if (suggestions) return res.json({ suggestions, source: 'ai' });
     } catch (err) {
@@ -140,6 +109,135 @@ router.post('/suggest', async (req, res) => {
     }
   }
   res.json({ suggestions: builtin(category, recipient), source: 'builtin' });
+});
+
+
+// ---------- Smart replies, translation and chat summary (read the chat on the server, never trust the browser) ----------
+const limitedBy = (kind, userId, max) => {
+  const key = `${kind}:${userId}`;
+  const now = Date.now();
+  const list = (hits.get(key) || []).filter((t) => now - t < 60000);
+  list.push(now);
+  hits.set(key, list);
+  return list.length > max;
+};
+
+// A message I'm allowed to see, plus the chat it belongs to
+async function loadMessage(req, res) {
+  const id = req.body.messageId;
+  const m = mongoose.isValidObjectId(id) ? await Message.findById(id).lean() : null;
+  if (!m || m.deleted || m.removedByAdmin || m.type !== 'text' || !m.text || !(await canSee(req.userId, m))) {
+    res.status(404).json({ error: 'That message isn’t available.' });
+    return null;
+  }
+  const chatId = m.group ? sid(m.group) : sid(m.from) === String(req.userId) ? sid(m.to) : sid(m.from);
+  if (!(await chatReadable(req, res, chatId))) return null;
+  return { m, chatId };
+}
+
+// Plain fallback when there's no AI key: a few sensible answers by the kind of message
+function quickReplies(text) {
+  const t = text.toLowerCase();
+  if (/\b(thanks|thank you|thx|tq)\b/.test(t)) return { polite: 'You’re most welcome! Happy to help 🙏', casual: 'No problem 😊', funny: 'Anytime — I accept payment in biryani 😄' };
+  if (/\b(sorry|my bad|apolog)/.test(t)) return { polite: 'No worries at all, thanks for telling me.', casual: 'It’s okay, don’t stress 🙂', funny: 'You’re forgiven. This time. 😌' };
+  if (/\b(happy birthday|congrat|all the best|good luck)/.test(t)) return { polite: 'Thank you so much, that means a lot! 🙏', casual: 'Thanks yaar! 😊', funny: 'Aww stop it, you’re making me blush 🙈' };
+  if (/\b(good morning|gm)\b/.test(t)) return { polite: 'Good morning! Hope you have a wonderful day.', casual: 'Morning! ☀️', funny: 'Morning! Is it too early to say I need coffee? ☕' };
+  if (/\b(good night|gn)\b/.test(t)) return { polite: 'Good night, sleep well. 🌙', casual: 'Night night 😴', funny: 'Going to sleep now. Don’t miss me too much 😜' };
+  if (/\b(hi|hello|hey|hii+)\b/.test(t) && t.length < 25) return { polite: 'Hello! How are you doing?', casual: 'Hey! What’s up? 😊', funny: 'Hey you! Did you miss me or is it the WiFi? 😄' };
+  if (/\?\s*$/.test(t)) return { polite: 'Yes, that works for me. Let me know the details.', casual: 'Yeah sure 👍', funny: 'Let me consult my magic 8-ball… signs point to yes 🎱' };
+  return { polite: 'Thanks for letting me know. I’ll get back to you soon.', casual: 'Okay got it 👍', funny: 'Noted! Filing this under “important things” 📁😄' };
+}
+
+router.post('/smart-replies', async (req, res) => {
+  if (limitedBy('sr', req.userId, 20)) return res.status(429).json({ error: 'Slow down a little — try again in a minute.' });
+  const found = await loadMessage(req, res);
+  if (!found) return;
+  const { m } = found;
+  const base = await chatAccess(req.userId, m.group ? { group: m.group } : { to: sid(m.from) === String(req.userId) ? m.to : m.from });
+  const { lines } = base.error ? { lines: [] } : await chatLines(req.userId, base, 8);
+  if (hasAI()) {
+    try {
+      const prompt = `You write chat replies for "Me". Suggest three replies to the LAST message, one per tone.
+${DATA_RULE}
+
+${fence(lines.length ? lines : [`Them: ${m.text.slice(0, 500)}`])}
+
+Tones:
+- polite: respectful and warm
+- casual: relaxed, like texting a friend (Indian English is fine)
+- funny: light humour, never mean or about someone's body, religion or caste
+
+Each reply is one or two short sentences with at most one emoji. Reply to what was actually asked.
+Answer ONLY with JSON: {"polite": "...", "casual": "...", "funny": "..."}`;
+      const out = parseJSON(await askAI(prompt, { json: true, maxTokens: 400 }));
+      const pick = (k) => (typeof out?.[k] === 'string' && out[k].trim() ? out[k].trim().slice(0, 300) : null);
+      if (pick('polite') && pick('casual') && pick('funny')) return res.json({ replies: { polite: pick('polite'), casual: pick('casual'), funny: pick('funny') }, source: 'ai' });
+    } catch (err) { console.error('smart replies failed:', err.message); }
+  }
+  res.json({ replies: quickReplies(m.text), source: 'builtin' });
+});
+
+const LANGS = ['English', 'Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Marathi', 'Bengali', 'Gujarati', 'Punjabi', 'Urdu', 'Odia', 'Spanish', 'French', 'German', 'Arabic', 'Japanese', 'Korean', 'Chinese', 'Portuguese', 'Russian'];
+router.get('/languages', (req, res) => res.json({ languages: LANGS, ai: hasAI() }));
+
+router.post('/translate', async (req, res) => {
+  if (limitedBy('tr', req.userId, 30)) return res.status(429).json({ error: 'Slow down a little — try again in a minute.' });
+  const to = LANGS.find((l) => l.toLowerCase() === String(req.body.to || '').toLowerCase());
+  if (!to) return res.status(400).json({ error: 'Pick a language from the list.' });
+  if (!hasAI()) return res.status(503).json({ error: 'Translation needs the AI key. Ask the site owner to add GEMINI_API_KEY (it’s free).' });
+  const found = await loadMessage(req, res);
+  if (!found) return;
+  try {
+    const prompt = `Translate the chat message below into ${to}. Keep the tone, emojis, names and slang meaning. If it is already in ${to}, return it unchanged.
+${DATA_RULE}
+
+${fence([found.m.text.slice(0, 2000)])}
+
+Answer ONLY with JSON: {"translation": "...", "from": "<language the message was written in>"}`;
+    const out = parseJSON(await askAI(prompt, { json: true, maxTokens: 900 }));
+    if (typeof out?.translation !== 'string' || !out.translation.trim()) throw new Error('empty');
+    res.json({ translation: out.translation.trim().slice(0, 4000), from: String(out.from || '').slice(0, 30), to });
+  } catch (err) {
+    console.error('translate failed:', err.message);
+    res.status(502).json({ error: 'The translator didn’t answer. Please try again.' });
+  }
+});
+
+// "Catch me up": a short summary of the last N messages
+function extractiveSummary(lines) {
+  const who = new Map();
+  for (const l of lines) { const n = l.split(':')[0]; who.set(n, (who.get(n) || 0) + 1); }
+  const top = [...who.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${n} (${c})`);
+  const qs = lines.filter((l) => /\?\s*$/.test(l)).slice(-2).map((l) => l.slice(0, 120));
+  const out = [`${lines.length} messages. Most active: ${top.join(', ')}.`];
+  if (qs.length) out.push(`Open questions: ${qs.join(' · ')}`);
+  out.push(`Latest: ${lines[lines.length - 1].slice(0, 140)}`);
+  return out;
+}
+
+router.post('/summary', async (req, res) => {
+  if (limitedBy('sum', req.userId, 6)) return res.status(429).json({ error: 'Slow down a little — try again in a minute.' });
+  const t = await chatAccess(req.userId, { to: req.body.to, group: req.body.group });
+  if (t.error) return res.status(404).json({ error: t.error });
+  if (!(await chatReadable(req, res, t.group || t.to))) return;
+  const limit = Math.min(200, Math.max(15, Math.round(Number(req.body.limit)) || 40));
+  const { lines } = await chatLines(req.userId, t, limit);
+  if (lines.length < 3) return res.json({ lines: ['Nothing much to catch up on yet.'], count: lines.length, source: 'builtin' });
+  if (hasAI()) {
+    try {
+      const prompt = `Summarise this chat for the person who is called "Me", who missed it. Write exactly 5 short lines (fewer only if there is truly less to say).
+Cover: what people talked about, any decisions or plans (with times/places if given), anything asked of "Me" or waiting for an answer, and the mood. Use names. Plain text, no markdown, each line under 140 characters. Messages marked [photo] / [voice message] can't be read: just mention them if important.
+${DATA_RULE}
+
+${fence(lines)}
+
+Answer ONLY with JSON: {"lines": ["...", "..."]}`;
+      const out = parseJSON(await askAI(prompt, { json: true, maxTokens: 600 }));
+      const got = (out?.lines || []).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 220)).slice(0, 6);
+      if (got.length) return res.json({ lines: got, count: lines.length, source: 'ai' });
+    } catch (err) { console.error('summary failed:', err.message); }
+  }
+  res.json({ lines: extractiveSummary(lines), count: lines.length, source: 'builtin' });
 });
 
 module.exports = router;

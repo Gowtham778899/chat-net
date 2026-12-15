@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar';
 import { fileUrl } from '../api';
 import { adminApi, fmtAgo, fmtDate, fmtHours } from './adminApi';
-import { Badge, Bars, Empty, KIND_TONE, Pager, SEV_TONE, Stat, UserChip } from './ui';
+import { AiScanCard, Badge, Bars, Empty, KIND_TONE, Pager, SEV_TONE, Stat, UserChip } from './ui';
 
 function useLoad(fn, deps) {
   const [data, setData] = useState(null);
@@ -215,6 +215,7 @@ export function UserDetail({ id, go, me, toast }) {
 // ---------------- Chat viewer ----------------
 function MsgBody({ m }) {
   if (m.removedByAdmin) return <em className="adm-muted">🚫 Removed by an admin</em>;
+  if (m.viewOnce) return <span>🕶️ View-once photo <em className="adm-muted">(private: admins can’t see it)</em></span>;
   if (m.type === 'image') return <a href={fileUrl(m.imageUrl)} target="_blank" rel="noreferrer"><img className="adm-msg-img" src={fileUrl(m.imageUrl)} alt="" /></a>;
   if (m.type === 'gif') return <img className="adm-msg-img" src={m.imageUrl} alt="GIF" />;
   if (m.type === 'sticker') return <span>✨ Sticker: {m.sticker}</span>;
@@ -256,6 +257,7 @@ export function ChatViewer({ a, b, go, query, toast }) {
         <UserChip user={ua} onOpen={(id) => go(`/users/${id}`)} /> <span className="adm-muted">⇄</span> <UserChip user={ub} onOpen={(id) => go(`/users/${id}`)} />
         <span className="adm-muted adm-right">Viewing is recorded in the activity log</span>
       </div>
+      <div className="adm-card"><AiScanCard body={{ a, b }} toast={toast} onOpenMessage={(id) => document.getElementById(`m-${id}`)?.scrollIntoView({ block: 'center' })} /></div>
       <div className="adm-card adm-chatbox" ref={box}>
         {state.more && <button className="adm-more" onClick={() => load(state.messages[0]?.createdAt)}>Load older messages</button>}
         {state.messages.length === 0 && <Empty>No messages.</Empty>}
@@ -372,6 +374,7 @@ export function GroupViewer({ id, go, query, toast }) {
         </div>
         <span className="adm-muted adm-right">Viewing is recorded in the activity log</span>
       </div>
+      <div className="adm-card"><AiScanCard body={{ group: id }} toast={toast} onOpenMessage={(mid) => document.getElementById(`m-${mid}`)?.scrollIntoView({ block: 'center' })} /></div>
       <div className="adm-card adm-chatbox" ref={box}>
         {state.more && <button className="adm-more" onClick={() => load(state.messages[0]?.createdAt)}>Load older messages</button>}
         {state.messages.length === 0 && <Empty>No messages.</Empty>}

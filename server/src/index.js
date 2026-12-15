@@ -24,6 +24,11 @@ const supportRoutes = require('./routes/support');
 const accountRoutes = require('./routes/account');
 const groupRoutes = require('./routes/groups');
 const statusRoutes = require('./routes/status');
+const toolsRoutes = require('./routes/tools');
+const scheduledRoutes = require('./routes/scheduled');
+const secretRoutes = require('./routes/secret');
+const vibeRoutes = require('./routes/vibe');
+const scheduler = require('./scheduler');
 const adminLogin = require('./admin/loginRoutes');
 const adminRoutes = require('./admin/routes');
 const setupAdminSocket = require('./admin/socket');
@@ -54,7 +59,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'SAMEORIGIN',
-    'Permissions-Policy': 'geolocation=()',
+    'Permissions-Policy': 'geolocation=(self)', // live location needs it for our own pages
   });
   if (req.path.startsWith('/api/admin')) res.set('Cache-Control', 'no-store');
   next();
@@ -73,6 +78,10 @@ app.use('/api/media', mediaRoutes);
 app.use('/api/account', requireAuth, accountRoutes);
 app.use('/api/groups', requireAuth, groupRoutes);
 app.use('/api/status', requireAuth, statusRoutes);
+app.use('/api/tools', requireAuth, toolsRoutes);
+app.use('/api/scheduled', requireAuth, scheduledRoutes);
+app.use('/api/secret', requireAuth, secretRoutes);
+app.use('/api/vibe', requireAuth, vibeRoutes);
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin/auth', adminLogin.router);
@@ -96,6 +105,7 @@ mongoose
   .then(() => {
     console.log('✅ Connected to MongoDB');
     adminLogin.bootstrapOwner();
+    scheduler.start(io);
     server.listen(PORT, () => console.log(`🚀 Chat Net server running on http://localhost:${PORT}`));
   })
   .catch((err) => {
