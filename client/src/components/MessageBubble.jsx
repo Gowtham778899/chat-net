@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import Sticker from './Sticker';
 import VoicePlayer from './VoicePlayer';
 import { bigEmojiCount } from '../emojis';
@@ -55,6 +55,21 @@ export function Reactions({ m, myId, onOpen }) {
       {top.map((e) => <span key={e}>{e}</span>)}
       {m.reactions.length > 1 && <small>{m.reactions.length}</small>}
     </button>
+  );
+}
+
+function Transcript({ t }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="transcript" onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => setOpen((v) => !v)}>📝 {open ? 'Hide transcript' : 'Transcript'}{t.summary?.length ? ` · ${t.summary.length} key points` : ''}</button>
+      {open && (
+        <>
+          {t.summary?.length > 0 && <ul>{t.summary.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+          <p>{t.text}</p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -131,7 +146,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
   const reactions = <Reactions m={m} myId={me._id} onOpen={onReactions} />;
 
   // View-once photos and the chat tools (poll, to-do, expense, live location)
-  if (m.viewOnce || ['poll', 'todo', 'expense', 'location'].includes(m.type)) {
+  if (m.viewOnce || ['poll', 'todo', 'expense', 'location', 'file', 'studyset', 'room'].includes(m.type)) {
     return (
       <div className={rowCls} data-mid={m._id}>
         <div className="msg-wrap" {...press}>
@@ -175,6 +190,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
           <div className="bubble voice-bubble">
             {nameTag}{fwd}{quote}
             <VoicePlayer m={m} sender={sender || peer} mine={mine} />
+            {m.transcript?.text && <Transcript t={m.transcript} />}
             {meta}
           </div>
           {menuBtn}

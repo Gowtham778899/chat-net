@@ -92,6 +92,82 @@ export function Reports({ go, toast, live }) {
   );
 }
 
+// ---------------- Premium ----------------
+const PLAN_LABEL = { monthly: 'Monthly · ₹9', yearly: 'Yearly · ₹99', gift: 'Gift' };
+export function PremiumAdmin({ go, toast, live }) {
+  const [status, setStatus] = useState('pending');
+  const [tab, setTab] = useState('requests');
+  const { data, error, reload } = useLoad(() => adminApi(`/premium?status=${status}`), [status, live?.premium]);
+  const [gift, setGift] = useState({ q: '', users: [], user: null, days: 30 });
+  const grant = async (body, msg) => { try { await adminApi('/premium/grant', { method: 'POST', body }); toast(msg); reload(); } catch (e) { toast(e.message, 'error'); } };
+  const approve = (r) => { const reply = prompt(`Approve ${PLAN_LABEL[r.plan]} for @${r.user?.username}?${r.reference ? `\nPayment reference: ${r.reference}` : ''}\n\nOptional message to the student:`, 'Welcome to Premium! ✨'); if (reply !== null) grant({ userId: r.user._id, plan: r.plan, requestId: r._id, reply }, 'Premium activated'); };
+  const reject = async (r) => { const reply = prompt(`Reject @${r.user?.username}'s request? Reason (the student sees it):`); if (reply === null) return; try { await adminApi(`/premium/requests/${r._id}`, { method: 'PATCH', body: { status: 'rejected', reply } }); toast('Request rejected'); reload(); } catch (e) { toast(e.message, 'error'); } };
+  const revoke = async (u) => { const reason = prompt(`Remove Premium from @${u.username}? Reason (saved in the activity log):`); if (reason === null) return; try { await adminApi('/premium/revoke', { method: 'POST', body: { userId: u._id, reason } }); toast('Premium removed'); reload(); } catch (e) { toast(e.message, 'error'); } };
+  const search = async (q) => { setGift((g) => ({ ...g, q, user: null })); if (q.trim().length < 2) return setGift((g) => ({ ...g, users: [] })); try { const d = await adminApi(`/users?q=${encodeURIComponent(q)}&limit=6`); setGift((g) => ({ ...g, users: d.users })); } catch { /* ignore */ } };
+  return (
+    <div className="adm-page">
+      <div className="adm-stats">
+        <div className="adm-card adm-stat"><small>Premium users</small><b>{data?.active ?? '…'}</b></div>
+        <div className="adm-card adm-stat"><small>Waiting requests</small><b>{data?.pending ?? '…'}</b></div>
+        <div className="adm-card adm-stat"><small>Plans</small><b className="adm-plans">₹9 / month · ₹99 / year</b></div>
+      </div>
+      <p className="adm-muted">Online payments aren’t connected yet. Students send a request (optionally with a UPI / payment reference); check the payment, then approve. Every decision is saved in the activity log.</p>
+      <div className="adm-toolbar">
+        <Seg value={tab} onChange={setTab} options={[['requests', 'Requests'], ['members', 'Premium users'], ['gift', 'Gift Premium']]} />
+        {tab === 'requests' && <Seg value={status} onChange={setStatus} options={[['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled'], ['all', 'All']]} />}
+      </div>
+      {error && <Empty>{error}</Empty>}
+      {data && tab === 'requests' && (data.requests.length === 0 ? <Empty>No requests here.</Empty> : (
+        <div className="adm-cards">
+          {data.requests.map((r) => (
+            <div key={r._id} className="adm-card adm-flag">
+              <div className="adm-flag-top"><Badge tone={r.plan === 'yearly' ? 'green' : 'blue'}>{PLAN_LABEL[r.plan]}</Badge><Badge tone={STATUS_TONE[r.status === 'approved' ? 'resolved' : r.status === 'pending' ? 'open' : 'dismissed']}>{r.status}</Badge><span className="adm-muted adm-right">{fmtDate(r.createdAt)}</span></div>
+              <div className="adm-row"><UserChip user={r.user} onOpen={(id) => go(`/users/${id}`)} />{r.user?.premium && <Badge tone="green">Premium until {fmtDate(r.user.premium.until)}</Badge>}</div>
+              {r.reference && <p>Payment reference: <strong>{r.reference}</strong></p>}
+              {r.note && <blockquote>“{r.note}”</blockquote>}
+              {r.decidedBy && <p className="adm-muted">{r.status} by {r.decidedBy} · {fmtAgo(r.decidedAt)}{r.reply ? ` · “${r.reply}”` : ''}</p>}
+              {r.status === 'pending' && r.user && <div className="adm-actions row"><button onClick={() => approve(r)}>Approve</button><button className="ghost" onClick={() => reject(r)}>Reject</button></div>}
+            </div>
+          ))}
+        </div>
+      ))}
+      {data && tab === 'members' && (data.members.length === 0 ? <Empty>No Premium users yet.</Empty> : (
+        <div className="adm-card adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr><th>User</th><th>Plan</th><th>Since</th><th>Ends</th><th>Given by</th><th /></tr></thead>
+            <tbody>
+              {data.members.map((u) => (
+                <tr key={u._id}>
+                  <td><UserChip user={u} onOpen={(id) => go(`/users/${id}`)} /></td>
+                  <td>{PLAN_LABEL[u.premium.plan] || u.premium.plan}</td>
+                  <td>{fmtDate(u.premium.since)}</td>
+                  <td>{fmtDate(u.premium.until)}</td>
+                  <td className="adm-muted">{u.premium.by}</td>
+                  <td><div className="adm-actions row"><button onClick={() => grant({ userId: u._id, plan: 'monthly' }, '+30 days added')}>+30 days</button><button className="ghost" onClick={() => revoke(u)}>Remove</button></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {tab === 'gift' && (
+        <div className="adm-card adm-gift">
+          <h3>🎁 Gift Premium</h3>
+          <input value={gift.q} onChange={(e) => search(e.target.value)} placeholder="Search name, username or email" />
+          {!gift.user && gift.users.map((u) => <button key={u._id} className="adm-pick" onClick={() => setGift((g) => ({ ...g, user: u, users: [] }))}><UserChip user={u} /></button>)}
+          {gift.user && (
+            <>
+              <div className="adm-row"><UserChip user={gift.user} /><button className="ghost" onClick={() => setGift((g) => ({ ...g, user: null }))}>Change</button></div>
+              <label>Days <select value={gift.days} onChange={(e) => setGift((g) => ({ ...g, days: Number(e.target.value) }))}>{[7, 30, 90, 180, 365].map((d) => <option key={d} value={d}>{d} days</option>)}</select></label>
+              <div className="adm-actions row"><button onClick={() => grant({ userId: gift.user._id, days: gift.days }, `Gifted ${gift.days} days of Premium`)}>Gift Premium</button></div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------- Support tickets ----------------
 export function Tickets({ go, live }) {
   const [status, setStatus] = useState('open');

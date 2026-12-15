@@ -273,3 +273,30 @@ Open **Profile** (dock) to find:
 - **Live location** only updates while Chat Net is open on the sharer's device (browsers pause location in the background).
 - **Secret chats** are a PIN lock and a server-side guard, not end-to-end encryption.
 - **Privacy from admins:** admins can't see view-once photos; they see only that one was sent.
+
+## Chat Net Premium (students) — ₹9/month or ₹99/year
+
+Free users keep everything above. Premium adds student tools. **Online payments aren't connected yet:** students tap **Profile → Chat Net Premium → Request** (they can add a UPI/payment reference), and an admin approves it on **Admin → ✨ Premium**. Admins can also gift Premium or remove it; every decision is in the activity log.
+
+| Feature | Free | Premium |
+|---|---|---|
+| 🤖 **Study Buddy**: AI tutor for doubts, photo of a question, explain / step-by-step / hint / quiz-me | 5 a day | 200 a day |
+| 🧠 **Quizzes & flashcards** from notes, a chat, a photo, a PDF or lecture notes; share them in chats | 1 a day | 30 a day |
+| 🎙️ **Lecture notes**: upload a recording → full text + key points → make a quiz | — | ✓ |
+| 📝 **Voice note transcripts** (once made, everyone in the chat can read it) | read only | ✓ |
+| 🎥 **Study rooms**: group video (up to 6) with a shared Pomodoro timer; time counts for everyone's streak | join | host |
+| 📅 **Homework & exam tracker** with reminders and exam countdowns | 10 open tasks | unlimited |
+| ⏱️ **Focus timer + study streaks** (25+ minutes a day) | ✓ | ✓ |
+| 📄 **Send documents** (PDF, Word, PPT, Excel, ZIP…) | download only | up to 25 MB |
+| 🎤 Voice notes | 5 min | 30 min |
+| 🖨️ Export a chat to PDF | — | ✓ |
+| 🎨 Glass themes (6) + ✨ badge | — | ✓ |
+
+The **Study** tab in the dock (where Help used to be; Help & support is now in Profile) opens all of this.
+
+Notes:
+- AI study tools need `GEMINI_API_KEY` (free). Transcripts and lecture notes need Gemini specifically (Claude can't listen to audio). Without a key the tracker, timer, study rooms and documents still work.
+- Lecture recordings must be under 20 MB (MP3/M4A recommended). The audio isn't stored, only the text.
+- Documents are stored in MongoDB in 1 MB pieces. MongoDB Atlas's free tier holds 512 MB in total, so watch the size if many documents are shared (Admin → Dashboard), or move to a paid tier / cloud storage later.
+- Study rooms connect browsers directly. Across different networks they need the TURN server from section 7, like calls.
+- Reminders pop up while Chat Net is open (and as a browser notification if allowed).

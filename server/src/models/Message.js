@@ -29,13 +29,19 @@ const locationSchema = sub({
   ended: { type: Boolean, default: false },
 });
 
+// Premium / study
+const fileSchema = sub({ key: String, name: String, size: Number, mime: String });
+const studysetSchema = sub({ id: ObjectId, title: String, questions: Number, cards: Number });
+const roomSchema = sub({ id: String, name: String, host: { type: ObjectId, ref: 'User' }, active: Boolean, endedAt: Date });
+const transcriptSchema = sub({ text: String, summary: [String], lang: String, at: Date });
+
 const messageSchema = new mongoose.Schema(
   {
     from: { type: ObjectId, ref: 'User', required: true, index: true },
     // A message goes either to one person (`to`) or to a group (`group`)
     to: { type: ObjectId, ref: 'User', index: true, required: function () { return !this.group; } },
     group: { type: ObjectId, ref: 'Group', index: true },
-    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker', 'audio', 'system', 'poll', 'todo', 'expense', 'location'], default: 'text' },
+    type: { type: String, enum: ['text', 'image', 'call', 'gif', 'sticker', 'audio', 'system', 'poll', 'todo', 'expense', 'location', 'file', 'studyset', 'room'], default: 'text' },
     text: { type: String, default: '', maxlength: 4000 },
     imageUrl: { type: String }, // photo, or GIF link
     audioUrl: { type: String }, // voice message
@@ -63,6 +69,10 @@ const messageSchema = new mongoose.Schema(
     expense: { type: expenseSchema },
     // Live location: only the latest point is kept, and it is wiped when sharing ends
     location: { type: locationSchema },
+    file: { type: fileSchema },           // shared document (Premium)
+    studyset: { type: studysetSchema },   // shared quiz / flashcards
+    room: { type: roomSchema },           // study room invite
+    transcript: { type: transcriptSchema }, // voice note → text (Premium)
     auto: { type: Boolean, default: false }, // sent by Focus mode auto-reply
     reactions: [{ _id: false, user: { type: ObjectId, ref: 'User' }, emoji: String }],
     forwarded: { type: Boolean, default: false },

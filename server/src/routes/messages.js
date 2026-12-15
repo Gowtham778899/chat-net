@@ -13,6 +13,9 @@ const { chatReadable, lockedChatIds } = require('../chatlock');
 const { maybeAutoReply } = require('../focus');
 const { scanMessage } = require('../admin/moderation');
 const { isConnected } = require('../presence');
+const StoredFile = require('../models/StoredFile');
+const FileChunk = require('../models/FileChunk');
+const { isPremium, limitsOf, upgradeError } = require('../premium');
 
 const router = express.Router();
 
@@ -195,18 +198,22 @@ router.post('/image', notMuted, upload.single('image'), async (req, res) => {
 // Send a voice message (recorded in the browser)
 const voiceUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 6 * 1024 * 1024 }, // ~5+ minutes of voice
+  limits: { fileSize: 26 * 1024 * 1024 }, // up to 30 minutes for Premium (checked per plan below)
   fileFilter: (req, file, cb) => cb(null, /^(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|m4a|wav)/.test(file.mimetype)),
 });
 
 router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) => {
   if (!req.file || !req.file.size) return res.status(400).json({ error: 'No recording received' });
+  const sender = await User.findById(req.userId).select('premium').lean();
+  const maxSec = limitsOf(sender).voiceSeconds;
+  if (req.file.size > (isPremium(sender) ? 26 : 6) * 1024 * 1024 || Number(req.body.duration) > maxSec + 5)
+    return isPremium(sender) ? res.status(413).json({ error: 'Voice messages can be up to 30 minutes.' }) : upgradeError(res, 'Free voice messages are up to 5 minutes. Premium allows 30 minutes.', 'voice');
   const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
   if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });
 
   const key = crypto.randomBytes(18).toString('hex');
   await VoiceNote.create({ key, owner: req.userId, mime: req.file.mimetype.replace(/^video\//, 'audio/'), data: req.file.buffer });
-  const duration = Math.max(1, Math.min(600, Math.round(Number(req.body.duration) || 1)));
+  const duration = Math.max(1, Math.min(maxSec, Math.round(Number(req.body.duration) || 1)));
 
   const message = await Message.create({
     from: req.userId,
@@ -219,6 +226,62 @@ router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) =>
   sendOut(req, message, t);
   if (!t.group) maybeAutoReply(req.app.get('io'), message);
   res.status(201).json({ message: forUser(message, req.userId) });
+});
+
+// ---------- Documents (PDF, Word, PowerPoint, Excel, text, zip) ----------
+// Premium users can send them (up to 25 MB). Anyone in the chat can download them.
+const DOC_TYPES = /^(application\/(pdf|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|vnd\.ms-(powerpoint|excel)|zip|x-zip-compressed|vnd\.oasis\.opendocument\.(text|presentation|spreadsheet)|rtf)|text\/(plain|csv|markdown)|image\/(jpeg|png|webp))$/;
+const CHUNK = 1024 * 1024;
+const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } }).single('file');
+const safeName = (n) => String(n || 'file').normalize('NFC').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 150) || 'file';
+
+router.post('/file', notMuted, (req, res, next) => docUpload(req, res, (err) => {
+  if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Documents can be up to 25 MB.' });
+  if (err) return res.status(400).json({ error: 'Couldn’t read that file.' });
+  next();
+}), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Choose a document.' });
+    const sender = await User.findById(req.userId).select('premium').lean();
+    if (!isPremium(sender)) return upgradeError(res, 'Sending documents (PDF, Word, PPT…) is a Premium feature.', 'files');
+    if (!DOC_TYPES.test(req.file.mimetype)) return res.status(400).json({ error: 'You can send PDF, Word, PowerPoint, Excel, text, CSV and ZIP files.' });
+    const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
+    if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });
+    const key = crypto.randomBytes(18).toString('hex');
+    const name = safeName(req.file.originalname);
+    const chunks = Math.ceil(req.file.size / CHUNK);
+    for (let n = 0; n < chunks; n++) await FileChunk.create({ key, n, data: req.file.buffer.subarray(n * CHUNK, (n + 1) * CHUNK) });
+    await StoredFile.create({ key, owner: req.userId, name, mime: req.file.mimetype, size: req.file.size, chunks });
+    const caption = String(req.body.caption || '').trim().slice(0, 700);
+    const message = await Message.create({
+      from: req.userId, ...(t.group ? { group: t.group } : { to: t.to }), type: 'file', text: caption,
+      file: { key, name, size: req.file.size, mime: req.file.mimetype },
+      status: t.group || isConnected(t.to) ? 'delivered' : 'sent',
+    });
+    sendOut(req, message, t);
+    if (!t.group) maybeAutoReply(req.app.get('io'), message);
+    res.status(201).json({ message: forUser(message, req.userId) });
+  } catch (err) { console.error('file:', err.message); res.status(500).json({ error: 'Could not send the file.' }); }
+});
+
+// Download: only people who can see a message with this file
+router.get('/file/:key', async (req, res) => {
+  try {
+    const key = String(req.params.key);
+    const f = /^[a-f0-9]{36}$/.test(key) && (await StoredFile.findOne({ key }).lean());
+    if (!f) return res.status(404).json({ error: 'File not found' });
+    const msgs = await Message.find({ type: 'file', 'file.key': key, deleted: { $ne: true }, removedByAdmin: { $ne: true } }).limit(30);
+    let ok = false;
+    for (const m of msgs) if (await canSee(req.userId, m)) { ok = true; break; }
+    if (!ok) return res.status(404).json({ error: 'File not found' });
+    res.set({ 'Content-Type': f.mime, 'Content-Length': String(f.size), 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    for (let n = 0; n < f.chunks; n++) {
+      const c = await FileChunk.findOne({ key, n }).lean();
+      if (!c) break;
+      res.write(Buffer.from(c.data.buffer || c.data));
+    }
+    res.end();
+  } catch (err) { console.error('file get:', err.message); if (!res.headersSent) res.status(500).json({ error: 'Could not download.' }); else res.end(); }
 });
 
 // Open a view-once / timed photo. It can be opened ONCE per person: the picture is sent only now.

@@ -267,7 +267,50 @@ function LocationBody({ m, mine, tools }) {
   );
 }
 
+// ===================== Study / Premium bubbles =====================
+const FILE_IC = (mime = '', name = '') => (/pdf/.test(mime) ? '📕' : /word|opendocument\.text|rtf/.test(mime) ? '📘' : /presentation|powerpoint/.test(mime) ? '📙' : /sheet|excel|csv/.test(mime) ? '📗' : /zip/.test(mime) ? '🗜️' : /image/.test(mime) ? '🖼️' : '📄');
+export const sizeText = (b = 0) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+function FileBody({ m, tools }) {
+  const [busy, setBusy] = useState(false);
+  const f = m.file || {};
+  const ext = (f.name || '').split('.').pop()?.toUpperCase().slice(0, 5);
+  return (
+    <div className="tool-body file">
+      <button type="button" className="file-card" disabled={busy} onClick={async (e) => { e.stopPropagation(); setBusy(true); try { await tools.download(m); } finally { setBusy(false); } }}>
+        <span className="file-ic">{FILE_IC(f.mime, f.name)}</span>
+        <span className="file-meta"><strong>{f.name}</strong><small>{[ext, sizeText(f.size)].filter(Boolean).join(' · ')}</small></span>
+        <span className="file-dl">{busy ? '…' : '⬇'}</span>
+      </button>
+      {m.text && <span className="text">{m.text}</span>}
+    </div>
+  );
+}
+function StudySetBody({ m, tools }) {
+  const s = m.studyset || {};
+  return (
+    <div className="tool-body sset">
+      <strong className="tool-title">🧠 {s.title}</strong>
+      <small className="tool-sub">{s.questions} questions · {s.cards} flashcards</small>
+      <button type="button" className="tool-cta" onClick={(e) => { e.stopPropagation(); tools.openSet(s.id); }}>Practise</button>
+    </div>
+  );
+}
+function RoomBody({ m, me, people, tools }) {
+  const r = m.room || {};
+  const host = r.host === me._id ? 'You' : people.get(r.host)?.name?.split(' ')[0] || 'Someone';
+  return (
+    <div className={`tool-body room ${r.active ? '' : 'ended'}`}>
+      <strong className="tool-title">🎥 {r.name}</strong>
+      <small className="tool-sub">{r.active ? `Study room · started by ${host} · up to 6 people` : 'Study room ended'}</small>
+      {r.active && <button type="button" className="tool-cta" onClick={(e) => { e.stopPropagation(); tools.joinRoom(r.id); }}>Join room</button>}
+    </div>
+  );
+}
+
 export function ToolBody({ m, me, mine, people, tools }) {
+  if (m.type === 'file' && m.file) return <FileBody m={m} tools={tools} />;
+  if (m.type === 'studyset' && m.studyset) return <StudySetBody m={m} tools={tools} />;
+  if (m.type === 'room' && m.room) return <RoomBody m={m} me={me} people={people} tools={tools} />;
   if (m.type === 'poll' && m.poll) return <PollBody m={m} me={me} tools={tools} />;
   if (m.type === 'todo' && m.todo) return <TodoBody m={m} me={me} people={people} tools={tools} />;
   if (m.type === 'expense' && m.expense) return <ExpenseBody m={m} me={me} people={people} tools={tools} />;
