@@ -1707,7 +1707,12 @@ body::after { opacity: .8; }
 .tool-label.late { color: #ff9b8a; }
 
 /* Study Buddy */
-.bd-thread { display: grid; gap: 10px; padding: 0 16px 10px; }
+/* The composer should always sit right above the dock, not wherever the thread content happens to end.
+   Make the panel's own scroll area a flex column: the thread scrolls in the remaining space, the
+   composer is a normal (non-growing) flex item, so it's pinned to the bottom regardless of thread length. */
+.list:has(.bd-compose) { display: flex; flex-direction: column; }
+.list:has(.bd-compose) .bd-thread { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.bd-thread { display: grid; gap: 10px; padding: 0 16px 10px; align-content: start; }
 .bd-empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 18px 8px; } .bd-empty > span { font-size: 44px; } .bd-empty small { color: var(--muted); }
 .bd-msg { position: relative; max-width: 92%; padding: 10px 14px; border-radius: 18px; font-size: 14.5px; line-height: 1.5; }
 .bd-msg.me { justify-self: end; color: #2d1f0e; background: linear-gradient(135deg, rgba(243,205,159,.96), rgba(240,195,142,.9)); border-top-right-radius: 6px; }
@@ -1716,7 +1721,7 @@ body::after { opacity: .8; }
 .bd-copy { position: absolute; top: 6px; right: 6px; color: var(--muted); font-size: 14px; }
 .rich p { margin: 0 0 4px; white-space: pre-wrap; } .rich p.li { padding-left: 14px; position: relative; } .rich p.li::before { content: '•'; position: absolute; left: 2px; color: #f0c38e; }
 .rich p.ol { padding-left: 4px; } .rich p.ans { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(139,224,168,.15); font-weight: 600; }
-.bd-compose { position: sticky; bottom: 0; padding: 8px 12px 100px; background: linear-gradient(transparent, rgba(40,35,70,.85) 25%); display: grid; gap: 6px; }
+.bd-compose { flex: 0 0 auto; padding: 8px 12px 14px; background: linear-gradient(transparent, rgba(40,35,70,.85) 25%); display: grid; gap: 6px; }
 .bd-compose form { display: flex; gap: 6px; align-items: flex-end; padding: 6px; border-radius: 24px; background: rgba(255,255,255,.1); border: 1px solid var(--gl-line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .bd-compose textarea { flex: 1; min-width: 0; resize: none; max-height: 120px; padding: 10px 6px; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 14.5px; }
 .bd-compose .send-btn { width: 40px; height: 40px; font-size: 16px; }
