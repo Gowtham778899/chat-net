@@ -30,7 +30,7 @@ async function askAnthropic(prompt, maxTokens, files = [], history = []) {
 }
 
 async function askGemini(prompt, maxTokens, json, files = [], history = []) {
-  const model = process.env.AI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.AI_MODEL || 'gemini-3.5-flash-lite';
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     signal: AbortSignal.timeout(files.length ? 90000 : 25000),
