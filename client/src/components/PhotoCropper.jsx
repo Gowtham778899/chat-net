@@ -36,7 +36,7 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
     const c = document.createElement('canvas');
     c.width = out; c.height = out;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#312c51'; ctx.fillRect(0, 0, out, out);
+    ctx.fillStyle = '#130f28'; ctx.fillRect(0, 0, out, out);
     ctx.drawImage(img, (SIZE / 2 - w / 2 + cur.x) * k, (SIZE / 2 - h / 2 + cur.y) * k, w * k, h * k);
     c.toBlob((blob) => onSave(blob).finally(() => setBusy(false)), 'image/jpeg', 0.86);
   };
