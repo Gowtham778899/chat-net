@@ -1,4 +1,5 @@
 const { passwordProblem } = require('../passwordRule');
+const { notifyPasswordChanged } = require('../mailer');
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -94,6 +95,7 @@ router.post('/password', async (req, res) => {
   user.tokenVersion = (user.tokenVersion || 0) + 1; // log out other devices
   await user.save();
   kickOthers(req, user._id, req.body.socketId);
+  notifyPasswordChanged(user, 'changed', req.ip); // "your password was changed" email
   res.json({ token: signToken(user._id, user.tokenVersion), user: user.toSelf() });
 });
 

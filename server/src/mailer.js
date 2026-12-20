@@ -72,4 +72,32 @@ function otpEmail(code, purpose) {
   return { subject: `${code} is your Chat Net code`, html, text };
 }
 
-module.exports = { emailReady, sendMail, otpEmail };
+// "Your password was changed" notice (no password inside).
+// Sent after a user changes their own password or resets it with "Forgot password".
+// (When an admin sets the password, admin/routes.js sends its own email with the new password.)
+function passwordChangedEmail({ name, username, how, ip }) {
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';
+  const line = how === 'reset' ? 'was reset with "Forgot password"' : 'was changed from Settings';
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Segoe UI,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
+    <table width="460" cellpadding="0" cellspacing="0" style="max-width:460px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;padding:28px;color:#18181b;">
+      <tr><td style="font-size:20px;font-weight:700;">Your Chat Net password was changed</td></tr>
+      <tr><td style="padding-top:14px;font-size:15px;">Hi ${esc(name)}, the password for <b>@${esc(username)}</b> ${line}.</td></tr>
+      <tr><td style="padding-top:12px;font-size:13px;color:#71717a;">When: ${esc(when)}${ip ? ` · IP: ${esc(ip)}` : ''}</td></tr>
+      <tr><td style="padding-top:12px;font-size:13px;color:#52525b;">Your other devices were logged out.</td></tr>
+      <tr><td style="padding-top:18px;font-size:14px;color:#18181b;"><b>Wasn't you?</b> Use "Forgot password" on the login page right away, then "Raise a concern" so our team can help.</td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  const text = `Hi ${name},\n\nThe password for @${username} ${line}.\nWhen: ${when}${ip ? ` (IP ${ip})` : ''}\nYour other devices were logged out.\n\nWasn't you? Use "Forgot password" on the login page right away, then "Raise a concern".`;
+  return { subject: 'Your Chat Net password was changed', html, text };
+}
+
+// Send the notice in the background: never blocks or breaks the password change.
+function notifyPasswordChanged(user, how, ip) {
+  if (!user?.email || !emailReady()) return;
+  sendMail({ to: user.email, ...passwordChangedEmail({ name: user.name, username: user.username, how, ip }) })
+    .catch((err) => console.error('password notice email failed:', user.email, err.message));
+}
+
+module.exports = { emailReady, sendMail, otpEmail, notifyPasswordChanged };

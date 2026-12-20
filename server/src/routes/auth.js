@@ -6,7 +6,7 @@ const { signToken, requireAuth } = require('../middleware/auth');
 const { passwordProblem } = require('../passwordRule');
 const { createCaptcha, checkCaptcha } = require('../captcha');
 
-const { emailReady } = require('../mailer');
+const { emailReady, notifyPasswordChanged } = require('../mailer');
 const { startOtp, resendOtp, verifyOtp, maskEmail } = require('../otp');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -137,8 +137,11 @@ router.post('/forgot/verify', async (req, res) => {
     if (weak) return res.status(400).json({ error: weak });
     user.passwordHash = await bcrypt.hash(password, 10);
     user.emailVerified = true;
+    user.tokenVersion = (user.tokenVersion || 0) + 1; // log out every old login (someone may have had the old password)
     await user.save();
-    res.json({ token: signToken(user._id, user.tokenVersion || 0), user: user.toSelf() });
+    req.app.get('io')?.to(String(user._id)).emit('account:logout', { reason: 'other-device' });
+    notifyPasswordChanged(user, 'reset', req.ip); // "your password was changed" email
+    res.json({ token: signToken(user._id, user.tokenVersion), user: user.toSelf() });
   } catch (err) {
     console.error('forgot/verify:', err.message);
     res.status(500).json({ error: 'Could not reset the password' });
