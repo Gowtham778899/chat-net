@@ -6,6 +6,7 @@ import { adminApi, getAdminToken, setAdminToken, setOnExpired } from './adminApi
 import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail, Users } from './pagesMain';
 import { Account, Admins, Audit, Flags, PremiumAdmin, Reports, Tickets, TicketView } from './pagesOps';
 import './admin.css';
+import './admin-glass.css';
 
 const IDLE_MS = 30 * 60 * 1000;
 const NAV = [

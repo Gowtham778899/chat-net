@@ -1,0 +1,136 @@
+/* =====================================================================
+   CHAT NET ADMIN — Clean 3D + Liquid Glass layer
+   Uses the tokens from src/glass.css (see DESIGN.md). Admin is dark-only.
+   Prefixed with :root so it out-ranks admin.css.
+   ===================================================================== */
+
+:root .adm, :root .adm-login { color: var(--lg-text); font-family: var(--lg-font) !important; }
+:root .adm h1, :root .adm h2, :root .adm h3, :root .adm-brand strong, :root .adm-login-brand h1 { font-family: var(--lg-font-display) !important; letter-spacing: -0.02em; }
+:root .adm-muted, :root .adm-empty, :root .adm-pager, :root .adm-me small { color: var(--lg-muted) !important; opacity: 1; }
+
+/* inputs */
+:root .adm select, :root .adm input, :root .adm textarea, :root .adm-login input {
+  background: var(--lg-glass-1) !important; color: var(--lg-text) !important; border: 1px solid var(--lg-line) !important;
+  box-shadow: var(--lg-inset) !important; border-radius: var(--lg-r-sm);
+}
+:root .adm input:focus, :root .adm textarea:focus, :root .adm select:focus, :root .adm-login input:focus {
+  border-color: var(--lg-accent-ring) !important; box-shadow: var(--lg-inset), 0 0 0 4px var(--lg-accent-soft) !important;
+}
+:root .adm select option { color: #0a0a0b; background: #fff; }
+
+/* sidebar */
+:root .adm-side { background: var(--lg-glass-1) !important; border-right: 1px solid var(--lg-line) !important; }
+:root .adm-brand small { color: var(--lg-accent-text) !important; }
+:root .adm-side nav a { color: var(--lg-text-2) !important; border-radius: var(--lg-r-sm) !important; transition: background .15s ease, transform .22s var(--lg-spring), color .15s ease; }
+:root .adm-side nav a:hover { background: rgba(255, 255, 255, .05) !important; color: var(--lg-text) !important; transform: translateX(2px); }
+:root .adm-side nav a.on {
+  background: var(--lg-glass-3) !important; background-image: none !important; color: var(--lg-text) !important;
+  box-shadow: var(--lg-z1), var(--lg-spec-strong), inset 3px 0 0 var(--lg-accent) !important; border: 1px solid var(--lg-line-strong);
+}
+:root .adm-count { background: var(--lg-accent-grad) !important; color: #fff !important; font-variant-numeric: tabular-nums; box-shadow: var(--lg-accent-glow); }
+:root .adm-side nav a.on .adm-count { background: var(--lg-accent-grad) !important; color: #fff !important; }
+:root .adm-side-foot { border-top: 1px solid var(--lg-line) !important; }
+:root .adm-live { color: var(--lg-text-2) !important; }
+:root .adm-live i { background: var(--lg-online) !important; box-shadow: 0 0 10px var(--lg-online) !important; }
+:root .adm-side-foot button { background: var(--lg-glass-2) !important; border: 1px solid var(--lg-line) !important; color: var(--lg-text) !important; box-shadow: var(--lg-spec) !important; }
+
+/* main */
+:root .adm-top { position: sticky; top: 0; z-index: 3; }
+:root .adm-top h1 { font-weight: 800 !important; font-size: 26px !important; }
+
+/* bento cards */
+:root .adm-card, :root .adm-chart, :root .adm-stat, :root .adm-flag, :root .adm-profile, :root .adm-chatbox, :root .adm-login-card {
+  background: var(--lg-glass-2) !important; background-image: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 50%) !important;
+  border: 1px solid var(--lg-line) !important; border-radius: var(--lg-r-lg) !important;
+  box-shadow: var(--lg-z2), var(--lg-spec-strong) !important;
+}
+:root .adm-card h3, :root .adm-chart-head strong { color: var(--lg-text) !important; font-family: var(--lg-font-display); font-weight: 700 !important; letter-spacing: -0.01em; }
+:root .adm-chart-head { color: var(--lg-muted) !important; }
+
+/* KPI tiles: bento grid with 3D lift */
+:root .adm-stats { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) !important; gap: 14px !important; }
+:root .adm-stats > .adm-stat:first-child { grid-column: span 2; }
+:root .adm-stat { padding: 18px 20px !important; gap: 6px !important; color: var(--lg-text) !important; transition: transform .28s var(--lg-spring), box-shadow .25s var(--lg-ease), background .2s ease !important; }
+:root .adm-stat:not(:disabled):hover { transform: translateY(-4px) !important; background: var(--lg-glass-3) !important; box-shadow: var(--lg-z3), var(--lg-spec-strong) !important; }
+:root .adm-stat:not(:disabled):active { transform: translateY(-1px) scale(.985) !important; }
+:root .adm-stat span { color: var(--lg-muted) !important; font-size: 12px !important; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+:root .adm-stat strong { font-family: var(--lg-font-display); font-size: 32px !important; font-weight: 800 !important; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+:root .adm-stats > .adm-stat:first-child strong { font-size: 40px !important; }
+:root .adm-stat small { color: var(--lg-faint) !important; font-variant-numeric: tabular-nums; }
+:root .adm-stat.green strong { color: #6ee7b7 !important; }
+:root .adm-stat.orange strong { color: #fcd34d !important; }
+:root .adm-stat.red { border-color: rgba(244, 63, 94, .45) !important; background: rgba(244, 63, 94, .08) !important; box-shadow: var(--lg-z2), var(--lg-spec), 0 0 0 1px rgba(244, 63, 94, .15) inset !important; }
+:root .adm-stat.red strong { color: #fda4af !important; }
+:root .adm-bar small { color: var(--lg-faint) !important; font-variant-numeric: tabular-nums; }
+
+/* pill status badges */
+:root .adm-badge { padding: 3px 10px !important; font-size: 11px !important; font-weight: 700 !important; letter-spacing: .02em; border: 1px solid transparent; }
+:root .adm-badge::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; box-shadow: 0 0 6px currentColor; }
+:root .adm-badge.grey { background: rgba(255, 255, 255, .07) !important; color: #d4d4d8 !important; border-color: var(--lg-line) !important; }
+:root .adm-badge.red { background: rgba(244, 63, 94, .12) !important; color: #fda4af !important; border-color: rgba(244, 63, 94, .35) !important; }
+:root .adm-badge.orange { background: rgba(251, 146, 60, .12) !important; color: #fdba74 !important; border-color: rgba(251, 146, 60, .35) !important; }
+:root .adm-badge.yellow { background: rgba(250, 204, 21, .1) !important; color: #fde68a !important; border-color: rgba(250, 204, 21, .3) !important; }
+:root .adm-badge.green { background: rgba(52, 211, 153, .1) !important; color: #6ee7b7 !important; border-color: rgba(52, 211, 153, .3) !important; }
+:root .adm-badge.blue { background: rgba(96, 165, 250, .12) !important; color: #93c5fd !important; border-color: rgba(96, 165, 250, .32) !important; }
+
+/* high-density tables with frosted sticky headers */
+:root .adm-table-wrap { max-height: 70vh; overflow: auto; border-radius: var(--lg-r-md); border: 1px solid var(--lg-line); background: rgba(255, 255, 255, .015); }
+:root .adm-table { font-size: 13px !important; font-variant-numeric: tabular-nums; }
+:root .adm-table th {
+  position: sticky; top: 0; z-index: 1;
+  background: rgba(17, 17, 20, .82) !important; backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%);
+  color: var(--lg-muted) !important; font-size: 11px !important; font-weight: 700 !important; letter-spacing: .06em !important;
+  padding: 10px 12px !important; border-bottom: 1px solid var(--lg-line-strong) !important;
+}
+:root .adm-table td { padding: 9px 12px !important; border-bottom: 1px solid rgba(255, 255, 255, .045) !important; }
+:root .adm-table tbody tr { transition: background .12s ease; }
+:root .adm-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, .012); }
+:root .adm-table tbody tr:hover { background: var(--lg-accent-soft) !important; }
+:root .adm-row.clickable:hover { background: rgba(255, 255, 255, .05) !important; }
+
+/* toolbar, segmented control, buttons */
+:root .adm-search { border-radius: var(--lg-r-pill) !important; }
+:root .adm-seg { background: var(--lg-glass-1) !important; border: 1px solid var(--lg-line) !important; box-shadow: var(--lg-inset) !important; }
+:root .adm-seg button { color: var(--lg-muted) !important; transition: color .15s ease, background .2s ease; }
+:root .adm-seg button.on { background: var(--lg-glass-3) !important; background-image: none !important; color: var(--lg-text) !important; box-shadow: var(--lg-z1), var(--lg-spec-strong) !important; }
+:root .adm-btn, :root .adm-actions button {
+  background: var(--lg-accent-grad) !important; background-image: var(--lg-accent-grad) !important; color: #fff !important; border: none !important;
+  box-shadow: var(--lg-accent-glow), inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .18) !important;
+  transition: transform .22s var(--lg-spring), box-shadow .2s ease, filter .15s ease !important;
+}
+:root .adm-btn:hover:not(:disabled), :root .adm-actions button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+:root .adm-btn:active:not(:disabled), :root .adm-actions button:active:not(:disabled) { transform: translateY(1px) scale(.97); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .25) !important; }
+:root .adm-btn.ghost, :root .adm-actions button.ghost, :root .adm-pager button {
+  background: var(--lg-glass-2) !important; background-image: none !important; color: var(--lg-text) !important;
+  border: 1px solid var(--lg-line) !important; box-shadow: var(--lg-z1), var(--lg-spec) !important;
+}
+:root .adm-actions button.danger { background: linear-gradient(180deg, #fb7185, #e11d48) !important; color: #fff !important; box-shadow: 0 6px 16px rgba(225, 29, 72, .35), inset 0 1px 0 rgba(255, 255, 255, .3) !important; }
+:root .adm-actions button.danger.ghost { background: rgba(244, 63, 94, .1) !important; background-image: none !important; color: #fda4af !important; border: 1px solid rgba(244, 63, 94, .35) !important; box-shadow: none !important; }
+:root .adm-back, :root .adm-linkbtn { color: var(--lg-accent-text) !important; }
+
+/* flags, evidence, messages */
+:root .adm-flag blockquote, :root .adm-evidence blockquote { border-left: 3px solid var(--lg-accent) !important; background: rgba(0, 0, 0, .25) !important; }
+:root .adm-msg-bubble { background: var(--lg-glass-3) !important; border: 1px solid var(--lg-line) !important; box-shadow: var(--lg-z1), var(--lg-spec) !important; }
+
+/* drawers / toasts */
+:root .adm-toast { background: var(--lg-glass-solid) !important; color: var(--lg-text) !important; border: 1px solid var(--lg-line-strong) !important; box-shadow: var(--lg-z4), var(--lg-spec-strong) !important; animation: lgModalIn .35s var(--lg-spring); }
+:root .adm-toast.danger { background: rgba(60, 14, 24, .94) !important; border-color: rgba(244, 63, 94, .6) !important; box-shadow: 0 0 0 3px rgba(244, 63, 94, .2), var(--lg-z4) !important; }
+:root .adm-toast.error { background: rgba(60, 14, 24, .92) !important; }
+:root .adm-warn { color: #fde68a !important; background: rgba(250, 204, 21, .08) !important; border: 1px solid rgba(250, 204, 21, .28) !important; }
+
+/* login */
+:root .adm-login-card { background: var(--lg-glass-bar) !important; backdrop-filter: blur(24px) saturate(160%) !important; -webkit-backdrop-filter: blur(24px) saturate(160%) !important; box-shadow: var(--lg-z4), var(--lg-spec-strong) !important; animation: lgRise .6s var(--lg-spring) backwards; }
+:root .adm-login-brand p { color: var(--lg-muted) !important; }
+:root .adm-steps span.on, :root .adm-steps span.done { color: var(--lg-accent-text) !important; }
+:root .adm-faceid { background: var(--lg-glass-2) !important; border: 1px solid var(--lg-line-strong) !important; color: var(--lg-text) !important; box-shadow: var(--lg-z1), var(--lg-spec-strong) !important; }
+
+@media (max-width: 900px) { :root .adm-stats > .adm-stat:first-child { grid-column: auto; } }
+
+/* chart bars: one palette for all four charts (overrides the inline colours) */
+:root .adm-bar i { border-radius: 6px 6px 3px 3px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+:root .adm-grid2 > .adm-chart:nth-child(4n+1) .adm-bar i { background: linear-gradient(180deg, #9d8fff, #5546da) !important; }
+:root .adm-grid2 > .adm-chart:nth-child(4n+2) .adm-bar i { background: linear-gradient(180deg, #67e8f9, #0891b2) !important; }
+:root .adm-grid2 > .adm-chart:nth-child(4n+3) .adm-bar i { background: linear-gradient(180deg, #6ee7b7, #059669) !important; }
+:root .adm-grid2 > .adm-chart:nth-child(4n+4) .adm-bar i { background: linear-gradient(180deg, #fcd34d, #d97706) !important; }
+:root .adm-side-foot button { font-size: 13.5px !important; font-weight: 600; }
+:root .adm-row .adm-muted { font-size: 13px; }

@@ -8,6 +8,7 @@ import GuestConcern from './GuestConcern';
 import { BackIcon } from './Icons';
 import { api, setToken } from '../api';
 import PasswordRules from './PasswordRules';
+import ThemeToggle from './ThemeToggle';
 
 // Screens: login · register · verify (sign-up code) · forgot (ask for code) · reset (code + new password)
 export default function AuthPage({ onAuth }) {
@@ -166,6 +167,7 @@ export default function AuthPage({ onAuth }) {
   return (
     <div className="auth-page">
       <Background3D bubbles={18} dots={50} />
+      <ThemeToggle className="auth-mode" />
       <div className="auth-card">
         <div className="auth-brand">
           <Logo3D size={48} />

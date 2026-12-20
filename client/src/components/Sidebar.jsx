@@ -10,6 +10,7 @@ import ProfilePanel from './ProfilePanel';
 import SupportPanel from './SupportPanel';
 import StatusPanel from './StatusPanel';
 import StarredPanel from './StarredPanel';
+import ThemeToggle from './ThemeToggle';
 import StudyPanel from './Study';
 import { PremiumBadge } from './Premium';
 import { NewGroupPanel } from './GroupInfo';
@@ -142,9 +143,12 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
               </span>
               <h1 className="brand-name">Chat Net</h1>
             </div>
-            <button className="me-btn" title={`${me.name} · Profile`} aria-label="Profile" onClick={() => setView('profile')}>
-              <Avatar user={me} size={36} />
-            </button>
+            <div className="header-actions">
+              <ThemeToggle />
+              <button className="me-btn" title={`${me.name} · Profile`} aria-label="Profile" onClick={() => setView('profile')}>
+                <Avatar user={me} size={36} />
+              </button>
+            </div>
           </header>
 
           {me.focus && <button className="focus-banner" onClick={() => setView('profile')}>🎯 Focus mode on until {whenText(me.focus.until)}<small>Tap to change</small></button>}
