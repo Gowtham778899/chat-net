@@ -289,7 +289,11 @@ export function Admins({ me, toast }) {
   const [form, setForm] = useState({ name: '', email: '', role: 'moderator', password: '' });
   const add = async (e) => {
     e.preventDefault();
-    try { await adminApi('/admins', { method: 'POST', body: form }); toast(`Added ${form.email}. Give them the temporary password privately.`); setForm({ name: '', email: '', role: 'moderator', password: '' }); reload(); }
+    try {
+      const r = await adminApi('/admins', { method: 'POST', body: form });
+      // The server emails the username + temporary password when email works
+      toast(r.emailed ? `Added ${form.email}. Login details were emailed to them.` : `Added ${form.email}, but the email didn't send. Give them the temporary password privately.`, r.emailed ? undefined : 'error');
+      setForm({ name: '', email: '', role: 'moderator', password: '' }); reload(); }
     catch (er) { toast(er.message, 'error'); }
   };
   const patch = async (a, body) => { try { await adminApi(`/admins/${a._id}`, { method: 'PATCH', body }); toast('Updated'); reload(); } catch (e) { toast(e.message, 'error'); } };
@@ -325,7 +329,7 @@ export function Admins({ me, toast }) {
       {me.role === 'owner' && (
         <form className="adm-card adm-form" onSubmit={add}>
           <h3>Add an admin</h3>
-          <p className="adm-muted"><b>Moderators</b> can review users, chats, flags, reports and tickets. <b>Admins</b> can also delete accounts and see the team. Only <b>owners</b> add or remove admins.</p>
+          <p className="adm-muted"><b>Moderators</b> can review users, chats, flags, reports and tickets. <b>Admins</b> can also delete accounts and see the team. Only <b>owners</b> add or remove admins. The new admin gets an email with their username and temporary password, and must set their own password at first login.</p>
           <div className="adm-form-grid">
             <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
             <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
