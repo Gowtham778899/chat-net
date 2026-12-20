@@ -247,7 +247,7 @@ const ACTION_LABEL = {
   ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', set_user_password: 'Set user password', delete_user: 'Deleted account',
   flag_reviewed: 'Reviewed flag', flag_dismissed: 'Dismissed flag', flag_open: 'Reopened flag', ticket_reply: 'Replied to ticket', ticket_update: 'Updated ticket',
   report_reviewing: 'Reviewing report', report_resolved: 'Resolved report', report_dismissed: 'Dismissed report', report_open: 'Reopened report',
-  admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out', admin_removed: 'Removed admin',
+  admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out', admin_removed: 'Removed admin', screen_view_requested: 'Asked to view screen', screen_view_started: 'Screen view started', screen_view_declined: 'Declined screen view', screen_view_no_answer: 'Screen view not answered', screen_view_ended: 'Screen view ended',
   meeting_created: 'Scheduled meeting', meeting_updated: 'Changed meeting', meeting_cancelled: 'Cancelled meeting', meeting_ended: 'Ended meeting',
   meeting_joined: 'Joined meeting room', meeting_left: 'Left meeting room', meeting_notes: 'Edited meeting notes',
   meeting_action_added: 'Added action item', meeting_action_updated: 'Updated action item', meeting_action_deleted: 'Deleted action item',
@@ -284,7 +284,7 @@ export function Audit({ go }) {
 }
 
 // ---------------- Admin team ----------------
-export function Admins({ me, toast }) {
+export function Admins({ me, toast, onViewScreen }) {
   const { data, error, reload } = useLoad(() => adminApi('/admins'), []);
   const [form, setForm] = useState({ title: '', name: '', email: '', role: 'moderator', password: '' });
   const add = async (e) => {
@@ -321,7 +321,7 @@ export function Admins({ me, toast }) {
               <td>{a.active ? <Badge tone="green">active</Badge> : <Badge tone="red">disabled</Badge>} {a.mustChangePassword && <Badge tone="orange">temp password</Badge>}</td>
               <td>{a.faceIdDevices ? <Badge tone="green">{a.faceIdDevices} device{a.faceIdDevices > 1 ? 's' : ''}</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{fmtDate(a.lastLoginAt)}<br /><small className="adm-muted">{a.lastLoginIp}</small></td>
-              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}<button className="danger ghost" onClick={() => remove(a)}>Remove admin</button></div>}</td>
+              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.active && <button className="ghost" onClick={() => onViewScreen(a)}>View screen</button>}{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}<button className="danger ghost" onClick={() => remove(a)}>Remove admin</button></div>}</td>
             </tr>
           ))}</tbody>
         </table>
