@@ -333,12 +333,17 @@
 :root .auth-form .btn-primary, :root .auth-card .btn-primary { min-height: 46px; }
 :root .otp-sub, :root .field-hint { color: var(--lg-muted) !important; }
 
-/* Brand mark: clean 3D tile */
+/* Brand mark: the icon is a black glass tile with white glass bubbles (public/logo.svg) */
 :root .brand-logo, :root .logo3d {
-  background: linear-gradient(160deg, #ffe0b8, #f0c38e 55%, #d9a46a) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -2px 0 rgba(120, 72, 30, .25), 0 1px 0 #c08a52, 0 6px 16px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .05) !important;
+  background: #09090b !important; border: none !important; padding: 0;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 1px 0 rgba(255, 255, 255, .06), 0 8px 22px rgba(0, 0, 0, .45) !important;
 }
-:root[data-mode='light'] .brand-logo, :root[data-mode='light'] .logo3d { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 -2px 0 rgba(120, 72, 30, .2), 0 1px 0 #c08a52, 0 6px 16px rgba(120, 72, 30, .2) !important; }
+:root[data-mode='light'] .brand-logo, :root[data-mode='light'] .logo3d { box-shadow: 0 0 0 1px rgba(9, 9, 11, .08), 0 8px 20px rgba(15, 15, 30, .22) !important; }
+:root .brand-logo img { width: 100% !important; height: 100% !important; border-radius: 0 !important; filter: none !important; }
+:root .brand-logo::before, :root .logo3d::after { display: none; }
+:root .brand-logo, :root .logo3d { border-radius: 22.3% !important; }
+:root .adm-brand img, :root .adm-login-brand img { border-radius: 22.3% !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 20px rgba(0, 0, 0, .45) !important; }
 :root .brand-logo::after { display: none; }
 :root .brand-name {
   background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
