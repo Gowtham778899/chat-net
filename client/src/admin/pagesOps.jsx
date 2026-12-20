@@ -297,6 +297,11 @@ export function Admins({ me, toast }) {
     if (!confirm(`Remove all Face ID devices of ${a.name}? (e.g. a lost phone) They can add them again after logging in with password + email code.`)) return;
     try { await adminApi(`/admins/${a._id}/passkeys`, { method: 'DELETE' }); toast('Face ID reset'); reload(); } catch (e) { toast(e.message, 'error'); }
   };
+  // Remove an admin from the team permanently (owner only; server: DELETE /admins/:id)
+  const remove = async (a) => {
+    if (!confirm(`Remove ${a.name} (${a.email}) from the admin team? They are logged out now and can't log in again. This can't be undone; add them again if needed.`)) return;
+    try { await adminApi(`/admins/${a._id}`, { method: 'DELETE' }); toast(`${a.name} removed from the admin team`); reload(); } catch (e) { toast(e.message, 'error'); }
+  };
   const kick = async (a) => { try { await adminApi(`/admins/${a._id}/logout`, { method: 'POST' }); toast('Logged out everywhere'); } catch (e) { toast(e.message, 'error'); } };
   return (
     <div className="adm-page">
@@ -312,7 +317,7 @@ export function Admins({ me, toast }) {
               <td>{a.active ? <Badge tone="green">active</Badge> : <Badge tone="red">disabled</Badge>} {a.mustChangePassword && <Badge tone="orange">temp password</Badge>}</td>
               <td>{a.faceIdDevices ? <Badge tone="green">{a.faceIdDevices} device{a.faceIdDevices > 1 ? 's' : ''}</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{fmtDate(a.lastLoginAt)}<br /><small className="adm-muted">{a.lastLoginIp}</small></td>
-              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}</div>}</td>
+              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}<button className="danger ghost" onClick={() => remove(a)}>Remove admin</button></div>}</td>
             </tr>
           ))}</tbody>
         </table>

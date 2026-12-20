@@ -8,6 +8,7 @@ const AuditLog = require('../models/AuditLog');
 const Ticket = require('../models/Ticket');
 const Report = require('../models/Report');
 const Flag = require('../models/Flag');
+const Meeting = require('../models/Meeting');
 const Activity = require('../models/Activity');
 const VoiceNote = require('../models/VoiceNote');
 const Otp = require('../models/Otp');
@@ -621,6 +622,21 @@ router.patch('/admins/:id', requireRole('owner'), async (req, res) => {
   await a.save();
   await audit(req, 'admin_updated', 'admin', a._id, { email: a.email, ...changes });
   res.json({ admin: a.toPublic() });
+});
+// Owner: remove an admin from the team for good.
+// Their account, Face ID devices and meeting invites are deleted and they are
+// logged out at once. Audit log entries keep their email, so history stays readable.
+// (To block someone for a while instead, use Disable.)
+router.delete('/admins/:id', requireRole('owner'), async (req, res) => {
+  const a = oid(req.params.id) && (await Admin.findById(req.params.id));
+  if (!a) return res.status(404).json({ error: 'Admin not found' });
+  if (String(a._id) === String(req.admin._id)) return res.status(400).json({ error: "You can't remove yourself. Ask another owner." });
+  // No last-owner check needed: the owner doing this always stays.
+  const keys = await AdminPasskey.deleteMany({ admin: a._id });
+  await Meeting.updateMany({ attendees: a._id }, { $pull: { attendees: a._id } });
+  await Admin.deleteOne({ _id: a._id }); // their session token stops working on the next request
+  await audit(req, 'admin_removed', 'admin', a._id, { email: a.email, name: a.name, role: a.role, faceIdRemoved: keys.deletedCount });
+  res.json({ ok: true });
 });
 router.post('/admins/:id/logout', requireRole('owner'), async (req, res) => {
   const a = oid(req.params.id) && (await Admin.findById(req.params.id));
