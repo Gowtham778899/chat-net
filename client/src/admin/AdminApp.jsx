@@ -64,6 +64,7 @@ export default function AdminApp() {
   const [sock, setSock] = useState(null);
   const [room, setRoom] = useState(null); // { meeting, min }
   const [viewing, setViewing] = useState(null); // admin whose screen the owner is viewing
+  const [refreshKey, setRefreshKey] = useState(0); // bump to reload the open page (Refresh button)
   const lastAct = useRef(Date.now());
 
   const toast = useCallback((text, kind = 'ok', opts = {}) => {
@@ -133,7 +134,7 @@ export default function AdminApp() {
     load();
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
-  }, [admin, route.path]);
+  }, [admin, route.path, refreshKey]);
 
   if (checking) return <div className="splash"><img src="/logo.svg" alt="" width="64" height="64" /><span>Chat Net Admin</span></div>;
   if (!admin) return <AdminLogin onDone={(d) => { setAdminToken(d.token); setAdmin(d.admin); lastAct.current = Date.now(); go(d.admin.mustChangePassword ? '/account' : '/dashboard'); }} />;
@@ -183,8 +184,12 @@ export default function AdminApp() {
         </div>
       </aside>
       <main className="adm-main">
-        <header className="adm-top"><h1>{title}</h1></header>
-        <div className="adm-scroll">{page}</div>
+        <header className="adm-top">
+          <h1>{title}</h1>
+          {/* Refresh: reloads this page's data and the sidebar counts, without a full page reload */}
+          <button className="adm-refresh" title="Refresh this page" onClick={() => { setRefreshKey((k) => k + 1); toast('Refreshed'); }}>⟳ Refresh</button>
+        </header>
+        <div className="adm-scroll" key={refreshKey}>{page}</div>
       </main>
       {room && sock && (
         <MeetingRoom key={room.meeting._id} meeting={room.meeting} me={admin} socket={sock} toast={toast}

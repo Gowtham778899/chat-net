@@ -357,3 +357,8 @@
 .sv-bar button { padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .6); background: transparent; color: #fff; font-weight: 600; cursor: pointer; }
 .sv-head strong { white-space: nowrap; }
 .sv-head .sv-head-actions { margin: 0 0 0 auto; width: auto; flex-wrap: nowrap; justify-content: flex-end; }
+
+/* Refresh button in the page header (AdminApp.jsx) */
+:root .adm-top { display: flex; align-items: center; gap: 12px; }
+.adm-refresh { margin-left: auto; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.adm-refresh:hover { background: rgba(255, 255, 255, .12); }
