@@ -1,5 +1,6 @@
 const { adminFromToken } = require('./auth');
 const { listOnline, connectedCount } = require('../presence');
+const meetings = require('./meetings');
 
 // Live channel for the admin site: new flags / reports / tickets pop up instantly.
 module.exports = function setupAdminSocket(io) {
@@ -16,6 +17,7 @@ module.exports = function setupAdminSocket(io) {
     socket.join('admins');
     socket.emit('online', { online: listOnline().length, connected: connectedCount() });
   });
+  meetings.setupSocket(io); // meeting rooms, invites and reminders
   setInterval(() => {
     if (nsp.sockets.size) nsp.to('admins').emit('online', { online: listOnline().length, connected: connectedCount() });
   }, 15000).unref();

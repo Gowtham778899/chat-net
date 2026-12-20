@@ -31,6 +31,7 @@ const vibeRoutes = require('./routes/vibe');
 const scheduler = require('./scheduler');
 const adminLogin = require('./admin/loginRoutes');
 const adminRoutes = require('./admin/routes');
+const adminMeetings = require('./admin/meetings');
 const setupAdminSocket = require('./admin/socket');
 const { requireAuth } = require('./middleware/auth');
 const setupSocket = require('./socket');
@@ -92,6 +93,7 @@ app.use('/api/vibe', requireAuth, vibeRoutes);
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin/auth', adminLogin.router);
+app.use('/api/admin/meetings', adminMeetings.router);
 app.use('/api/admin', adminRoutes);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));
 

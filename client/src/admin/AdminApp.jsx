@@ -5,6 +5,8 @@ import AdminLogin from './AdminLogin';
 import { adminApi, getAdminToken, setAdminToken, setOnExpired } from './adminApi';
 import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail, Users } from './pagesMain';
 import { Account, Admins, Audit, Flags, PremiumAdmin, Reports, Tickets, TicketView } from './pagesOps';
+import { MeetingDetail, Meetings } from './pagesMeetings';
+import MeetingRoom from './MeetingRoom';
 import './admin.css';
 import './admin-glass.css';
 
@@ -17,6 +19,7 @@ const NAV = [
   ['/reports', '🚩', 'Reports', 'reports'],
   ['/tickets', '🎧', 'Support', 'tickets'],
   ['/premium', '✨', 'Premium', 'premium'],
+  ['/meetings', '📅', 'Meetings', 'meetings'],
   ['/search', '🔎', 'Search messages'],
   ['/audit', '📜', 'Activity log'],
   ['/admins', '🛡️', 'Admin team', null, 'admin'],
@@ -56,6 +59,8 @@ export default function AdminApp() {
   const [toasts, setToasts] = useState([]);
   const [live, setLive] = useState({ flags: 0, reports: 0, tickets: 0 });
   const [counts, setCounts] = useState({});
+  const [sock, setSock] = useState(null);
+  const [room, setRoom] = useState(null); // { meeting, min }
   const lastAct = useRef(Date.now());
 
   const toast = useCallback((text, kind = 'ok', opts = {}) => {
@@ -102,14 +107,26 @@ export default function AdminApp() {
     s.on('ticket:new', (t) => { setLive((l) => ({ ...l, tickets: l.tickets + 1 })); setCounts((c) => ({ ...c, tickets: (c.tickets || 0) + 1 })); toast(`🎧 New support request from @${t.user?.username}: ${t.subject}`, 'ok', { to: `/tickets/${t._id}` }); });
     s.on('ticket:reply', (t) => { setLive((l) => ({ ...l, tickets: l.tickets + 1 })); toast(`💬 @${t.user?.username} replied: ${t.subject}`, 'ok', { to: `/tickets/${t._id}` }); });
     s.on('premium:request', (r) => { setLive((l) => ({ ...l, premium: (l.premium || 0) + 1 })); setCounts((c) => ({ ...c, premium: (c.premium || 0) + 1 })); toast(`✨ Premium request (${r.plan}) from @${r.user?.username}`, 'ok', { to: '/premium' }); });
+    const when = (m) => new Date(m.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const bumpMeetings = () => adminApi('/meetings/summary').then((d) => setCounts((c) => ({ ...c, meetings: d.soon }))).catch(() => {});
+    s.on('meeting:invite', (m) => { bumpMeetings(); toast(`📅 ${m.by} invited you to “${m.title}” · ${when(m)}`, 'ok', { to: `/meetings/${m._id}` }); });
+    s.on('meeting:updated', (m) => { bumpMeetings(); toast(`📅 “${m.title}” was changed by ${m.by} · now ${when(m)}`, 'ok', { to: `/meetings/${m._id}` }); });
+    s.on('meeting:cancelled', (m) => { bumpMeetings(); toast(m.removed ? `📅 You were removed from “${m.title}”` : `📅 “${m.title}” was cancelled by ${m.by}`, 'warn', { to: m.removed ? '/meetings' : `/meetings/${m._id}` }); });
+    s.on('meeting:soon', (m) => { beep(); toast(`⏰ “${m.title}” starts in 10 minutes — tap to open`, 'warn', { sticky: true, to: `/meetings/${m._id}` }); });
+    s.on('meeting:live', (m) => toast(`🟢 ${m.by} opened the room for “${m.title}” — tap to join`, 'ok', { sticky: true, to: `/meetings/${m._id}` }));
+    s.on('meeting:action', (d) => toast(`✅ ${d.by} gave you an action item in “${d.meeting.title}”: ${d.text}`, 'ok', { to: `/meetings/${d.meeting._id}` }));
     s.on('connect_error', () => {});
-    return () => s.disconnect();
+    setSock(s);
+    return () => { s.disconnect(); setSock(null); };
   }, [admin, toast]);
 
   // Sidebar badges
   useEffect(() => {
     if (!admin) return;
-    const load = () => adminApi('/stats').then((d) => setCounts({ flags: d.totals.openFlags, reports: d.totals.openReports, tickets: d.totals.openTickets, premium: d.totals.premiumPending })).catch(() => {});
+    const load = () => {
+      adminApi('/stats').then((d) => setCounts((c) => ({ ...c, flags: d.totals.openFlags, reports: d.totals.openReports, tickets: d.totals.openTickets, premium: d.totals.premiumPending }))).catch(() => {});
+      adminApi('/meetings/summary').then((d) => setCounts((c) => ({ ...c, meetings: d.soon }))).catch(() => {});
+    };
     load();
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
@@ -119,7 +136,12 @@ export default function AdminApp() {
   if (!admin) return <AdminLogin onDone={(d) => { setAdminToken(d.token); setAdmin(d.admin); lastAct.current = Date.now(); go(d.admin.mustChangePassword ? '/account' : '/dashboard'); }} />;
 
   const p = route.path.split('/').filter(Boolean);
-  const common = { go, toast, me: admin, live, query: route.query };
+  const joinMeeting = (m) => {
+    if (room && room.meeting._id === m._id) return setRoom({ ...room, min: false });
+    if (room && !confirm(`Leave “${room.meeting.title}” and join “${m.title}”?`)) return;
+    setRoom({ meeting: m, min: false });
+  };
+  const common = { go, toast, me: admin, live, query: route.query, socket: sock, onJoin: joinMeeting };
   let page;
   let title = NAV.find(([to]) => route.path.startsWith(to))?.[2] || 'Dashboard';
   if (p[0] === 'users' && p[1]) { page = <UserDetail id={p[1]} {...common} />; title = 'User'; }
@@ -133,6 +155,8 @@ export default function AdminApp() {
   else if (p[0] === 'tickets') page = <Tickets {...common} />;
   else if (p[0] === 'search') page = <SearchMessages {...common} />;
   else if (p[0] === 'premium') page = <PremiumAdmin {...common} />;
+  else if (p[0] === 'meetings' && p[1]) { page = <MeetingDetail key={p[1]} id={p[1]} inRoom={room?.meeting._id === p[1]} {...common} />; title = 'Meeting'; }
+  else if (p[0] === 'meetings') page = <Meetings key={route.query.toString()} {...common} />;
   else if (p[0] === 'audit') page = <Audit {...common} />;
   else if (p[0] === 'admins') page = <Admins {...common} />;
   else if (p[0] === 'account') page = <Account {...common} onToken={(t, a) => { setAdminToken(t); setAdmin(a); }} onLogout={() => logout(true)} />;
@@ -159,6 +183,11 @@ export default function AdminApp() {
         <header className="adm-top"><h1>{title}</h1></header>
         <div className="adm-scroll">{page}</div>
       </main>
+      {room && sock && (
+        <MeetingRoom key={room.meeting._id} meeting={room.meeting} me={admin} socket={sock} toast={toast}
+          minimised={room.min} onMinimise={() => setRoom((r) => r && { ...r, min: true })} onRestore={() => setRoom((r) => r && { ...r, min: false })}
+          onClose={() => setRoom(null)} onEnded={() => setCounts((c) => ({ ...c }))} />
+      )}
       <div className="adm-toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`adm-toast ${t.kind}`} onClick={() => { if (t.to) go(t.to); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>{t.text}</div>

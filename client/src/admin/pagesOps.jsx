@@ -248,6 +248,9 @@ const ACTION_LABEL = {
   flag_reviewed: 'Reviewed flag', flag_dismissed: 'Dismissed flag', flag_open: 'Reopened flag', ticket_reply: 'Replied to ticket', ticket_update: 'Updated ticket',
   report_reviewing: 'Reviewing report', report_resolved: 'Resolved report', report_dismissed: 'Dismissed report', report_open: 'Reopened report',
   admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out',
+  meeting_created: 'Scheduled meeting', meeting_updated: 'Changed meeting', meeting_cancelled: 'Cancelled meeting', meeting_ended: 'Ended meeting',
+  meeting_joined: 'Joined meeting room', meeting_left: 'Left meeting room', meeting_notes: 'Edited meeting notes',
+  meeting_action_added: 'Added action item', meeting_action_updated: 'Updated action item', meeting_action_deleted: 'Deleted action item',
 };
 export function Audit({ go }) {
   const [page, setPage] = useState(1);
