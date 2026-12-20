@@ -114,6 +114,19 @@
   padding: 16px 6% 14px;
 }
 
+/* "🔒 Messages are encrypted in transit" note at the top of every chat */
+.secure-note {
+  align-self: center;
+  max-width: min(420px, 90%);
+  margin: 4px 0 10px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  background: var(--warning-soft);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
 /* "Today", "Yesterday"… and system notes ("Shanthan joined") */
 .day-pill,
 .system-pill {

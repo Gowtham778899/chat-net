@@ -381,8 +381,16 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
       )}
       <div className="messages" ref={listRef} onScroll={onListScroll} onLoadCapture={stickOnLoad}>
         {loading && <div className="system-pill">Loading messages…</div>}
+        {/* Security note at the top of every chat (styles: chat.css, .secure-note).
+            Keep the wording honest: messages are encrypted on the way (HTTPS),
+            not end-to-end, because the server stores them. */}
+        {!loading && (
+          <div className="secure-note">
+            <span aria-hidden="true">🔒</span> Messages are encrypted in transit.
+          </div>
+        )}
         {!loading && messages.length === 0 && (
-          <div className="system-pill">{isGroup ? `Say hi 👋 to everyone in ${peer.name}.` : `Say hi 👋 to ${peer.name}. Messages and calls stay between you two.`}</div>
+          <div className="system-pill">{isGroup ? `Say hi 👋 to everyone in ${peer.name}.` : `Say hi 👋 to ${peer.name}.`}</div>
         )}
         {messages.map((m, i) => {
           const day = dayLabel(m.createdAt);

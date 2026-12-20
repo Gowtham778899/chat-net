@@ -14,6 +14,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: safe center;
+  align-content: safe center; /* keeps the card and the footer together in the middle */
   padding: 24px;
 }
 
@@ -26,6 +27,23 @@
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-md);
+}
+
+/* "from Chat Net" footer under the card */
+.auth-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.auth-footer b {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
 }
 
 /* Logo + app name at the top of the card */

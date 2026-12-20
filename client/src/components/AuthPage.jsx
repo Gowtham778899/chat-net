@@ -292,6 +292,12 @@ export default function AuthPage({ onAuth }) {
           <span aria-hidden="true">🛟</span> Need help? <b>Raise a concern</b>
         </button>
       </div>
+
+      {/* Small footer under the card, like WhatsApp's "from Meta" (styles: auth.css) */}
+      <footer className="auth-footer">
+        <span>from</span>
+        <b>Chat Net</b>
+      </footer>
       {concern && <GuestConcern onClose={() => setConcern(false)} />}
     </div>
   );
