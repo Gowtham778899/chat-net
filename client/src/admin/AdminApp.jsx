@@ -7,8 +7,9 @@ import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail,
 import { Account, Admins, Audit, Flags, PremiumAdmin, Reports, Tickets, TicketView } from './pagesOps';
 import { MeetingDetail, Meetings } from './pagesMeetings';
 import MeetingRoom from './MeetingRoom';
-import './admin.css';
-import './admin-glass.css';
+import './admin-base.css';   // shared base: reset, tokens, login form, avatars
+import './admin.css';        // admin layout and pages
+import './admin-glass.css';  // admin look (glass cards, tables, meetings)
 
 const IDLE_MS = 30 * 60 * 1000;
 const NAV = [

@@ -1,3 +1,5 @@
+// Premium page (perks, plans, daily limits, colour themes), the upgrade dialog and applyTheme().
+// Styles: styles/premium.css; theme colours: bottom of styles/tokens.css
 import { useEffect, useState } from 'react';
 import { SubPanel } from './AccountPanels';
 import Modal from './Modal';
@@ -20,20 +22,24 @@ export const PERKS = [
   ['📅', 'Unlimited homework tracker', 'Deadlines, exams and reminders (free: 10 open tasks)'],
   ['🎤', '30-minute voice notes', 'Free: 5 minutes'],
   ['🖨️', 'Export chats to PDF', 'Save class groups and notes'],
-  ['🎨', 'Glass themes + ✨ badge', 'Six colour themes for the whole app'],
+  ['🎨', 'Colour themes + ✨ badge', 'Six accent colours for the whole app'],
 ];
 
+// Premium colour themes: [id, label, [accent, light tint]].
+// Each id has matching colours in src/styles/tokens.css (bottom of the file).
 export const THEMES = [
-  ['default', 'Peach', ['#f0c38e', '#f1aa9b', '#6b5fb5']],
-  ['aurora', 'Aurora', ['#5eead4', '#a78bfa', '#38bdf8']],
-  ['ocean', 'Ocean', ['#38bdf8', '#2563eb', '#22d3ee']],
-  ['forest', 'Forest', ['#86efac', '#14b8a6', '#4d7c0f']],
-  ['sunset', 'Sunset', ['#fb923c', '#f43f5e', '#facc15']],
-  ['midnight', 'Midnight', ['#818cf8', '#1e1b4b', '#c084fc']],
+  ['default', 'Classic', ['#5b5bd6', '#a5a6f6']],
+  ['aurora', 'Aurora', ['#0f766e', '#5eead4']],
+  ['ocean', 'Ocean', ['#2563eb', '#93c5fd']],
+  ['forest', 'Forest', ['#15803d', '#86efac']],
+  ['sunset', 'Sunset', ['#c2410c', '#fdba74']],
+  ['midnight', 'Midnight', ['#7c3aed', '#c4b5fd']],
 ];
 
+// Puts <html data-theme="ocean"> on the page (no attribute for the default theme)
 export function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme && theme !== 'default' ? theme : '';
+  if (theme && theme !== 'default') document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
 }
 
 // Shown whenever a free user hits a Premium feature or a daily limit
@@ -90,7 +96,6 @@ export function PremiumPanel({ me, onBack, onUserUpdate }) {
   return (
     <SubPanel title="Chat Net Premium" onBack={onBack}>
       <div className={`pm-hero ${active ? 'on' : ''}`}>
-        <div className="pm-hero-glow" />
         <span className="pm-hero-ic">✨</span>
         <h3>{active ? 'You’re Premium' : 'Study smarter with Premium'}</h3>
         <p>{active ? `${me.plan.plan === 'yearly' ? 'Yearly' : me.plan.plan === 'gift' ? 'Gift' : 'Monthly'} plan · active until ${whenText(me.plan.until)}` : 'Unlimited Study Buddy, quizzes, lecture notes, study rooms and more.'}</p>
@@ -118,7 +123,7 @@ export function PremiumPanel({ me, onBack, onUserUpdate }) {
           <div className="pm-themes">
             {THEMES.map(([id, label, c]) => (
               <button key={id} className={(me.theme || 'default') === id ? 'on' : ''} onClick={() => setTheme(id)}>
-                <i style={{ background: `radial-gradient(circle at 30% 30%, ${c[0]}, transparent 60%), radial-gradient(circle at 75% 70%, ${c[1]}, transparent 60%), ${c[2]}` }} />
+                <i style={{ background: `linear-gradient(135deg, ${c[0]} 50%, ${c[1]} 50%)` }} />
                 {label}
               </button>
             ))}

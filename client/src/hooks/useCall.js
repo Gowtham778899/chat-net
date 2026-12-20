@@ -1,3 +1,4 @@
+// Call logic (WebRTC): start/answer/end calls, mute, camera, and talking to the server about the call.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { makeId } from '../utils';
 import { api } from '../api';

@@ -1,3 +1,4 @@
+// Picture captcha used on login/sign-up (and the admin login). Styles: styles/auth.css
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import { api } from '../api';
 import { RefreshIcon } from './Icons';

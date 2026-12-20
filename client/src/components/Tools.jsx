@@ -1,3 +1,5 @@
+// Tools you can send in a chat: poll, to-do list, expense split, live location, file.
+// Styles: styles/chat-attachments.css
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import Avatar from './Avatar';

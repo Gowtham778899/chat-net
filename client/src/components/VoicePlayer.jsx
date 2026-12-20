@@ -1,3 +1,4 @@
+// Voice message player: play/pause, waveform you can tap to seek, speed button. Styles: styles/chat.css
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import { fileUrl } from '../api';

@@ -1,3 +1,5 @@
+// Study tab: streak, Study Buddy (AI tutor), homework & exams, focus timer, lecture notes, study rooms list.
+// Styles: styles/study.css
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SubPanel } from './AccountPanels';
 import Avatar from './Avatar';

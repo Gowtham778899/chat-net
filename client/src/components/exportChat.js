@@ -1,3 +1,4 @@
+// Premium 'Export chat': opens the whole chat as a printable page, which the browser can save as a PDF.
 import { api } from '../api';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1,3 +1,4 @@
+// Emoji / GIF / sticker picker that opens above the composer. Styles: styles/chat-attachments.css
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { EMOJI_CATEGORIES, addRecentEmoji, getRecentEmojis } from '../emojis';

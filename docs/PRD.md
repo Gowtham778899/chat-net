@@ -74,7 +74,7 @@ A separate, hidden **admin site** lets the Chat Net team moderate accounts and c
 | Support & safety | Report a user, Help & support tickets, guest concerns, automatic safety flags |
 | Admin site | Dashboard, users, groups, chat viewer, message search, flags, reports, support, activity log, admin team, AI safety review, passkey (Face ID / fingerprint) login |
 | Premium (students) | ₹9/month or ₹99/year: Study Buddy, quizzes & flashcards, lecture notes, transcripts, study rooms, homework tracker, streaks, documents, longer voice notes, chat export, themes |
-| Look & feel | Glassmorphism design, purple / peach palette, 3D logo and background, glass dock, mobile-first layout |
+| Look & feel | Calm, minimal messaging design, dark and light mode, one accent colour, bottom tab bar, mobile-first layout |
 
 ---
 
@@ -271,7 +271,7 @@ The admin site is not linked anywhere in the app and is excluded from search eng
 | STU-8 | **Documents**: PDF, Word, PowerPoint, Excel, OpenDocument, text, CSV, ZIP up to 25 MB, stored in 1 MB chunks; download only for people who can see a message with the file; programs refused; forwarding keeps access. | download | send | P1 |
 | STU-9 | Voice notes up to 30 minutes. | 5 min | 30 min | P2 |
 | STU-10 | Export a chat (up to 10,000 messages, with documents and transcripts listed) to a printable page → Save as PDF. | — | ✓ | P2 |
-| STU-11 | Six glass themes (Peach, Aurora, Ocean, Forest, Sunset, Midnight). | — | ✓ | P2 |
+| STU-11 | Six accent colour themes (Classic, Aurora, Ocean, Forest, Sunset, Midnight). | — | ✓ | P2 |
 
 **Known limits:** transcripts need a Gemini key; some recording formats may not be accepted by the AI (the student gets a clear error); documents count against the MongoDB storage quota; study rooms across networks need TURN.
 
@@ -280,12 +280,12 @@ The admin site is not linked anywhere in the app and is excluded from search eng
 ## 7. Design and user experience
 
 - **Familiar layout:** chat list on the left, chat on the right (computers); one screen at a time with a back button (phones).
-- **Glassmorphism:** frosted, semi-transparent panels, bars, cards, menus and dialogs over soft moving coloured light; peach "my" bubbles and clear-glass "their" bubbles; glass dock navigation (New chat, Status, Calls, Help, Profile).
-- **Palette:** deep purple / indigo with peach (#f0c38e) and coral accents; dark mode only.
-- **Motion:** gentle bubble pop-in, floating 3D logo, animated background (reduced when the device asks for less motion).
-- **Readability:** surfaces that can't be blurred (or browsers without blur) fall back to near-solid glass; phones use a lighter blur for speed.
+- **Calm, minimal look:** solid surfaces, thin borders, little decoration; accent-coloured "my" bubbles and grey (dark) or white (light) "their" bubbles; bottom tab bar (New chat, Status, Calls, Study, Profile). Rules in DESIGN.md.
+- **Palette:** neutral greys with one indigo accent; dark and light mode (switch in the header); Premium themes change the accent.
+- **Motion:** short fades and slides only (turned off when the device asks for less motion).
+- **Readability:** text colours meet WCAG AA contrast in both modes.
 - **Mobile:** safe-area aware, installable web app, large touch targets, long-press menus, works in iPhone Safari and Android Chrome.
-- **Accessibility:** buttons have labels, keyboard shortcuts (Enter / Shift+Enter / Esc), focus outlines on inputs, sufficient contrast on glass. *(Full screen-reader audit: Planned.)*
+- **Accessibility:** buttons have labels, keyboard shortcuts (Enter / Shift+Enter / Esc), visible keyboard focus ring, AA contrast in dark and light mode. *(Full screen-reader audit: Planned.)*
 
 ---
 

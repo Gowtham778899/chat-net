@@ -1,3 +1,5 @@
+// Message menu (react, reply, copy, star, delete…), 'who reacted' sheet and the forward dialog.
+// Styles: styles/chat.css and styles/chat-attachments.css
 import { useLayoutEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import { CloseIcon, CopyIcon, EditIcon, ForwardIcon, ReplyIcon, SearchIcon, StarIcon, TrashIcon } from './Icons';

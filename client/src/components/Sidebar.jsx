@@ -1,6 +1,7 @@
+// Left side of the app: chat list with search, and the panels opened from the tab bar
+// (new chat, status, calls, study, profile, support, starred). Styles: styles/layout.css and styles/panels.css
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
-import Background3D from './Background3D';
 import { api } from '../api';
 import { inFocus, listTime, moodLine, previewText, whenText } from '../utils';
 import { BackIcon, SearchIcon, Ticks } from './Icons';
@@ -101,7 +102,6 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
 
   return (
     <aside className={`sidebar ${hidden ? 'mobile-hidden' : ''}`}>
-      <div className="sidebar-3d"><Background3D bubbles={0} dots={30} opacity={0.7} /></div>
       {view === 'calls' ? (
         <CallsPanel
           me={me}

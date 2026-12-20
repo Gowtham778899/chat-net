@@ -1,3 +1,5 @@
+// Status tab: post text/photo statuses, watch others' statuses (full-screen viewer), see who viewed yours.
+// Styles: styles/panels.css
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';

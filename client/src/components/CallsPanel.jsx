@@ -1,3 +1,4 @@
+// Calls tab in the sidebar: your call history with call-back buttons. Styles: styles/calls.css
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import { api } from '../api';

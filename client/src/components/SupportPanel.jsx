@@ -1,3 +1,4 @@
+// Help & support: open a ticket and chat with the support team. Styles: styles/panels.css
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { BackIcon } from './Icons';

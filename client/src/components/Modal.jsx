@@ -1,3 +1,5 @@
+// Generic dialog: dimmed background + centred card, closes on Escape or outside click.
+// Styles: .modal-back / .modal-card in styles/components.css
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './Icons';
 

@@ -101,6 +101,8 @@ app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxA
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
+  // The admin panel is its own page (client/admin.html), so it never loads the user app's code or styles
+  app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(clientDist, 'admin.html')));
   app.get(/^\/(?!api|uploads|socket\.io).*/, (req, res) =>
     res.sendFile(path.join(clientDist, 'index.html'))
   );

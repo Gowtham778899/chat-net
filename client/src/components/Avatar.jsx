@@ -1,3 +1,5 @@
+// Round profile picture. Falls back to a coloured circle with initials when there is no photo.
+// Styles: .avatar in styles/components.css
 import { useState } from 'react';
 import { colorFor, initials } from '../utils';
 import { GroupIcon } from './Icons';

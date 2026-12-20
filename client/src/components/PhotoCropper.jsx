@@ -1,3 +1,5 @@
+// Drag and zoom a photo inside a circle before saving it as a profile or group picture.
+// Styles: styles/chat-attachments.css
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './Icons';
@@ -36,7 +38,7 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
     const c = document.createElement('canvas');
     c.width = out; c.height = out;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#130f28'; ctx.fillRect(0, 0, out, out);
+    ctx.fillStyle = '#1d1e22';   // background behind transparent parts of the photo ctx.fillRect(0, 0, out, out);
     ctx.drawImage(img, (SIZE / 2 - w / 2 + cur.x) * k, (SIZE / 2 - h / 2 + cur.y) * k, w * k, h * k);
     c.toBlob((blob) => onSave(blob).finally(() => setBusy(false)), 'image/jpeg', 0.86);
   };

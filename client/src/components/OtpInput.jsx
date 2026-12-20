@@ -1,3 +1,4 @@
+// Six boxes for typing a one-time email code (paste supported). Styles: styles/auth.css
 import { useEffect, useRef } from 'react';
 
 // Six boxes for a 6-digit code. Typing moves to the next box; pasting a code fills all of them.

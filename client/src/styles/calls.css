@@ -1,0 +1,138 @@
+/* =====================================================================
+   CALLS — the full-screen call (CallScreen.jsx) and the Calls tab
+   with your call history (CallsPanel.jsx).
+   The call screen is always dark, even in light mode.
+   ===================================================================== */
+
+/* ---- Full-screen call ---- */
+.call-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 48px 24px 40px;
+  overflow: hidden;
+  background: #111114;
+  color: #fff;
+}
+.call-screen.video { background: #000; }
+
+/* Avatar, name and "Ringing… / 02:15" */
+.call-info {
+  position: relative;
+  z-index: 2;
+  margin-top: 6vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.call-info h2 { margin: 22px 0 6px; font-size: 26px; font-weight: 600; }
+.call-info p { margin: 0; color: rgba(255, 255, 255, .7); font-size: var(--fs-lg); }
+.call-info .call-status { font-size: 17px; font-variant-numeric: tabular-nums; }
+.call-info .call-kind { margin-top: 10px; color: rgba(255, 255, 255, .5); font-size: var(--fs-sm); }
+
+/* Soft rings spreading out from the avatar while it rings */
+.ripples { position: relative; display: grid; place-items: center; }
+.ripples .avatar,
+.ripples .pulse-ring { position: relative; z-index: 1; }
+.ripples > i {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .35);
+  opacity: 0;
+  pointer-events: none;
+}
+.ripples.ringing > i { animation: ripple 2.7s ease-out infinite; }
+.ripples.ringing > i:nth-child(2) { animation-delay: .9s; }
+.ripples.ringing > i:nth-child(3) { animation-delay: 1.8s; }
+@keyframes ripple { from { transform: scale(1); opacity: .6; } to { transform: scale(2.2); opacity: 0; } }
+.pulse-ring { border-radius: 50%; }
+
+/* Video: other person fills the screen, you are the small box */
+.remote-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.remote-video.hidden { opacity: 0; }
+.local-video {
+  position: absolute;
+  right: 20px;
+  bottom: 130px;
+  z-index: 3;
+  width: 26vw;
+  min-width: 110px;
+  max-width: 220px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  transform: scaleX(-1);          /* mirror, like a selfie camera */
+  border-radius: var(--r-lg);
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: #26272c;
+  box-shadow: var(--shadow-lg);
+}
+.local-video.off { opacity: .25; }
+.video-top {                       /* name + timer over the video */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 24px;
+  background: linear-gradient(rgba(0, 0, 0, .6), transparent);
+  font-variant-numeric: tabular-nums;
+}
+.video-top strong { font-size: 18px; font-weight: 600; }
+.video-top span { font-size: var(--fs-md); opacity: .8; }
+
+/* Control buttons: mute, camera, speaker, end */
+.call-controls {
+  position: relative;
+  z-index: 4;
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.call-screen.incoming .call-controls { gap: 80px; }
+.ctl-wrap { display: grid; justify-items: center; gap: 8px; color: rgba(255, 255, 255, .75); font-size: 12.5px; font-weight: 500; }
+.ctl {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+.ctl:hover { background: rgba(255, 255, 255, .22); }
+.ctl:active { transform: scale(.94); }
+.ctl.on { background: #fff; color: #18181b; }          /* e.g. muted / speaker on */
+.ctl.off { background: rgba(255, 255, 255, .08); }
+.ctl.decline { background: #dc2626; }
+.ctl.decline:hover { background: #ef4444; }
+.ctl.accept { background: #16a34a; animation: bounce 1.2s infinite; }
+.ctl.accept:hover { background: #22c55e; }
+.call-screen.incoming .ctl { width: 64px; height: 64px; }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+@media (max-width: 768px) {
+  .call-screen { padding-top: calc(48px + env(safe-area-inset-top)); padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  .local-video { right: 12px; bottom: 120px; }
+}
+
+
+/* ---- Calls tab: history rows with a call-back button ---- */
+.call-row { display: flex; align-items: center; padding-right: 8px; }
+.call-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; color: inherit; text-align: left; }
+.call-dir svg { flex-shrink: 0; color: var(--success-text); }       /* ↗ outgoing / ↙ incoming */
+.call-dir.missed svg { color: var(--danger-text); }
+.call-again { color: var(--accent-text); }
+.call-again:disabled { opacity: .4; }
+.call-timer { font-variant-numeric: tabular-nums; }

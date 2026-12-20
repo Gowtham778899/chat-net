@@ -1,3 +1,4 @@
+// Light / dark switch. Saves the choice and sets <html data-mode>, which swaps the colours in styles/tokens.css.
 import { useEffect, useState } from 'react';
 
 const KEY = 'chatnet_mode';
@@ -11,7 +12,7 @@ export function applyMode(mode) {
   const root = document.documentElement;
   root.dataset.mode = mode;
   root.style.colorScheme = mode;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', mode === 'light' ? '#f4f4f6' : '#09090b'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', mode === 'light' ? '#ffffff' : '#16171a'));
 }
 
 export default function ThemeToggle({ className = '' }) {

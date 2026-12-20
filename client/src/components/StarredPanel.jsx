@@ -1,3 +1,4 @@
+// Starred messages from all chats; tap one to jump to it. Styles: styles/panels.css
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import { api } from '../api';

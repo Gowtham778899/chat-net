@@ -180,10 +180,16 @@ chat-net/
 │       ├── routes/         auth, users, messages (+ photo upload)
 │       └── middleware/     JWT auth
 ├── client/                 React + Vite
+│   ├── index.html          the chat app page
+│   ├── admin.html          the admin panel page (served at /admin)
 │   └── src/
+│       ├── main.jsx        chat app entry
 │       ├── components/     AuthPage, ChatApp, Sidebar, ChatWindow, CallScreen…
-│       ├── hooks/useCall.js  WebRTC voice/video call logic
-│       ├── api.js, utils.js, styles.css
+│       ├── hooks/          useCall.js (WebRTC calls), useVoiceRecorder.js
+│       ├── styles/         chat app styles, one file per area (start at index.css)
+│       ├── admin/          admin panel (main.jsx, pages, its own styles)
+│       └── api.js, utils.js
+├── DESIGN.md               design rules + where every style lives
 ├── render.yaml             one-click deploy config
 └── package.json            install/build/start scripts
 ```

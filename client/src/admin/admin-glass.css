@@ -1,6 +1,6 @@
 /* =====================================================================
    CHAT NET ADMIN — Clean 3D + Liquid Glass layer
-   Uses the tokens from src/glass.css (see DESIGN.md). Admin is dark-only.
+   Uses the tokens defined in admin-base.css. Admin is dark-only.
    Prefixed with :root so it out-ranks admin.css.
    ===================================================================== */
 

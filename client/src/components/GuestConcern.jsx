@@ -1,3 +1,5 @@
+// 'Need help? Raise a concern' form on the login page, works without an account.
+// Styles: styles/auth.css
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import Captcha from './Captcha';

@@ -1,3 +1,5 @@
+// Report a person or message: pick a reason, add details, send to the moderators.
+// Styles: styles/chat-attachments.css
 import { useState } from 'react';
 import { api } from '../api';
 import { CloseIcon } from './Icons';

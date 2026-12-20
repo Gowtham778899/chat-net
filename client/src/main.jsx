@@ -1,17 +1,11 @@
-import React, { lazy, Suspense } from 'react';
+// Entry point of the user app (index.html). The admin panel has its own entry: src/admin/main.jsx.
+import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
-import './styles.css';
-import './glass.css';
+import './styles/index.css';
 import { applyMode, readMode } from './components/ThemeToggle.jsx';
 
-// The admin site is loaded only at /admin, so normal users never download it.
-const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
-const isAdmin = window.location.pathname.replace(/\/+$/, '') === '/admin' || window.location.pathname.startsWith('/admin/');
-if (isAdmin) document.title = 'Chat Net Admin';
-// Admin is dark-only; the user app follows the saved light/dark choice
-applyMode(isAdmin ? 'dark' : readMode());
+// Apply the saved light/dark choice before the first paint, so the page never flashes the wrong colours
+applyMode(readMode());
 
-createRoot(document.getElementById('root')).render(
-  isAdmin ? <Suspense fallback={<div className="splash"><span>Chat Net Admin</span></div>}><AdminApp /></Suspense> : <App />
-);
+createRoot(document.getElementById('root')).render(<App />);

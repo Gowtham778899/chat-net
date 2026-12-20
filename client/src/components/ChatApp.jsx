@@ -1,3 +1,5 @@
+// The logged-in app: owns the live connection (socket), the chat list data, calls and toasts,
+// and lays out Sidebar + ChatWindow. Styles: styles/layout.css
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler, setUpgradeHandler } from '../api';

@@ -1,3 +1,4 @@
+// Records a voice message with the microphone and returns the audio + its length.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];

@@ -1,3 +1,4 @@
+// All small line icons used in the app, as React components. Size via the `size` prop, colour via CSS `color`.
 const base = (size) => ({
   width: size,
   height: size,
@@ -43,13 +44,6 @@ export const MicOffIcon = ({ size = 20 }) => (
     <path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V4a3 3 0 0 0-5.9-.6" />
     <path d="M17 16.9A7 7 0 0 1 5 12v-2m14 0v2c0 .8-.1 1.5-.4 2.2" />
     <line x1="12" y1="19" x2="12" y2="23" />
-  </svg>
-);
-
-export const SpeakerIcon = ({ size = 20 }) => (
-  <svg {...base(size)}>
-    <path d="M11 5 6 9H2v6h4l5 4V5z" />
-    <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
   </svg>
 );
 
@@ -212,14 +206,6 @@ export const RefreshIcon = ({ size = 16 }) => (
   <svg {...base(size)}>
     <polyline points="23 4 23 10 17 10" />
     <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
-  </svg>
-);
-
-export const HelpIcon = ({ size = 22 }) => (
-  <svg {...base(size)}>
-    <circle cx="12" cy="12" r="9.5" />
-    <path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4" />
-    <circle cx="12" cy="17.4" r=".6" fill="currentColor" />
   </svg>
 );
 

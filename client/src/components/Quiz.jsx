@@ -1,3 +1,5 @@
+// Quizzes & flashcards made by AI from notes, PDFs or chats, plus the full-screen quiz player.
+// Styles: styles/study.css
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SubPanel } from './AccountPanels';

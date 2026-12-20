@@ -1,3 +1,4 @@
+// Schedule a message for later and manage scheduled messages. Styles: styles/chat-attachments.css
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import { api } from '../api';

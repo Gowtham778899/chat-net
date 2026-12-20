@@ -1,3 +1,5 @@
+// Profile tab: your photo, name, about, username, Premium row, settings menu, log out.
+// Styles: styles/panels.css
 import { useEffect, useRef, useState } from 'react';
 import PhotoCropper from './PhotoCropper';
 import Camera from './Camera';

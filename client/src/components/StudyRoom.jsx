@@ -1,3 +1,4 @@
+// Full-screen study room: group video with a shared focus/break timer. Styles: styles/study.css
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api';

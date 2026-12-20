@@ -1,0 +1,220 @@
+/* =====================================================================
+   LAYOUT — the app frame (ChatApp.jsx), the left sidebar (Sidebar.jsx)
+   and the bottom tab bar (Dock.jsx).
+
+   Desktop:  [ sidebar | chat window ]
+   Phone:    one at a time — the sidebar hides when a chat is open
+             (.sidebar.mobile-hidden) and the chat shows a back button.
+   ===================================================================== */
+
+/* ---- The app frame ---- */
+.app {
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  max-width: 1600px;
+  margin: 0 auto;
+  display: flex;
+  overflow: hidden;
+  background: var(--bg);
+}
+/* On very wide screens the app sits in a framed box */
+@media (min-width: 1440px) {
+  .app {
+    height: calc(100dvh - 40px);
+    margin-top: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+  }
+}
+
+/* "Connecting…" pill at the top while the live connection is down */
+.conn-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  box-shadow: var(--shadow-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  pointer-events: none;
+}
+.conn-banner::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+  animation: blink 1.2s infinite;
+}
+
+
+/* ---------------------------------------------------------------------
+   Sidebar: header, search, chat list, then the tab bar at the bottom
+   --------------------------------------------------------------------- */
+.sidebar {
+  position: relative;
+  width: 30%;
+  min-width: 320px;
+  max-width: 420px;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+/* Whatever fills the sidebar (chat list or a panel) takes the free space;
+   the tab bar keeps its own height at the bottom. */
+.sidebar > .list,
+.sidebar > .panel { flex: 1; min-height: 0; height: auto; }
+.sidebar .list { overscroll-behavior: contain; padding: 4px 0 12px; }
+
+.sidebar-header {
+  flex-shrink: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+}
+
+/* Logo + "Chat Net" */
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-logo { flex-shrink: 0; width: 32px; height: 32px; border-radius: 22%; overflow: hidden; }
+.brand-logo img { display: block; width: 100%; height: 100%; }
+.brand-name { margin: 0; white-space: nowrap; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.me-btn { padding: 2px; border-radius: 50%; transition: background var(--fast) var(--ease); }
+.me-btn:hover { background: var(--surface-3); }
+
+/* Chat rows inside the sidebar get rounded corners and a small inset */
+.sidebar .row {
+  width: calc(100% - 16px);
+  margin: 1px 8px;
+  padding-left: 10px;
+  border-radius: var(--r-md);
+}
+.sidebar .row .row-body { padding: 10px 10px 10px 0; }
+
+/* "Focus mode is on" bar above the search box */
+.focus-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 12px 4px;
+  padding: 9px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.focus-banner small { color: var(--muted); font-weight: 400; }
+.focus-dot { margin-left: 6px; font-size: 12px; font-style: normal; }
+
+/* "New group" row at the top of the New chat list */
+.new-group-row .new-group-ic {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 22px;
+}
+
+
+/* ---------------------------------------------------------------------
+   Tab bar at the bottom of the sidebar (Dock.jsx)
+   --------------------------------------------------------------------- */
+.dock {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.dock-item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 7px 4px 5px;
+  border-radius: var(--r-md);
+  color: var(--muted);
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.dock-item:hover { background: var(--surface-2); color: var(--text); }
+.dock-item.active { color: var(--accent-text); }
+.dock-icon { position: relative; display: grid; place-items: center; }
+.dock-label {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Red number on Calls = missed calls */
+.dock-badge {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+/* Small dot = something new (status update, support reply) */
+.dock-dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+}
+
+
+/* ---------------------------------------------------------------------
+   Phones: one column, respect the notch / home bar
+   --------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .app { border: none; border-radius: 0; }
+  .sidebar { width: 100%; max-width: none; min-width: 0; border-right: none; }
+  .sidebar.mobile-hidden { display: none; }
+  .sidebar-header,
+  .panel-header {
+    height: calc(64px + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+  }
+  .dock { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .conn-banner { top: calc(70px + env(safe-area-inset-top)); }
+}

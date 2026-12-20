@@ -1,11 +1,11 @@
+// The open chat: header, message list, reply bar and composer (typing box, voice recording, attach menu).
+// Styles: styles/chat.css
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Bubble from './MessageBubble';
 import GroupInfo from './GroupInfo';
 import Camera from './Camera';
 import { ForwardDialog, MessageMenu, ReactionsSheet } from './ChatDialogs';
-import Background3D from './Background3D';
-import Logo3D from './Logo3D';
 import MediaPicker from './MediaPicker';
 import { api, setChatLock, downloadFile } from '../api';
 import { isPremium, PremiumBadge } from './Premium';
@@ -169,7 +169,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
     else setSchedCount(0);
   }, [peer?._id]);
 
-  // Scroll to a message and make it glow (tap a quote, search, or open from Starred)
+  // Scroll to a message and flash it (tap a quote, search, or open from Starred)
   const goTo = (id) => {
     const el = listRef.current?.querySelector(`[data-mid="${id}"]`);
     if (!el) return false;
@@ -266,9 +266,8 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   if (!peer) {
     return (
       <section className="chat-window empty">
-        <Background3D bubbles={11} dots={36} opacity={0.85} />
         <div className="welcome">
-          <Logo3D size={88} />
+          <img className="brand-mark" src="/logo.svg" alt="" width="72" height="72" />
           <h2>Chat Net for Web</h2>
           <p>Send messages, photos, and make voice & video calls.<br />Pick a chat on the left or start a new one.</p>
           <small>🔒 Your calls go directly between browsers.</small>
@@ -452,7 +451,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
       {(replyTo || editing) && !blockedByMe && !cantSend && (
         <div className="reply-bar">
           <span className="reply-ic">{editing ? <EditIcon size={18} /> : <ReplyIcon size={18} />}</span>
-          <div className="reply-body" style={{ borderColor: editing ? '#f0c38e' : replyTo.from === me._id ? '#f0c38e' : nameColor(replyTo.from) }}>
+          <div className="reply-body" style={{ borderColor: editing || replyTo.from === me._id ? 'var(--accent)' : nameColor(replyTo.from) }}>
             <strong>{editing ? 'Edit message' : `Replying to ${replyName(replyTo)}`}</strong>
             <span>{previewOf(editing || replyTo)}</span>
           </div>

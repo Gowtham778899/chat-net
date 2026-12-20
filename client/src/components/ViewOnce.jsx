@@ -1,3 +1,6 @@
+// Photo sending options: normal/view-once chips, the 'send photo' dialog, the view-once card in the chat
+// and its one-time full-screen viewer.
+// Styles: styles/chat-attachments.css
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Modal from './Modal';

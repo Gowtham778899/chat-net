@@ -1,0 +1,118 @@
+/* =====================================================================
+   PREMIUM — the ✨ badge, the Premium row in Profile and the Premium
+   page: perks, plans, daily-limit meters, colour themes (Premium.jsx).
+   ===================================================================== */
+
+/* "✨ Premium" badge next to names */
+.pm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.pm-badge.small { padding: 0 5px; font-size: 10px; line-height: 16px; }
+
+/* Row in the profile that opens the Premium page */
+.pm-row {
+  width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 16px 14px;
+  padding: 13px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: left;
+}
+.pm-row > span { font-size: 22px; }
+.pm-row div { flex: 1; display: grid; }
+.pm-row small { color: var(--muted); font-size: 12.5px; }
+.pm-row i { color: var(--accent-text); font-size: 22px; font-style: normal; }
+
+/* Header card at the top of the Premium page */
+.pm-hero {
+  position: relative;
+  overflow: hidden;
+  margin: 0 16px 14px;
+  padding: 24px 20px;
+  border-radius: var(--r-xl);
+  background: var(--accent-soft);
+  text-align: center;
+}
+.pm-hero-ic { display: block; font-size: 38px; }
+.pm-hero h3 { margin: 6px 0 4px; font-size: var(--fs-xl); }
+.pm-hero p { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
+
+/* List of perks */
+.pm-perks { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pm-perks li { display: flex; align-items: flex-start; gap: 10px; }
+.pm-perks li > span { width: 26px; text-align: center; font-size: 20px; }
+.pm-perks li div { display: grid; }
+.pm-perks small { color: var(--muted); font-size: 12px; }
+.pm-perks.compact li { align-items: center; font-size: var(--fs-md); }
+.pm-why { margin: 0 0 12px; font-size: 15px; }
+
+/* Monthly / yearly plan cards — .on = selected */
+.pm-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 4px; }
+.pm-plans button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 16px 8px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.pm-plans button.on { border-color: var(--accent); background: var(--accent-soft); }
+.pm-plans button b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.pm-plans button span { color: var(--muted); font-size: 12px; }
+.pm-plans em {                      /* "Save 20%" tag */
+  position: absolute;
+  top: -9px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--success);
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+.pm-price-line { margin: 14px 0 4px; text-align: center; color: var(--muted); }
+.pm-price-line b { color: var(--text); font-size: 22px; }
+
+/* "AI replies  ▮▮▮▯▯  3 / 10 today" */
+.pm-meter { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 10px; font-size: var(--fs-sm); }
+.pm-meter i { height: 6px; overflow: hidden; border-radius: 3px; background: var(--surface-3); }
+.pm-meter b { display: block; height: 100%; background: var(--accent); }
+.pm-meter small { color: var(--muted); font-size: var(--fs-xs); }
+
+/* Payment waiting for approval */
+.pm-pending { border-color: var(--accent); }
+.pm-pending span,
+.pm-pending small { color: var(--muted); font-size: var(--fs-sm); }
+
+/* Colour theme picker: one swatch per theme (colours set inline) */
+.pm-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pm-themes button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12.5px;
+}
+.pm-themes button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.pm-themes button i { width: 100%; height: 40px; border-radius: var(--r-md); }

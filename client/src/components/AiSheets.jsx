@@ -1,3 +1,5 @@
+// AI dialogs opened from a message or the chat menu: smart replies, translate, catch-up summary.
+// Styles: styles/ai.css
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import { api } from '../api';

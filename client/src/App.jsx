@@ -1,3 +1,5 @@
+// Top of the user app: checks if you're logged in, then shows the login page (AuthPage) or the chat app (ChatApp).
+// Also shows the cookie notice on both.
 import { useCallback, useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
 import AuthPage from './components/AuthPage';

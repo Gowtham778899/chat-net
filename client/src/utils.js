@@ -1,3 +1,5 @@
+// Small helpers shared across the app: time and date labels, message previews, avatar/name colours,
+// image shrinking before upload, money formatting, mood/focus helpers.
 export const initials = (name = '?') =>
   name
     .split(/\s+/)

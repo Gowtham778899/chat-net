@@ -1,3 +1,4 @@
+// Draws one sticker (emoji + word on a tilted card). Styles: styles/chat.css
 import { stickerById } from '../stickers';
 
 export default function Sticker({ id, size = 150, animate = true }) {

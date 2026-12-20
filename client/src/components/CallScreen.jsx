@@ -1,6 +1,7 @@
+// Full-screen voice/video call: incoming call, ringing, in-call controls.
+// The call logic itself lives in hooks/useCall.js. Styles: styles/calls.css
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
-import Background3D from './Background3D';
 import { formatDuration } from '../utils';
 import { EndCallIcon, MicIcon, MicOffIcon, PhoneIcon, VideoIcon, VideoOffIcon } from './Icons';
 
@@ -42,7 +43,6 @@ export default function CallScreen({ c }) {
   if (status === 'incoming') {
     return (
       <div className="call-screen incoming" role="dialog" aria-label="Incoming call">
-        <Background3D bubbles={0} dots={40} />
         <div className="call-info">
           <div className="ripples ringing"><i /><i /><i /><div className="pulse-ring"><Avatar user={peer} size={112} /></div></div>
           <h2>{peer.name}</h2>
@@ -72,7 +72,6 @@ export default function CallScreen({ c }) {
     <div className={`call-screen ${isVideo ? 'video' : 'voice'}`} role="dialog" aria-label="Call">
       {isVideo && <video ref={remoteRef} className={`remote-video ${hasRemoteVideo ? '' : 'hidden'}`} autoPlay playsInline />}
       {!isVideo && <audio ref={audioRef} autoPlay />}
-      {!hasRemoteVideo && <Background3D bubbles={0} dots={40} />}
 
       {!hasRemoteVideo && (
         <div className="call-info">

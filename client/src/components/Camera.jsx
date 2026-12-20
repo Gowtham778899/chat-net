@@ -1,3 +1,4 @@
+// Full-screen camera to take a photo and send it (normal or view-once). Styles: styles/chat-attachments.css
 import { ModeChips } from './ViewOnce';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

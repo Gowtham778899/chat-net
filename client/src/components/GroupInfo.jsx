@@ -1,3 +1,5 @@
+// Group info panel: name, photo, description, members, admin actions, leave group.
+// Styles: styles/panels.css
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import PhotoCropper from './PhotoCropper';

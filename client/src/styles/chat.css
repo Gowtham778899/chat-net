@@ -1,0 +1,637 @@
+/* =====================================================================
+   CHAT — the right-hand side when a chat is open (ChatWindow.jsx,
+   MessageBubble.jsx, VoicePlayer.jsx, Sticker.jsx).
+
+   Top to bottom:
+     1. Chat window + empty "welcome" state
+     2. Chat header (name, status, buttons, ⋮ menu, in-chat search)
+     3. Message list + date pills
+     4. Bubbles and what can be inside them
+     5. Reactions and the long-press / ⋮ message menu
+     6. Reply bar, AI idea chips, catch-up bar
+     7. Composer (typing box) + voice recording
+   Pickers, camera, tools and dialogs are in chat-attachments.css.
+   ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   1. Chat window
+   --------------------------------------------------------------------- */
+.chat-window {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Nothing open yet: centred welcome message */
+.chat-window.empty { display: grid; place-items: center; }
+.welcome { max-width: 420px; padding: 24px; text-align: center; color: var(--muted); }
+.welcome .brand-mark { margin: 0 auto 20px; }
+.welcome h2 { margin: 0 0 10px; color: var(--text); font-size: 24px; font-weight: 600; }
+.welcome p { margin: 0 0 8px; font-size: var(--fs-md); line-height: 1.6; }
+
+
+/* ---------------------------------------------------------------------
+   2. Chat header
+   --------------------------------------------------------------------- */
+.chat-header {
+  position: relative;
+  z-index: 3;
+  flex-shrink: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.back-btn { display: none; margin-left: -8px; }   /* shown on phones only */
+
+/* Avatar + name + "online / typing…" (clicking opens the profile / group info) */
+.chat-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  text-align: left;
+  border-radius: var(--r-md);
+}
+.chat-head-main:disabled { opacity: 1; }
+.chat-title { flex: 1; min-width: 0; display: grid; }
+.chat-title strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.chat-title small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.chat-title small.typing,
+.chat-title small.is-online { color: var(--accent-text); }
+
+/* ⋮ menu: the invisible full-screen layer closes it when you click outside */
+.chat-menu-wrap { position: relative; }
+.kebab { font-size: 22px; font-weight: 700; line-height: 1; }
+.chat-menu-back { position: fixed; inset: 0; z-index: 30; }
+.chat-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 31; min-width: 200px; }
+
+/* Search inside a chat replaces the header contents */
+.search-head { gap: 6px; }
+.search-head .back-btn.show { display: grid; }
+.search-head .icon-btn { width: 34px; }
+.search-count { min-width: 34px; text-align: center; color: var(--muted); font-size: var(--fs-xs); }
+
+
+/* ---------------------------------------------------------------------
+   3. Message list
+   --------------------------------------------------------------------- */
+.messages {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 6% 14px;
+}
+
+/* "Today", "Yesterday"… and system notes ("Shanthan joined") */
+.day-pill,
+.system-pill {
+  align-self: center;
+  max-width: 80%;
+  margin: 10px 0;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: center;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.system-pill.note { font-size: 12px; }
+
+/* One message = one row; mine are pushed to the right */
+.msg-row { display: flex; margin: 1px 0; }
+.msg-row.mine { justify-content: flex-end; }
+.msg-row.has-react { margin-bottom: 18px; }     /* room for the reaction pill */
+
+/* Wrapper that holds the sender name, bubble and reactions */
+.msg-wrap {
+  position: relative;
+  min-width: 0;
+  max-width: min(65%, 560px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  -webkit-touch-callout: none;
+}
+.msg-row.mine .msg-wrap { align-items: flex-end; }
+.msg-wrap > .bubble,
+.msg-wrap > .media-msg { max-width: 100%; }
+
+/* Flash when you jump to a message from search / starred */
+.msg-row.flash .bubble,
+.msg-row.flash .media-msg { animation: msgFlash 1.5s ease; }
+@keyframes msgFlash {
+  0%, 60% { box-shadow: 0 0 0 3px var(--accent); }
+  100%    { box-shadow: none; }
+}
+
+
+/* ---------------------------------------------------------------------
+   4. Bubbles
+   --------------------------------------------------------------------- */
+.bubble {
+  position: relative;
+  max-width: min(65%, 560px);
+  padding: 7px 12px 8px;
+  border-radius: var(--r-lg);
+  background: var(--bubble-in);
+  color: var(--bubble-in-text);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: slideUp var(--normal) var(--ease);
+}
+.msg-row:not(.mine) .bubble { border-bottom-left-radius: 4px; }
+.msg-row.mine .bubble {
+  border-bottom-right-radius: 4px;
+  background: var(--bubble-out);
+  color: var(--bubble-out-text);
+}
+.bubble .text { white-space: pre-wrap; }
+.bubble .text mark { padding: 0 1px; border-radius: 3px; background: var(--highlight); color: #18181b; }
+
+/* Time + ticks, tucked into the bottom-right corner */
+.bubble .meta,
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.bubble .meta { float: right; margin: 8px 0 -5px 10px; }
+.msg-row.mine .bubble .meta,
+.msg-row.mine .ticks:not(.read) { color: var(--bubble-out-muted); }
+.msg-row.mine .ticks.read { color: #bfdbfe; }
+
+/* Name above a message in group chats (colour set inline per person) */
+.sender-name { display: block; margin-bottom: 2px; font-size: 12.5px; font-weight: 600; line-height: 16px; }
+.msg-wrap > .sender-name,
+.media-msg + .sender-name { padding: 0 4px; }
+.typing-bubble .sender-name { margin: -2px 0 2px; }
+
+/* "Forwarded" label */
+.fwd-label { display: flex; align-items: center; gap: 4px; margin-bottom: 3px; font-size: 12px; font-style: italic; opacity: .75; }
+.msg-wrap > .fwd-label { padding: 0 4px; color: var(--muted); }
+
+/* Quoted message when replying */
+.quote {
+  width: 100%;
+  min-width: 140px;
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 5px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: rgba(127, 127, 127, .1);
+  color: inherit;
+  text-align: left;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+.quote strong { font-size: 12.5px; }
+.quote span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  opacity: .85;
+}
+.msg-row.mine .quote { border-left-color: rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .14); }
+.msg-row.mine .quote strong { color: #fff !important; }   /* overrides the inline per-person colour */
+
+.edited { margin-right: 2px; font-style: italic; }
+.star-mark { display: inline-flex; color: var(--warning); }
+.msg-row.mine .star-mark { color: rgba(255, 255, 255, .85); }
+.deleted-bubble em { font-size: var(--fs-sm); opacity: .7; }
+.removed-bubble { font-size: var(--fs-sm); opacity: .75; }
+.msg-row.mine .removed-bubble { background: var(--surface-2); color: var(--muted); }
+.tool-bubble { min-width: 230px; }
+
+/* Message translated / sent by auto-reply / sent while in focus mode or a mood */
+.translation {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: var(--r-sm);
+  background: rgba(127, 127, 127, .12);
+  font-size: var(--fs-md);
+}
+.translation small { color: var(--accent-text); font-size: var(--fs-xs); }
+.translation button { justify-self: start; padding: 0; color: var(--muted); font-size: var(--fs-xs); }
+.msg-row.mine .translation { background: rgba(255, 255, 255, .14); }
+.msg-row.mine .translation small { color: rgba(255, 255, 255, .85); }
+.auto-label { margin-bottom: 2px; color: var(--accent-text); font-size: var(--fs-xs); font-weight: 600; }
+.msg-row.mine .auto-label { color: rgba(255, 255, 255, .85); }
+.focus-tag,
+.mood-tag { display: block; color: var(--muted); font-size: var(--fs-xs); }
+
+/* Voice-message transcript under a voice bubble */
+.transcript { margin-top: 6px; font-size: var(--fs-sm); }
+.transcript button { padding: 0; color: inherit; font-size: 12.5px; font-weight: 600; opacity: .9; }
+.transcript ul { margin: 6px 0; padding-left: 18px; }
+.transcript p { max-height: 260px; margin: 4px 0 0; overflow-y: auto; white-space: pre-wrap; opacity: .9; }
+
+/* "…is typing" bubble with three blinking dots */
+.typing-bubble { display: flex; gap: 4px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--bubble-in); }
+.typing-bubble span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+.typing-bubble span:nth-child(2) { animation-delay: .2s; }
+.typing-bubble span:nth-child(3) { animation-delay: .4s; }
+
+/* Call history inside the chat ("Voice call · 2 min") */
+.call-bubble { min-width: 220px; display: flex; align-items: center; gap: 12px; padding: 9px 16px 9px 9px; }
+.call-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.call-bubble.missed .call-icon { background: var(--danger-soft); color: var(--danger-text); }
+.call-title { font-weight: 500; }
+.call-sub { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; }
+.call-bubble.missed .call-sub svg { color: var(--danger-text); }
+.msg-row.mine .call-icon { background: rgba(255, 255, 255, .18); color: #fff; }
+.msg-row.mine .call-sub { color: var(--bubble-out-muted); }
+
+/* Photos sent with a caption */
+.image-bubble { padding: 4px 4px 8px; }
+.image-bubble img { display: block; max-width: 100%; max-height: 330px; min-width: 120px; object-fit: cover; border-radius: var(--r-md); cursor: zoom-in; }
+.image-bubble .text { display: block; padding: 6px 6px 0; }
+.image-bubble .meta { margin-right: 8px; }
+
+/* GIFs, stickers and big emoji are shown without a bubble */
+.media-msg {
+  position: relative;
+  max-width: min(65%, 300px);
+  margin: 3px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  animation: slideUp var(--normal) var(--ease);
+}
+.msg-row:not(.mine) .media-msg { align-items: flex-start; }
+.media-msg.gif img { display: block; width: 240px; max-width: 100%; height: auto; border-radius: var(--r-lg); background: var(--surface-2); }
+.media-msg .meta { margin: 0; padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface-2); }
+.big-emoji-text { font-size: 52px; line-height: 1.1; }
+.big-emoji.n1 .big-emoji-text { font-size: 64px; }
+.big-emoji.n3 .big-emoji-text { font-size: 42px; }
+
+
+/* ---------------------------------------------------------------------
+   Voice messages (VoicePlayer.jsx): play button + waveform + avatar
+   --------------------------------------------------------------------- */
+.voice-bubble { min-width: 260px; max-width: min(85%, 340px); padding: 7px 12px 7px 9px; }
+.voice-bubble .meta { position: absolute; right: 70px; bottom: 6px; float: none; margin: 0; }
+.voice { display: flex; align-items: center; gap: 10px; }
+.voice-play {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text);
+}
+.voice-play:active { transform: scale(.92); }
+.msg-row.mine .voice-play { color: #fff; }
+.voice-main { flex: 1; min-width: 0; display: grid; gap: 4px; padding-top: 6px; }
+.voice-wave { position: relative; height: 28px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
+.voice-wave i { flex: 1; min-width: 2px; border-radius: 2px; background: var(--border-strong); }
+.voice-wave i.done { background: var(--accent-text); }
+.msg-row.mine .voice-wave i { background: rgba(255, 255, 255, .35); }
+.msg-row.mine .voice-wave i.done { background: #fff; }
+.voice-knob {                                 /* the dot that shows where playback is */
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  pointer-events: none;
+}
+.msg-row.mine .voice-knob { background: #fff; }
+.voice-info { min-height: 16px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.msg-row.mine .voice-info { color: var(--bubble-out-muted); }
+.voice-speed { padding: 1px 7px; border-radius: var(--r-pill); background: rgba(127, 127, 127, .2); font-size: 11px; font-weight: 700; }
+.voice-avatar { position: relative; flex-shrink: 0; }
+.voice-mic {                                  /* small mic badge on the avatar */
+  position: absolute;
+  left: -4px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bubble-in);
+  color: var(--accent-text);
+}
+.voice-mic.mine { background: var(--accent); color: #fff; }
+
+
+/* ---------------------------------------------------------------------
+   Stickers (Sticker.jsx) — a tilted card with an emoji and a word
+   --------------------------------------------------------------------- */
+.sticker { display: grid; place-items: center; }
+.sticker-badge {
+  width: 86%;
+  height: 86%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2%;
+  border-radius: 28%;
+  border: .025em solid rgba(255, 255, 255, .85);
+  background: linear-gradient(150deg, var(--accent-hover), var(--accent));
+  box-shadow: var(--shadow-md);
+  transform: rotate(-4deg);
+}
+.sticker-emoji { font-size: .4em; line-height: 1; }
+.sticker-label { padding: 0 6%; text-align: center; color: #fff; font-size: .11em; font-weight: 800; line-height: 1.05; }
+.sticker.animate .sticker-badge { animation: stickerPop .5s var(--ease) both; }
+@keyframes stickerPop { from { opacity: 0; transform: scale(.5) rotate(-12deg); } to { opacity: 1; transform: rotate(-4deg); } }
+
+
+/* ---------------------------------------------------------------------
+   5. Reactions + message menu
+   --------------------------------------------------------------------- */
+/* Little pill under a bubble: 👍 2 */
+.reactions {
+  position: absolute;
+  bottom: -18px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+.reactions small { margin-left: 3px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.reactions.mine { border-color: var(--accent); }
+
+/* ⌄ button that appears on hover (desktop only) */
+.msg-menu-btn {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 2;
+  width: 24px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fast) var(--ease);
+}
+.msg-wrap:hover .msg-menu-btn { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .msg-menu-btn { display: none; }
+  .msg-wrap { user-select: none; -webkit-user-select: none; }
+}
+
+/* The menu itself (position is set inline next to the message) */
+.msg-menu-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .2); }
+.msg-menu { position: fixed; z-index: 61; width: 288px; max-width: calc(100vw - 20px); }
+.react-bar,
+.react-grid { margin-bottom: 4px; padding: 2px 2px 8px; border-bottom: 1px solid var(--border); }
+.react-bar { display: flex; justify-content: space-between; }
+.react-grid { display: grid; grid-template-columns: repeat(6, 1fr); justify-items: center; gap: 4px; }
+.react-bar button,
+.react-grid button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 22px;
+  transition: transform var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.react-bar button:hover,
+.react-grid button:hover { transform: scale(1.15); background: var(--surface-3); }
+.react-bar button.on,
+.react-grid button.on { background: var(--accent-soft); }
+.react-more { color: var(--muted); font-size: 20px; background: var(--surface-2); }
+.menu-list { display: grid; }
+.menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: var(--fs-md);
+}
+.menu-list button:hover { background: var(--surface-3); }
+.menu-list button svg { opacity: .8; }
+/* "Delete for me / for everyone" confirmation inside the menu */
+.del-confirm { display: grid; gap: 4px; padding: 6px; }
+.del-confirm p { margin: 4px 6px 8px; font-weight: 600; }
+.del-confirm button { padding: 10px; border-radius: var(--r-sm); background: var(--surface-2); text-align: center; font-weight: 600; }
+.del-confirm button:hover { background: var(--surface-3); }
+
+/* "Who reacted" dialog */
+.react-sheet { max-width: 380px; }
+.react-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.react-name { flex: 1; display: grid; text-align: left; font-size: var(--fs-md); font-weight: 600; }
+.react-name small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.react-emoji { font-size: 24px; }
+
+
+/* ---------------------------------------------------------------------
+   6. Bars above the composer
+   --------------------------------------------------------------------- */
+/* Replying to / editing a message (the border colour is set inline) */
+.reply-bar {
+  position: relative;
+  z-index: 3;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 12px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--surface);
+  animation: slideUp var(--fast) var(--ease);
+}
+.reply-ic { display: grid; color: var(--accent-text); }
+.reply-body { flex: 1; min-width: 0; display: grid; padding-left: 10px; border-left: 3px solid; }
+.reply-body strong { font-size: var(--fs-sm); }
+.reply-body span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: var(--fs-sm); }
+
+/* AI reply ideas (chips) */
+.ideas-row { flex-shrink: 0; display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px 0; }
+.ideas-row button { flex-shrink: 0; }
+
+/* "You have 12 unread — catch up with AI" */
+.catchup-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+.catchup-bar span { flex: 1; }
+.catchup-bar button { padding: 5px 12px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-sm); font-weight: 600; }
+.catchup-bar button.x { padding: 4px 6px; background: none; color: var(--muted); }
+
+/* "You blocked this person — Unblock" (replaces the composer) */
+.blocked-bar {
+  flex-shrink: 0;
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.blocked-bar button { margin-left: 8px; color: var(--accent-text); font-weight: 600; }
+
+
+/* ---------------------------------------------------------------------
+   7. Composer: emoji | attach | camera | [ type a message ] | send / mic
+   --------------------------------------------------------------------- */
+.composer {
+  position: relative;
+  z-index: 3;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition: border-color var(--fast) var(--ease);
+}
+.composer-input:focus { border-color: var(--accent); box-shadow: none; }
+.attach-wrap { position: relative; display: flex; }
+.attach-menu { position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 31; min-width: 220px; }
+.sched-btn { font-size: 18px; }
+
+/* Round send / microphone button */
+.send-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+.send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+.send-btn:active:not(:disabled) { transform: scale(.94); }
+.send-btn:disabled { background: var(--surface-3); color: var(--muted); opacity: 1; }
+
+/* While recording a voice note the composer shows: ✕ [● 0:12 ▮▮▮] send */
+.composer.recording { gap: 10px; }
+.rec-cancel { color: var(--danger-text); }
+.rec-bar {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.rec-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: blink 1.2s infinite; }
+.rec-time { min-width: 38px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.rec-wave { flex: 1; height: 26px; display: flex; align-items: center; gap: 3px; overflow: hidden; }
+.rec-wave i { flex: 1; min-width: 2px; max-width: 4px; min-height: 9px; border-radius: 2px; background: var(--accent-text); opacity: .8; animation: recWave .9s ease-in-out infinite alternate; }
+@keyframes recWave { from { transform: scaleY(.5); } to { transform: scaleY(1); } }
+.rec-hint { color: var(--muted); font-size: var(--fs-sm); }
+
+
+/* ---------------------------------------------------------------------
+   Phones
+   --------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .sidebar:not(.mobile-hidden) + .chat-window { display: none; }   /* list OR chat */
+  .back-btn { display: grid; }
+  .chat-header {
+    height: calc(64px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 8px 0 8px;
+  }
+  .messages { padding: 12px 10px 6px; }
+  .composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 760px) {
+  .msg-wrap,
+  .bubble { max-width: 85%; }
+  .msg-wrap > .bubble { max-width: 100%; }
+}
+@media (max-width: 480px) {
+  .rec-hint { display: none; }
+}

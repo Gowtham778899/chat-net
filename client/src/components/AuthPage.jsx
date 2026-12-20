@@ -1,6 +1,6 @@
+// Log in / create account page, including the email code step and Google sign-in.
+// Styles: styles/auth.css
 import { useEffect, useRef, useState } from 'react';
-import Background3D from './Background3D';
-import Logo3D from './Logo3D';
 import GoogleButton from './GoogleButton';
 import Captcha from './Captcha';
 import OtpInput from './OtpInput';
@@ -166,11 +166,10 @@ export default function AuthPage({ onAuth }) {
 
   return (
     <div className="auth-page">
-      <Background3D bubbles={18} dots={50} />
       <ThemeToggle className="auth-mode" />
       <div className="auth-card">
         <div className="auth-brand">
-          <Logo3D size={48} />
+          <img className="brand-mark" src="/logo.svg" alt="" width="48" height="48" />
           <div>
             <h1>Chat Net</h1>
             <p>Simple, private messaging and calls</p>

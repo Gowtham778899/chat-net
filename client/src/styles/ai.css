@@ -1,0 +1,146 @@
+/* =====================================================================
+   AI HELPER — the round ✦ button in a chat and the panel it opens
+   (AIAgent.jsx), plus the AI dialogs: smart replies, translate,
+   catch-up summary (AiSheets.jsx).
+   ===================================================================== */
+
+/* ---- Round button, bottom-right of the chat ---- */
+.ai-fab {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-md);
+  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+.ai-fab:hover { background: var(--accent-hover); }
+.ai-fab:active { transform: scale(.94); }
+.chat-window > .ai-fab { position: absolute; right: 18px; bottom: 84px; z-index: 15; }
+.chat-window.has-reply > .ai-fab { bottom: 150px; }       /* move up while the reply bar is open */
+.ai-fab-core { display: grid; place-items: center; }
+.ai-fab-label {                                            /* tiny "AI" tag on the button */
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ---- The panel ---- */
+.ai-panel {
+  width: min(370px, calc(100% - 32px));
+  min-height: 280px;
+  max-height: min(560px, calc(100% - 250px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  transform-origin: bottom right;
+  animation: popIn var(--normal) var(--ease);
+}
+.chat-window > .ai-panel { position: absolute; right: 16px; bottom: 148px; z-index: 16; }
+
+.ai-head { flex-shrink: 0; display: flex; align-items: center; gap: 11px; padding: 14px 16px 10px; }
+.ai-head strong { display: block; font-size: 15px; }
+.ai-head small { color: var(--muted); font-size: 12.5px; }
+.ai-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); }
+
+/* "Reply to: Them | Me" switch */
+.ai-to { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 16px 10px; color: var(--muted); font-size: var(--fs-sm); }
+.ai-seg { display: flex; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+.ai-seg button { padding: 5px 13px; border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.ai-seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+/* Category chips: Reply, Funny, Polite… (scroll sideways) */
+.ai-cats { flex-shrink: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 4px 16px 12px; scrollbar-width: none; }
+.ai-cats::-webkit-scrollbar { display: none; }
+.ai-cats button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}
+.ai-cats button:hover { background: var(--surface-3); }
+.ai-cats button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+
+/* "Ask anything" box */
+.ai-ask {
+  flex-shrink: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 10px;
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--surface-2);
+}
+.ai-ask:focus-within { border-color: var(--accent); }
+.ai-ask input { flex: 1; min-width: 0; padding: 0; border: none; outline: none; background: transparent; box-shadow: none; color: var(--text); font-size: var(--fs-sm); }
+.ai-ask button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+
+/* Suggestions: tap the text to put it in the composer, or Send */
+.ai-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 8px; padding: 4px 12px 12px; }
+.ai-item {
+  padding: 10px 12px 8px 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  animation: slideUp var(--normal) var(--ease) backwards;
+}
+.ai-item p { margin: 0 0 6px; font-size: var(--fs-md); line-height: 1.4; cursor: pointer; }
+.ai-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.ai-actions button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 10px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ai-actions button:hover { color: var(--text); }
+.ai-actions .ai-send { background: var(--accent); color: var(--on-accent); }
+.ai-actions .ai-send:hover { background: var(--accent-hover); color: var(--on-accent); }
+.ai-foot { flex-shrink: 0; margin: 0; padding: 8px 16px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
+
+
+/* ---- AI dialogs (AiSheets.jsx) ---- */
+.ai-sheet { display: grid; gap: 4px; }
+.ai-quote { margin: 4px 0 10px; padding-left: 10px; border-left: 3px solid var(--accent); color: var(--muted); font-size: var(--fs-sm); font-style: italic; }
+.ai-replies { display: grid; gap: 8px; }
+.ai-reply { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface-2); text-align: left; }
+.ai-reply small { color: var(--accent-text); font-size: 12px; font-weight: 600; }
+.ai-reply:hover { background: var(--surface-3); }
+ul.catchup { display: grid; gap: 8px; margin: 6px 0; padding-left: 20px; font-size: var(--fs-md); line-height: 1.4; }
+
+
+/* ---- Phones ---- */
+@media (max-width: 768px) {
+  .chat-window > .ai-fab { right: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); width: 50px; height: 50px; }
+  .chat-window > .ai-panel { left: 8px; right: 8px; bottom: calc(140px + env(safe-area-inset-bottom)); width: auto; max-height: calc(100% - 220px); }
+}

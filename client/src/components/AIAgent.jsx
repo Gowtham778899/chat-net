@@ -1,3 +1,5 @@
+// AI helper inside a chat: the round ✦ button and the panel with message ideas (reply, funny, polite…).
+// Styles: styles/ai.css
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { CloseIcon, CopyIcon, RefreshIcon, SendIcon, SparkleIcon } from './Icons';

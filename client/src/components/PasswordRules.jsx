@@ -4,7 +4,6 @@ export const passwordChecks = (p = '') => [
   ['A letter', /[A-Za-z]/.test(p)],
   ['A number', /\d/.test(p)],
 ];
-export const passwordOk = (p) => passwordChecks(p).every(([, ok]) => ok);
 
 export default function PasswordRules({ value }) {
   if (!value) return null;

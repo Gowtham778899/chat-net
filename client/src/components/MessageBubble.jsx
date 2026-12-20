@@ -1,3 +1,5 @@
+// One message in the chat: text, photo, voice, sticker, call, tool, reply quote, reactions and the ⋮ menu.
+// Styles: styles/chat.css
 import { useRef, useState } from 'react';
 import Sticker from './Sticker';
 import VoicePlayer from './VoicePlayer';
@@ -136,7 +138,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
 
   const quote = m.replyTo && (
     <button type="button" className="quote" onClick={(e) => { e.stopPropagation(); onQuote(m.replyTo._id); }}>
-      <strong style={{ color: m.replyTo.from === me._id ? '#f0c38e' : nameColor(m.replyTo.from) }}>
+      <strong style={{ color: m.replyTo.from === me._id ? 'var(--accent-text)' : nameColor(m.replyTo.from) }}>
         {m.replyTo.from === me._id ? 'You' : peer?.isGroup ? peer.members?.find((u) => u._id === m.replyTo.from)?.name || 'Someone' : peer?.name}
       </strong>
       <span>{m.replyTo.text || 'Message'}</span>

@@ -1,3 +1,5 @@
+// Settings pages opened from Profile (privacy, blocked people, security) and the shared SubPanel wrapper
+// that gives each page a header with a back button. Styles: styles/panels.css
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import { api, setToken } from '../api';

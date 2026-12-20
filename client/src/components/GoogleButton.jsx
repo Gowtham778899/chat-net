@@ -1,3 +1,4 @@
+// 'Sign in with Google' button (Google Identity Services). Styles: styles/auth.css
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 

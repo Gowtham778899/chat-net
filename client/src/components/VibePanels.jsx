@@ -1,3 +1,4 @@
+// Mood status, focus mode and chat-lock PIN screens (from Profile). Styles: styles/panels.css
 import { useState } from 'react';
 import { SubPanel } from './AccountPanels';
 import Avatar from './Avatar';

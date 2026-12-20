@@ -1,3 +1,5 @@
+// Cookie notice shown once per browser; 'Accept' is remembered in localStorage.
+// Styles: .cookie-consent in styles/components.css
 import { useEffect, useState } from 'react';
 
 const KEY = 'chatnet_cookie_consent';

@@ -1,0 +1,35 @@
+/* =====================================================================
+   CHAT NET — user app styles.  Start here.
+
+   Each file covers one area of the app. Order matters only a little:
+   tokens first (colours), then base, then shared components, then screens.
+
+   Where to look when something looks wrong:
+     colours / sizes / dark & light mode ......... tokens.css
+     page reset, scrollbars, focus ring .......... base.css
+     buttons, inputs, dialogs, menus, lists ...... components.css
+     login / sign-up page ......................... auth.css
+     app frame, sidebar, bottom tab bar ........... layout.css
+     open chat: header, bubbles, composer ......... chat.css
+     pickers, camera, polls, files, forwarding .... chat-attachments.css
+     profile, settings, groups, status, starred ... panels.css
+     call screen + call history ................... calls.css
+     Study tab, quizzes, study rooms .............. study.css
+     AI button, AI panel, AI dialogs .............. ai.css
+     Premium page, badges, colour themes .......... premium.css
+
+   The admin panel (/admin) does not use these files; see src/admin/.
+   ===================================================================== */
+
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './auth.css';
+@import './layout.css';
+@import './chat.css';
+@import './chat-attachments.css';
+@import './panels.css';
+@import './calls.css';
+@import './study.css';
+@import './ai.css';
+@import './premium.css';

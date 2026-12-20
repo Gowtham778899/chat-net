@@ -1,3 +1,4 @@
+// Bottom tab bar of the sidebar. Styles: .dock in styles/layout.css
 import { NewChatIcon, PhoneIcon, StatusIcon, UserIcon } from './Icons';
 
 const StudyIcon = ({ size = 22 }) => (
@@ -14,7 +15,7 @@ const ITEMS = [
   { id: 'profile', label: 'Profile', Icon: UserIcon },
 ];
 
-// Frosted-glass dock floating at the bottom centre of the chat list.
+// Tab bar at the bottom of the sidebar: New chat, Status, Calls, Study, Profile.
 // Tapping the active item again goes back to the chat list.
 export default function Dock({ view, onChange, missed = 0, helpDot = false, statusDot = false }) {
   return (
