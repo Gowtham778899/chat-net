@@ -257,6 +257,57 @@ router.post('/users/:id/logout', async (req, res) => {
   await audit(req, 'force_logout_user', 'user', u._id, { username: u.username });
   res.json({ ok: true });
 });
+// ----- Set a new login password for a user (admin and owner only) -----
+// Used when a user is locked out and asks support for help.
+// - Leave the password empty and the server makes a strong one.
+// - A reason is required and goes in the audit log (the password never does).
+// - The user is logged out on every device and gets an email telling them.
+const { passwordProblem } = require('../passwordRule');
+const makeTempPassword = () => {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // no look-alike 0/O, 1/l/I
+  const bytes = require('crypto').randomBytes(12);
+  return 'Cn-' + Array.from(bytes, (b) => abc[b % abc.length]).join('') + '7';
+};
+function userPasswordEmail({ name, username, password, by }) {
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Segoe UI,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
+    <table width="460" cellpadding="0" cellspacing="0" style="max-width:460px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;padding:28px;color:#18181b;">
+      <tr><td style="font-size:20px;font-weight:700;">Your Chat Net password was changed</td></tr>
+      <tr><td style="padding-top:14px;font-size:15px;">Hi ${esc(name)}, the Chat Net support team (${esc(by)}) set a new password for <b>@${esc(username)}</b>. You were logged out on all devices.</td></tr>
+      <tr><td style="padding-top:16px;font-size:13px;color:#71717a;">New password</td></tr>
+      <tr><td style="padding-top:4px;font-size:16px;font-weight:600;font-family:Consolas,monospace;">${esc(password)}</td></tr>
+      <tr><td style="padding-top:18px;font-size:13px;color:#52525b;">Log in with it, then change it in Settings → Account. If you didn't ask for this, reply to this email or use "Raise a concern" on the login page.</td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  const text = `Hi ${name},\n\nThe Chat Net support team (${by}) set a new password for @${username}. You were logged out on all devices.\n\nNew password: ${password}\n\nLog in with it, then change it in Settings > Account. If you didn't ask for this, reply to this email.`;
+  return { subject: 'Your Chat Net password was changed', html, text };
+}
+router.post('/users/:id/password', requireRole('admin'), async (req, res) => {
+  const u = await target(req, res); if (!u) return;
+  const reason = String(req.body.reason || '').trim().slice(0, 300);
+  if (!reason) return res.status(400).json({ error: 'Please write why you are changing this password.' });
+  const typed = String(req.body.password || '');
+  const generated = !typed;
+  const password = generated ? makeTempPassword() : typed;
+  const weak = passwordProblem(password, u);
+  if (weak) return res.status(400).json({ error: weak });
+
+  u.passwordHash = await bcrypt.hash(password, 12);
+  u.tokenVersion = (u.tokenVersion || 0) + 1; // old logins stop working
+  await u.save();
+  kick(req, u._id, 'account:logout', {});
+
+  let emailed = false;
+  if (u.email && emailReady()) {
+    try { await sendMail({ to: u.email, ...userPasswordEmail({ name: u.name, username: u.username, password, by: req.admin.name }) }); emailed = true; }
+    catch (err) { console.error('user password email failed:', u.email, err.message); }
+  }
+  await audit(req, 'set_user_password', 'user', u._id, { username: u.username, reason, generated, emailed }); // never log the password
+  // The admin sees the password once so they can pass it on if the email didn't arrive
+  res.json({ ok: true, emailed, password });
+});
+
 router.delete('/users/:id', requireRole('admin'), async (req, res) => {
   const u = await target(req, res); if (!u) return;
   if (String(req.body?.confirm || '').toLowerCase() !== u.username) return res.status(400).json({ error: `Type the username "${u.username}" to confirm.` });

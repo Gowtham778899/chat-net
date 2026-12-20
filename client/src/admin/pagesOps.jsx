@@ -244,10 +244,10 @@ export function TicketView({ id, go, toast }) {
 const ACTION_LABEL = {
   login: 'Logged in', logout: 'Logged out', login_failed: 'Failed login', logout_all_devices: 'Logged out all devices', password_changed: 'Changed password',
   view_user: 'Viewed user', view_chat: 'Read a chat', search_messages: 'Searched messages', remove_message: 'Removed a message',
-  ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', delete_user: 'Deleted account',
+  ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', set_user_password: 'Set user password', delete_user: 'Deleted account',
   flag_reviewed: 'Reviewed flag', flag_dismissed: 'Dismissed flag', flag_open: 'Reopened flag', ticket_reply: 'Replied to ticket', ticket_update: 'Updated ticket',
   report_reviewing: 'Reviewing report', report_resolved: 'Resolved report', report_dismissed: 'Dismissed report', report_open: 'Reopened report',
-  admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out',
+  admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out', admin_removed: 'Removed admin',
   meeting_created: 'Scheduled meeting', meeting_updated: 'Changed meeting', meeting_cancelled: 'Cancelled meeting', meeting_ended: 'Ended meeting',
   meeting_joined: 'Joined meeting room', meeting_left: 'Left meeting room', meeting_notes: 'Edited meeting notes',
   meeting_action_added: 'Added action item', meeting_action_updated: 'Updated action item', meeting_action_deleted: 'Deleted action item',

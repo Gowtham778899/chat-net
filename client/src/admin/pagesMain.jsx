@@ -121,6 +121,20 @@ export function UserDetail({ id, go, me, toast }) {
   };
   const ban = () => { const reason = prompt(`Ban @${u.username}? Write the reason (they will see it):`); if (reason?.trim()) act('ban', { reason }, 'User banned and logged out'); };
   const mute = () => { const m = prompt('Mute for how many minutes? (60 = 1 hour, 1440 = 1 day)', '60'); if (m && +m > 0) act('mute', { minutes: +m }, `Muted for ${m} minutes`); };
+  // Set a new login password (admin/owner only; server: POST /users/:id/password)
+  const setPassword = async () => {
+    const pw = prompt(`New password for @${u.username}.\nLeave empty to generate a strong one.\n(8+ characters, a letter and a number)`, '');
+    if (pw === null) return; // cancelled
+    const reason = prompt('Why are you changing it? (saved in the audit log)');
+    if (!reason?.trim()) return;
+    setBusy(true);
+    try {
+      const r = await adminApi(`/users/${id}/password`, { method: 'POST', body: { password: pw, reason } });
+      alert(`Password changed. @${u.username} was logged out everywhere.\n\nNew password: ${r.password}\n\n${r.emailed ? 'It was also emailed to them.' : "The email didn't send. Give it to them privately."}`);
+      reload();
+    } catch (e) { toast(e.message, 'error'); }
+    finally { setBusy(false); }
+  };
   const del = async () => {
     const c = prompt(`This deletes @${u.username} and ALL their messages forever. Type the username to confirm:`);
     if (!c) return;
@@ -150,6 +164,7 @@ export function UserDetail({ id, go, me, toast }) {
           {u.banned ? <button disabled={busy} onClick={() => act('unban', {}, 'User unbanned')}>Unban</button> : <button className="danger" disabled={busy} onClick={ban}>Ban</button>}
           {u.mutedUntil ? <button disabled={busy} onClick={() => act('unmute', {}, 'Unmuted')}>Unmute</button> : <button disabled={busy} onClick={mute}>Mute</button>}
           <button disabled={busy} onClick={() => act('logout', {}, 'Logged out of all devices')}>Force log out</button>
+          {me.role !== 'moderator' && <button disabled={busy} onClick={setPassword}>Change password</button>}
           {me.role !== 'moderator' && <button className="danger ghost" disabled={busy} onClick={del}>Delete account</button>}
         </div>
       </div>
