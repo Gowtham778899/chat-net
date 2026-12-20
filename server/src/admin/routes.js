@@ -603,25 +603,27 @@ router.delete('/admins/:id/passkeys', requireRole('owner'), async (req, res) => 
 // Welcome email for a new admin: login link, their username (email), the
 // temporary password and their role. They must change the password at first login.
 const escHtml = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-function newAdminEmail({ name, email, role, password, link, by }) {
+function newAdminEmail({ name, title, email, role, password, link, by }) {
+  const who = title ? `${title} ${name}` : name; // e.g. "Mr. Arjun"
   const row = (label, value) => `<tr><td style="padding:6px 0;font-size:13px;color:#71717a;width:150px;">${label}</td><td style="padding:6px 0;font-size:14px;font-weight:600;color:#18181b;font-family:Consolas,monospace;">${escHtml(value)}</td></tr>`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Segoe UI,Arial,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
     <table width="460" cellpadding="0" cellspacing="0" style="max-width:460px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;padding:28px;color:#18181b;">
-      <tr><td style="font-size:20px;font-weight:700;">Chat Net Admin</td></tr>
-      <tr><td style="padding-top:14px;font-size:15px;">Hi ${escHtml(name)}, ${escHtml(by)} added you to the Chat Net admin team as <b>${escHtml(role)}</b>.</td></tr>
+      <tr><td style="font-size:20px;font-weight:700;">Welcome to the admin community, ${escHtml(who)}!</td></tr>
+      <tr><td style="padding-top:14px;font-size:15px;">${escHtml(by)} added you to the Chat Net admin team as <b>${escHtml(role)}</b>. Here are your login details.</td></tr>
       <tr><td style="padding-top:16px;"><table cellpadding="0" cellspacing="0">${row('Username (email)', email)}${row('Temporary password', password)}</table></td></tr>
       <tr><td style="padding-top:20px;"><a href="${escHtml(link)}" style="display:inline-block;background:#5b5bd6;color:#ffffff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:10px;">Open the admin panel</a></td></tr>
       <tr><td style="padding-top:18px;font-size:13px;color:#52525b;">When you log in you'll get a code by email, then you must set your own password. Delete this email afterwards and never share the password.</td></tr>
     </table>
   </td></tr></table></body></html>`;
-  const text = `Hi ${name},\n\n${by} added you to the Chat Net admin team as ${role}.\n\nUsername (email): ${email}\nTemporary password: ${password}\n\nLog in: ${link}\nYou'll get a code by email, then you must set your own password. Delete this email afterwards.`;
-  return { subject: 'Your Chat Net admin account', html, text };
+  const text = `Welcome to the admin community, ${who}!\n\n${by} added you to the Chat Net admin team as ${role}.\n\nUsername (email): ${email}\nTemporary password: ${password}\n\nLog in: ${link}\nYou'll get a code by email, then you must set your own password. Delete this email afterwards.`;
+  return { subject: 'Welcome to the Chat Net admin community', html, text };
 }
 
 router.post('/admins', requireRole('owner'), async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const name = String(req.body.name || '').trim().slice(0, 60);
+  const title = ['Mr.', 'Mrs.', 'Ms.', 'Dr.'].includes(req.body.title) ? req.body.title : ''; // only used in the welcome email
   const role = ['admin', 'moderator'].includes(req.body.role) ? req.body.role : 'moderator';
   const password = String(req.body.password || '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !name) return res.status(400).json({ error: 'Enter a name and a valid email.' });
@@ -635,7 +637,7 @@ router.post('/admins', requireRole('owner'), async (req, res) => {
   if (emailReady()) {
     try {
       const link = `${req.protocol}://${req.get('host')}/admin`;
-      await sendMail({ to: email, ...newAdminEmail({ name, email, role, password, link, by: req.admin.name }) });
+      await sendMail({ to: email, ...newAdminEmail({ name, title, email, role, password, link, by: req.admin.name }) });
       emailed = true;
     } catch (err) {
       console.error('new admin email failed:', email, err.message);

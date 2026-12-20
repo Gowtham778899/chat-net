@@ -286,14 +286,14 @@ export function Audit({ go }) {
 // ---------------- Admin team ----------------
 export function Admins({ me, toast }) {
   const { data, error, reload } = useLoad(() => adminApi('/admins'), []);
-  const [form, setForm] = useState({ name: '', email: '', role: 'moderator', password: '' });
+  const [form, setForm] = useState({ title: '', name: '', email: '', role: 'moderator', password: '' });
   const add = async (e) => {
     e.preventDefault();
     try {
       const r = await adminApi('/admins', { method: 'POST', body: form });
       // The server emails the username + temporary password when email works
       toast(r.emailed ? `Added ${form.email}. Login details were emailed to them.` : `Added ${form.email}, but the email didn't send. Give them the temporary password privately.`, r.emailed ? undefined : 'error');
-      setForm({ name: '', email: '', role: 'moderator', password: '' }); reload(); }
+      setForm({ title: '', name: '', email: '', role: 'moderator', password: '' }); reload(); }
     catch (er) { toast(er.message, 'error'); }
   };
   const patch = async (a, body) => { try { await adminApi(`/admins/${a._id}`, { method: 'PATCH', body }); toast('Updated'); reload(); } catch (e) { toast(e.message, 'error'); } };
@@ -331,6 +331,8 @@ export function Admins({ me, toast }) {
           <h3>Add an admin</h3>
           <p className="adm-muted"><b>Moderators</b> can review users, chats, flags, reports and tickets. <b>Admins</b> can also delete accounts and see the team. Only <b>owners</b> add or remove admins. The new admin gets an email with their username and temporary password, and must set their own password at first login.</p>
           <div className="adm-form-grid">
+            {/* Title is only used in the welcome email: "Welcome to the admin community, Mr. Arjun!" */}
+            <label>Title<select value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}><option value="">None</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Dr.</option></select></label>
             <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
             <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
             <label>Role<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="moderator">Moderator</option><option value="admin">Admin</option></select></label>
