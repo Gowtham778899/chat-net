@@ -71,7 +71,10 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors({ origin: CLIENT_URLS }));
-app.use(express.json({ limit: '1mb' }));
+// The admin Code page sends whole files for review, so it gets a bigger limit.
+const jsonSmall = express.json({ limit: '1mb' });
+const jsonCode = express.json({ limit: '6mb' });
+app.use((req, res, next) => (req.path === '/api/admin/code/submit' ? jsonCode : jsonSmall)(req, res, next));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);
@@ -93,6 +96,7 @@ app.use('/api/vibe', requireAuth, vibeRoutes);
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin/auth', adminLogin.router);
+app.use('/api/admin/code', require('./admin/code').router);
 app.use('/api/admin/meetings', adminMeetings.router);
 app.use('/api/admin', adminRoutes);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));

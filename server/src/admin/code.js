@@ -1,0 +1,263 @@
+const express = require('express');
+const CodeReview = require('../models/CodeReview');
+const { requireAdmin, audit } = require('./auth');
+
+/*
+  Code page of the admin panel.
+  Developers (owners, plus admins the owner gave "Code access") read and edit the
+  project's files here. They never touch GitHub: the server uses the owner's
+  GITHUB_TOKEN to read the repo, save their work on a separate branch and open a
+  pull request. Only owners can merge it into main (Render then deploys it).
+
+  Safety:
+  - Secret-looking files (.env, keys, keystores) can't be read or changed.
+  - GitHub workflow files (.github/) can be read but not changed, because
+    workflows can read the repo's secrets.
+  - Every submit, merge, reject, withdraw and note is in the activity log.
+
+  Env: GITHUB_TOKEN (fine-grained, this repo only: Contents + Pull requests
+  read/write), optional GITHUB_REPO (owner/name) and GITHUB_BRANCH (main).
+*/
+
+const router = express.Router();
+const TOKEN = () => process.env.GITHUB_TOKEN;
+const REPO = () => process.env.GITHUB_REPO || 'Gowtham778899/chat-net';
+const BASE = () => process.env.GITHUB_BRANCH || 'main';
+const MAX_FILE = 400 * 1024;
+const MAX_FILES = 40;
+const TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'chore'];
+
+async function gh(path, { method = 'GET', body } = {}) {
+  const r = await fetch(`https://api.github.com/repos/${REPO()}${path}`, {
+    method,
+    signal: AbortSignal.timeout(20000),
+    headers: {
+      Authorization: `Bearer ${TOKEN()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'chat-net-admin',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(`GitHub: ${data.message || r.status}`);
+    err.status = r.status;
+    throw err;
+  }
+  return data;
+}
+module.exports._gh = { set: (fn) => { gh = fn; } }; // tests swap in a fake GitHub
+
+const clean = (p) => String(p || '').trim().replace(/^\/+/, '');
+const badPath = (p) => !p || p.length > 300 || p.includes('..') || p.includes('\\') || /^\.git\//.test(p) || /(^|\/)node_modules\//.test(p);
+const secretPath = (p) => /(^|\/)\.env(\.|$)/i.test(p) || /\.(jks|keystore|pem|key|p12|pfx)$/i.test(p) || /(^|\/)(id_rsa|id_ed25519)/.test(p);
+const lockedPath = (p) => /^\.github\//.test(p); // readable, not editable
+const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
+
+const isOwner = (a) => a.role === 'owner';
+const canCode = (a) => isOwner(a) || !!a.codeAccess;
+
+router.use(requireAdmin);
+router.use((req, res, next) => (canCode(req.admin) ? next() : res.status(403).json({ error: 'You don’t have Code access. Ask the owner.' })));
+router.use((req, res, next) => {
+  if (req.path === '/status' || TOKEN()) return next();
+  res.status(503).json({ error: 'The Code page isn’t set up yet: the owner needs to add GITHUB_TOKEN on Render.' });
+});
+
+const wrap = (fn) => (req, res) => fn(req, res).catch((err) => {
+  console.error('code page:', err.message);
+  res.status(err.status === 404 ? 404 : err.status === 409 || err.status === 422 ? 409 : 502).json({ error: err.message });
+});
+
+// Which branch may be read: main, or the branch of a review you can see.
+async function allowedRef(req, ref) {
+  if (!ref || ref === BASE()) return BASE();
+  const r = await CodeReview.findOne({ branch: ref });
+  if (!r || (!isOwner(req.admin) && String(r.author) !== String(req.admin._id))) throw Object.assign(new Error('Branch not found'), { status: 404 });
+  return ref;
+}
+async function reviewFor(req) {
+  const r = await CodeReview.findOne({ number: Number(req.params.n) });
+  if (!r || (!isOwner(req.admin) && String(r.author) !== String(req.admin._id))) throw Object.assign(new Error('Review not found'), { status: 404 });
+  return r;
+}
+
+router.get('/status', (req, res) => {
+  res.json({ ready: !!TOKEN(), repo: REPO(), base: BASE(), canMerge: isOwner(req.admin) });
+});
+
+// All files of a branch (paths and sizes) + the commit it is at.
+router.get('/tree', wrap(async (req, res) => {
+  const ref = await allowedRef(req, String(req.query.ref || ''));
+  const head = await gh(`/commits/${encodeURIComponent(ref)}`);
+  const tree = await gh(`/git/trees/${head.commit.tree.sha}?recursive=1`);
+  const files = tree.tree.filter((t) => t.type === 'blob' && !secretPath(t.path)).map((t) => ({ path: t.path, size: t.size, locked: lockedPath(t.path) }));
+  res.json({ ref, sha: head.sha, files, truncated: !!tree.truncated });
+}));
+
+// One file's text.
+router.get('/file', wrap(async (req, res) => {
+  const path = clean(req.query.path);
+  if (badPath(path) || secretPath(path)) return res.status(403).json({ error: 'This file can’t be opened here.' });
+  const ref = await allowedRef(req, String(req.query.ref || ''));
+  const f = await gh(`/contents/${encPath(path)}?ref=${encodeURIComponent(ref)}`);
+  if (Array.isArray(f) || f.type !== 'file') return res.status(400).json({ error: 'Not a file' });
+  if (f.size > MAX_FILE || !f.content) return res.json({ path, binary: true, size: f.size, locked: true });
+  const buf = Buffer.from(f.content, 'base64');
+  const binary = buf.includes(0);
+  res.json({ path, size: f.size, binary, locked: binary || lockedPath(path), content: binary ? '' : buf.toString('utf8') });
+}));
+
+// Send changes for review: one commit on a new branch + a pull request.
+// With { review: n } the commit is added to that open review instead (after feedback).
+router.post('/submit', wrap(async (req, res) => {
+  const type = TYPES.includes(req.body.type) ? req.body.type : null;
+  const summary = String(req.body.summary || '').trim().replace(/\s+/g, ' ');
+  const details = String(req.body.details || '').trim().slice(0, 4000);
+  const changes = Array.isArray(req.body.changes) ? req.body.changes : [];
+  if (!type) return res.status(400).json({ error: 'Pick a change type.' });
+  if (summary.length < 3 || summary.length > 60) return res.status(400).json({ error: 'Write a short summary (3–60 characters).' });
+  if (!changes.length) return res.status(400).json({ error: 'There are no changes to send.' });
+  if (changes.length > MAX_FILES) return res.status(400).json({ error: `Send at most ${MAX_FILES} files at once.` });
+  const items = [];
+  for (const c of changes) {
+    const path = clean(c.path);
+    if (badPath(path) || secretPath(path) || lockedPath(path)) return res.status(403).json({ error: `You can’t change ${path || 'that file'} from here.` });
+    if (c.deleted) { items.push({ path, mode: '100644', type: 'blob', sha: null }); continue; }
+    const content = String(c.content ?? '');
+    if (Buffer.byteLength(content) > MAX_FILE) return res.status(400).json({ error: `${path} is too big (max 400 KB).` });
+    items.push({ path, mode: '100644', type: 'blob', content });
+  }
+
+  let review = null;
+  let branch;
+  if (req.body.review) {
+    review = await reviewFor({ ...req, params: { n: req.body.review } });
+    if (review.status !== 'open') return res.status(409).json({ error: 'That review is closed. Send a new one.' });
+    if (String(review.author) !== String(req.admin._id)) return res.status(403).json({ error: 'Only the person who sent this review can add to it.' });
+    branch = review.branch;
+  } else {
+    const slug = req.admin.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'dev';
+    branch = `code/${slug}-${Date.now().toString(36)}`;
+  }
+
+  const parent = await gh(`/commits/${encodeURIComponent(review ? branch : BASE())}`);
+  const tree = await gh('/git/trees', { method: 'POST', body: { base_tree: parent.commit.tree.sha, tree: items } });
+  const title = `${type}: ${summary}`;
+  const message = `${title}\n\n${details ? `${details}\n\n` : ''}Signed-off-by: ${req.admin.name} <${req.admin.email}>`;
+  const commit = await gh('/git/commits', {
+    method: 'POST',
+    body: { message, tree: tree.sha, parents: [parent.sha], author: { name: req.admin.name, email: req.admin.email, date: new Date().toISOString() } },
+  });
+  const paths = items.map((i) => i.path);
+
+  if (review) {
+    await gh(`/git/refs/heads/${encPath(branch)}`, { method: 'PATCH', body: { sha: commit.sha } });
+    review.files = [...new Set([...review.files, ...paths])];
+    review.notes.push({ byName: req.admin.name, byRole: req.admin.role, text: `Sent an update: ${title}` });
+    await review.save();
+  } else {
+    await gh('/git/refs', { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: commit.sha } });
+    const pr = await gh('/pulls', {
+      method: 'POST',
+      body: { title, head: branch, base: BASE(), body: `${details || 'No details given.'}\n\n---\nSent from the Chat Net admin panel by ${req.admin.name} (${req.admin.email}).` },
+    });
+    review = await CodeReview.create({ number: pr.number, branch, title, body: details, author: req.admin._id, authorName: req.admin.name, authorEmail: req.admin.email, files: paths });
+  }
+  await audit(req, req.body.review ? 'code_updated' : 'code_submitted', 'code', review.number, { title, files: paths.length });
+  res.status(201).json({ review: review.toObject() });
+}));
+
+// Owners see every review; others only their own.
+router.get('/reviews', wrap(async (req, res) => {
+  const q = isOwner(req.admin) ? {} : { author: req.admin._id };
+  const reviews = await CodeReview.find(q).sort({ createdAt: -1 }).limit(100).lean();
+  res.json({ reviews });
+}));
+
+// One review: the pull request, its changed files (diffs) and the build check.
+router.get('/reviews/:n', wrap(async (req, res) => {
+  const review = await reviewFor(req);
+  const pr = await gh(`/pulls/${review.number}`);
+  // Keep our status in step if someone merged/closed it on GitHub directly.
+  if (review.status === 'open' && pr.state === 'closed') {
+    review.status = pr.merged ? 'merged' : 'rejected';
+    review.closedAt = new Date(pr.closed_at || Date.now());
+    review.closedBy = 'GitHub';
+    await review.save();
+  }
+  const files = await gh(`/pulls/${review.number}/files?per_page=100`);
+  let checks = [];
+  try {
+    const c = await gh(`/commits/${pr.head.sha}/check-runs`);
+    checks = c.check_runs.map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }));
+  } catch { /* checks are optional */ }
+  res.json({
+    review: review.toObject(),
+    canMerge: isOwner(req.admin),
+    mine: String(review.author) === String(req.admin._id),
+    pr: { state: pr.state, merged: pr.merged, mergeable: pr.mergeable, additions: pr.additions, deletions: pr.deletions, url: pr.html_url, headSha: pr.head.sha },
+    files: files.map((f) => ({ path: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || '' })),
+    checks,
+  });
+}));
+
+const note = (review, req, text) => review.notes.push({ byName: req.admin.name, byRole: req.admin.role, text });
+
+// A review note (feedback from the owner, or a reply from the developer).
+router.post('/reviews/:n/notes', wrap(async (req, res) => {
+  const review = await reviewFor(req);
+  const text = String(req.body.text || '').trim().slice(0, 2000);
+  if (!text) return res.status(400).json({ error: 'Write a note.' });
+  note(review, req, text);
+  await review.save();
+  gh(`/issues/${review.number}/comments`, { method: 'POST', body: { body: `**${req.admin.name}** (admin panel): ${text}` } }).catch(() => {});
+  await audit(req, 'code_note', 'code', review.number, { title: review.title });
+  res.json({ review: review.toObject() });
+}));
+
+// Owner: merge into main. Render deploys it after that.
+router.post('/reviews/:n/merge', wrap(async (req, res) => {
+  if (!isOwner(req.admin)) return res.status(403).json({ error: 'Only owners can merge.' });
+  const review = await reviewFor(req);
+  if (review.status !== 'open') return res.status(409).json({ error: 'This review is already closed.' });
+  await gh(`/pulls/${review.number}/merge`, {
+    method: 'PUT',
+    body: {
+      merge_method: 'squash',
+      commit_title: `${review.title} (#${review.number})`,
+      commit_message: `${review.body ? `${review.body}\n\n` : ''}Signed-off-by: ${review.authorName} <${review.authorEmail}>`,
+    },
+  });
+  await gh(`/git/refs/heads/${encPath(review.branch)}`, { method: 'DELETE' }).catch(() => {});
+  review.status = 'merged'; review.closedBy = req.admin.name; review.closedAt = new Date();
+  note(review, req, 'Merged into main. It goes live after Render deploys it.');
+  await review.save();
+  await audit(req, 'code_merged', 'code', review.number, { title: review.title, author: review.authorEmail });
+  res.json({ review: review.toObject() });
+}));
+
+// Owner: reject (with a reason). The developer: withdraw their own.
+router.post('/reviews/:n/close', wrap(async (req, res) => {
+  const review = await reviewFor(req);
+  const owner = isOwner(req.admin);
+  const mine = String(review.author) === String(req.admin._id);
+  if (!owner && !mine) return res.status(403).json({ error: 'Not allowed.' });
+  if (review.status !== 'open') return res.status(409).json({ error: 'This review is already closed.' });
+  const reason = String(req.body.reason || '').trim().slice(0, 2000);
+  const withdrawn = mine && !owner ? true : !!req.body.withdraw && mine;
+  if (reason) gh(`/issues/${review.number}/comments`, { method: 'POST', body: { body: `**${req.admin.name}** (admin panel): ${reason}` } }).catch(() => {});
+  await gh(`/pulls/${review.number}`, { method: 'PATCH', body: { state: 'closed' } });
+  await gh(`/git/refs/heads/${encPath(review.branch)}`, { method: 'DELETE' }).catch(() => {});
+  review.status = withdrawn ? 'withdrawn' : 'rejected'; review.closedBy = req.admin.name; review.closedAt = new Date();
+  note(review, req, withdrawn ? `Withdrawn.${reason ? ` ${reason}` : ''}` : `Rejected.${reason ? ` ${reason}` : ''}`);
+  await review.save();
+  await audit(req, withdrawn ? 'code_withdrawn' : 'code_rejected', 'code', review.number, { title: review.title, author: review.authorEmail });
+  res.json({ review: review.toObject() });
+}));
+
+module.exports.router = router;
+module.exports.paths = { badPath, secretPath, lockedPath };

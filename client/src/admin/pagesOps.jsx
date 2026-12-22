@@ -168,7 +168,7 @@ export function TicketView({ id, go, toast }) {
 const ACTION_LABEL = {
   login: 'Logged in', logout: 'Logged out', login_failed: 'Failed login', logout_all_devices: 'Logged out all devices', password_changed: 'Changed password',
   view_user: 'Viewed user', view_chat: 'Read a chat', search_messages: 'Searched messages', remove_message: 'Removed a message',
-  ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', set_user_password: 'Set user password', create_user: 'Created account', delete_user: 'Deleted account',
+  ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', set_user_password: 'Set user password', create_user: 'Created account', code_access_granted: 'Gave Code access', code_access_revoked: 'Removed Code access', code_submitted: 'Sent code for review', code_updated: 'Updated a code review', code_note: 'Added a code review note', code_merged: 'Merged code', code_rejected: 'Rejected code', code_withdrawn: 'Withdrew code', delete_user: 'Deleted account',
   flag_reviewed: 'Reviewed flag', flag_dismissed: 'Dismissed flag', flag_open: 'Reopened flag', ticket_reply: 'Replied to ticket', ticket_update: 'Updated ticket',
   report_reviewing: 'Reviewing report', report_resolved: 'Resolved report', report_dismissed: 'Dismissed report', report_open: 'Reopened report',
   admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out', admin_removed: 'Removed admin', screen_view_requested: 'Asked to view screen', screen_view_started: 'Screen view started', screen_view_declined: 'Declined screen view', screen_view_no_answer: 'Screen view not answered', screen_view_ended: 'Screen view ended',
@@ -237,12 +237,16 @@ export function Admins({ me, toast, onViewScreen }) {
       <div className="adm-card adm-table-wrap">
         <h3>Admin team</h3>
         <table className="adm-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Face ID</th><th>Last login</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th title="Can use the Code page">Code</th><th>Face ID</th><th>Last login</th><th /></tr></thead>
           <tbody>{data?.admins.map((a) => (
             <tr key={a._id}>
               <td>{a.name} {a._id === me._id && <Badge tone="blue">you</Badge>}</td><td>{a.email}</td>
               <td>{me.role === 'owner' && a._id !== me._id ? <select value={a.role} onChange={(e) => patch(a, { role: e.target.value })}><option>owner</option><option>admin</option><option>moderator</option></select> : a.role}</td>
               <td>{a.active ? <Badge tone="green">active</Badge> : <Badge tone="red">disabled</Badge>} {a.mustChangePassword && <Badge tone="orange">temp password</Badge>}</td>
+              {/* Code access: owners always have it; the owner switches it on for other admins */}
+              <td>{a.role === 'owner' ? <Badge tone="green">always</Badge>
+                : me.role === 'owner' ? <label className="adm-check"><input type="checkbox" checked={!!a.codeAccess} onChange={(e) => { if (e.target.checked && !confirm(`Give ${a.name} Code access? They can read the project's code and send changes for review. Only owners can merge.`)) return; patch(a, { codeAccess: e.target.checked }); }} /> {a.codeAccess ? 'on' : 'off'}</label>
+                : a.codeAccess ? <Badge tone="green">on</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{a.faceIdDevices ? <Badge tone="green">{a.faceIdDevices} device{a.faceIdDevices > 1 ? 's' : ''}</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{fmtDate(a.lastLoginAt)}<br /><small className="adm-muted">{a.lastLoginIp}</small></td>
               <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.active && <button className="ghost" onClick={() => onViewScreen(a)}>View screen</button>}{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}<button className="danger ghost" onClick={() => remove(a)}>Remove admin</button></div>}</td>

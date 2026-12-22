@@ -1,0 +1,32 @@
+# Build check for every pull request (including changes sent from the admin
+# panel's Code page). Shown as "Build check" on the admin Code reviews page.
+# It uses no secrets, and the Code page can't change files in .github/.
+name: Build check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Build the website
+        working-directory: client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Check the server code
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          find src -name '*.js' -print0 | xargs -0 -n1 node --check

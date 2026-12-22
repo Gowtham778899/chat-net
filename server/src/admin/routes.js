@@ -701,6 +701,13 @@ router.patch('/admins/:id', requireRole('owner'), async (req, res) => {
   const changes = {};
   if (['owner', 'admin', 'moderator'].includes(req.body.role)) { a.role = req.body.role; changes.role = a.role; }
   if (typeof req.body.active === 'boolean') { a.active = req.body.active; changes.active = a.active; a.sessionVersion += 1; }
+  // Code page access (owners always have it). Logged as its own action.
+  if (typeof req.body.codeAccess === 'boolean' && req.body.codeAccess !== a.codeAccess) {
+    a.codeAccess = req.body.codeAccess;
+    await a.save();
+    await audit(req, a.codeAccess ? 'code_access_granted' : 'code_access_revoked', 'admin', a._id, { email: a.email });
+    if (!Object.keys(changes).length) return res.json({ admin: a.toPublic() });
+  }
   await a.save();
   await audit(req, 'admin_updated', 'admin', a._id, { email: a.email, ...changes });
   res.json({ admin: a.toPublic() });

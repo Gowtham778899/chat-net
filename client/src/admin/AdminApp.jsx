@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { API_BASE } from '../api';
 import AdminLogin from './AdminLogin';
@@ -8,6 +8,9 @@ import { Account, Admins, Audit, Flags, Reports, Tickets, TicketView } from './p
 import { MeetingDetail, Meetings } from './pagesMeetings';
 import MeetingRoom from './MeetingRoom';
 import { ScreenShareHost, ScreenViewer } from './ScreenView';
+// Code editor is big (CodeMirror), so it loads only when the Code pages open
+const CodePage = lazy(() => import('./pagesCode').then((m) => ({ default: m.Code })));
+const CodeReviewsPage = lazy(() => import('./pagesCode').then((m) => ({ default: m.CodeReviews })));
 import './admin-base.css';   // shared base: reset, tokens, login form, avatars
 import './admin.css';        // admin layout and pages
 import './admin-glass.css';  // admin look (glass cards, tables, meetings)
@@ -24,9 +27,13 @@ const NAV = [
   ['/search', '🔎', 'Search messages'],
   ['/audit', '📜', 'Activity log'],
   ['/admins', '🛡️', 'Admin team', null, 'admin'],
+  ['/code', '🧑‍💻', 'Code', null, null, 'code'],          // owners + admins with Code access
+  ['/code-reviews', '📝', 'Code reviews', null, null, 'code'],
   ['/account', '⚙️', 'My account'],
 ];
 const RANK = { moderator: 1, admin: 2, owner: 3 };
+const canCode = (a) => a?.role === 'owner' || !!a?.codeAccess;
+const onPath = (path, to) => path === to || path.startsWith(`${to}/`);
 
 function useHashRoute() {
   const read = () => {
@@ -145,7 +152,7 @@ export default function AdminApp() {
   };
   const common = { go, toast, me: admin, live, query: route.query, socket: sock, onJoin: joinMeeting, onViewScreen: setViewing };
   let page;
-  let title = NAV.find(([to]) => route.path.startsWith(to))?.[2] || 'Dashboard';
+  let title = NAV.find(([to]) => onPath(route.path, to))?.[2] || 'Dashboard';
   if (p[0] === 'users' && p[1]) { page = <UserDetail id={p[1]} {...common} />; title = 'User'; }
   else if (p[0] === 'users') page = <Users key={route.query.toString()} {...common} />;
   else if (p[0] === 'chat') { page = <ChatViewer a={p[1]} b={p[2]} {...common} />; title = 'Chat'; }
@@ -160,6 +167,8 @@ export default function AdminApp() {
   else if (p[0] === 'meetings') page = <Meetings key={route.query.toString()} {...common} />;
   else if (p[0] === 'audit') page = <Audit {...common} />;
   else if (p[0] === 'admins') page = <Admins {...common} />;
+  else if (p[0] === 'code' && canCode(admin)) page = <Suspense fallback={<div className="adm-empty">Loading the editor…</div>}><CodePage key={route.query.toString()} {...common} /></Suspense>;
+  else if (p[0] === 'code-reviews' && canCode(admin)) { page = <Suspense fallback={<div className="adm-empty">Loading…</div>}><CodeReviewsPage id={p[1]} {...common} /></Suspense>; if (p[1]) title = 'Code review'; }
   else if (p[0] === 'account') page = <Account {...common} onToken={(t, a) => { setAdminToken(t); setAdmin(a); }} onLogout={() => logout(true)} />;
   else page = <Dashboard {...common} />;
 
@@ -168,8 +177,8 @@ export default function AdminApp() {
       <aside className="adm-side">
         <div className="adm-brand"><img src="/logo.png" alt="" width="34" height="34" /><div><strong>Chat <span className="brand-net">Net</span></strong><small>Admin</small></div></div>
         <nav>
-          {NAV.filter((n) => !n[4] || RANK[admin.role] >= RANK[n[4]]).map(([to, icon, label, countKey]) => (
-            <a key={to} href={`#${to}`} className={route.path.startsWith(to) || (to === '/users' && route.path.startsWith('/chat')) || (to === '/groups' && route.path.startsWith('/group/')) ? 'on' : ''}>
+          {NAV.filter((n) => (!n[4] || RANK[admin.role] >= RANK[n[4]]) && (n[5] !== 'code' || canCode(admin))).map(([to, icon, label, countKey]) => (
+            <a key={to} href={`#${to}`} className={onPath(route.path, to) || (to === '/users' && route.path.startsWith('/chat')) || (to === '/groups' && route.path.startsWith('/group/')) ? 'on' : ''}>
               <span>{icon}</span>{label}{countKey && counts[countKey] > 0 && <b className="adm-count">{counts[countKey]}</b>}
             </a>
           ))}

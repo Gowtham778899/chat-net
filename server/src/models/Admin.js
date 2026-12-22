@@ -14,6 +14,7 @@ const adminSchema = new mongoose.Schema(
     lastLoginAt: { type: Date },
     lastLoginIp: { type: String },
     mustChangePassword: { type: Boolean, default: false },
+    codeAccess: { type: Boolean, default: false }, // can use the Code page (owners always can)
   },
   { timestamps: true }
 );
@@ -28,6 +29,7 @@ adminSchema.methods.toPublic = function () {
     lastLoginAt: this.lastLoginAt,
     lastLoginIp: this.lastLoginIp,
     mustChangePassword: this.mustChangePassword,
+    codeAccess: this.codeAccess,
     createdAt: this.createdAt,
   };
 };
