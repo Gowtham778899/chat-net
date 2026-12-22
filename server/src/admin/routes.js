@@ -279,6 +279,68 @@ function userPasswordEmail({ name, username, password, by }) {
   const text = `Hi ${name},\n\nThe Chat Net support team (${by}) set a new password for @${username}. You were logged out on all devices.\n\nNew password: ${password}\n\nLog in with it, then change it in Settings > Account. If you didn't ask for this, reply to this email.`;
   return { subject: 'Your Chat Net password was changed', html, text };
 }
+// ----- Create a user account (admin and owner only) -----
+// For people who can't sign up themselves (e.g. no access to email codes).
+// - Username is optional: made from the email if left empty.
+// - Password is optional: a strong one is made if left empty.
+// - The email counts as verified, and the person gets a welcome email with
+//   their login details. The password never goes in the audit log.
+const { freeUsername } = require('../routes/auth');
+function newUserEmail({ name, username, email, password, site, by }) {
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const row = (label, value) => `<tr><td style="padding:6px 0;color:#6a6880;font-size:13px;width:120px;">${label}</td><td style="padding:6px 0;font-size:15px;font-weight:600;color:#1c1b29;font-family:Consolas,monospace;">${esc(value)}</td></tr>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#efedf8;font-family:Segoe UI,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
+    <table width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:24px;padding:30px;color:#1c1b29;">
+      <tr><td style="font-size:22px;font-weight:700;">Welcome to Chat Net, ${esc(name)}! 👋</td></tr>
+      <tr><td style="padding-top:10px;font-size:15px;color:#3f3d52;">The Chat Net team (${esc(by)}) created an account for you. Here are your login details:</td></tr>
+      <tr><td style="padding-top:16px;"><table cellpadding="0" cellspacing="0" width="100%">${row('Email', email)}${row('Username', '@' + username)}${row('Password', password)}</table></td></tr>
+      <tr><td style="padding-top:22px;"><a href="${esc(site)}" style="display:inline-block;background:#ff8a5c;color:#1c1b29;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Open Chat Net</a></td></tr>
+      <tr><td style="padding-top:20px;font-size:15px;font-weight:700;">How to start</td></tr>
+      <tr><td style="padding-top:6px;font-size:14px;line-height:1.7;color:#3f3d52;">
+        1. Open <a href="${esc(site)}" style="color:#b3441a;">${esc(site.replace(/^https?:\/\//, ''))}</a> and choose <b>Log in</b>.<br>
+        2. Type your email (or username) and the password above.<br>
+        3. Go to <b>Profile → Security</b> and set your own password.<br>
+        4. Add a profile photo and start chatting. You can also install Chat Net as an app (Profile → Install the app).
+      </td></tr>
+      <tr><td style="padding-top:20px;font-size:12px;color:#6a6880;">Didn't expect this? Reply to this email or use "Raise a concern" on the login page.</td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  const text = `Welcome to Chat Net, ${name}!\n\nThe Chat Net team (${by}) created an account for you.\n\nEmail: ${email}\nUsername: @${username}\nPassword: ${password}\n\n1. Open ${site} and choose Log in.\n2. Type your email (or username) and the password above.\n3. Go to Profile > Security and set your own password.\n4. Add a profile photo and start chatting.`;
+  return { subject: 'Your Chat Net account is ready', html, text };
+}
+router.post('/users', requireRole('admin'), async (req, res) => {
+  const name = String(req.body.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const email = String(req.body.email || '').trim().toLowerCase();
+  let username = String(req.body.username || '').trim().toLowerCase().replace(/^@/, '');
+  if (!name) return res.status(400).json({ error: 'Type the person’s name.' });
+  if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(email)) return res.status(400).json({ error: 'Type a valid email address.' });
+  if (await User.exists({ email })) return res.status(409).json({ error: 'An account with this email already exists.' });
+  if (username) {
+    if (!/^[a-z0-9_.]{3,20}$/.test(username)) return res.status(400).json({ error: 'Usernames are 3–20 letters, numbers, dots or underscores.' });
+    if (await User.exists({ username })) return res.status(409).json({ error: `@${username} is taken. Pick another or leave it empty.` });
+  } else username = await freeUsername(email.split('@')[0]);
+  const typed = String(req.body.password || '');
+  const password = typed || makeTempPassword();
+  const weak = passwordProblem(password, { username, email });
+  if (weak) return res.status(400).json({ error: weak });
+
+  let u;
+  try {
+    u = await User.create({ name, username, email, emailVerified: true, passwordHash: await bcrypt.hash(password, 12) });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'That email or username was just taken. Try again.' });
+    throw err;
+  }
+  let emailed = false;
+  if (emailReady()) {
+    try { await sendMail({ to: email, ...newUserEmail({ name, username, email, password, site: `${req.protocol}://${req.get('host')}`, by: req.admin.name }) }); emailed = true; }
+    catch (err) { console.error('new user email failed:', email, err.message); }
+  }
+  await audit(req, 'create_user', 'user', u._id, { username, email, generated: !typed, emailed }); // never log the password
+  res.status(201).json({ user: { _id: String(u._id), name, username, email }, password, emailed });
+});
+
 router.post('/users/:id/password', requireRole('admin'), async (req, res) => {
   const u = await target(req, res); if (!u) return;
   const reason = String(req.body.reason || '').trim().slice(0, 300);

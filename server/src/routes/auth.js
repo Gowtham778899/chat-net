@@ -220,3 +220,4 @@ router.get('/me', requireAuth, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.freeUsername = freeUsername; // also used when an admin creates an account

@@ -64,16 +64,53 @@ export function Dashboard({ go, live }) {
 }
 
 // ---------------- Users ----------------
-export function Users({ go, query }) {
+// Create a user account for someone (admins and owners). Server: POST /users in admin/routes.js.
+// Username and password are optional (made automatically). The person gets a welcome email
+// with their login details.
+function CreateUser({ toast, onClose, onCreated }) {
+  const [form, setForm] = useState({ name: '', email: '', username: '', password: '' });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      const d = await adminApi('/users', { method: 'POST', body: form });
+      alert(`Account created for ${d.user.name}.\n\nEmail: ${d.user.email}\nUsername: @${d.user.username}\nPassword: ${d.password}\n\n${d.emailed ? 'These details were emailed to them.' : "The email didn't send. Give them these details privately."}`);
+      onCreated(d.user);
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="adm-card adm-form" onSubmit={submit}>
+      <h3>Create a user account</h3>
+      <p className="adm-muted">The person gets an email with their email, username and password, plus steps to log in and set their own password. Leave username or password empty to make them automatically.</p>
+      <div className="adm-form-grid">
+        <label>Name<input value={form.name} onChange={set('name')} maxLength={40} required /></label>
+        <label>Email<input type="email" value={form.email} onChange={set('email')} required /></label>
+        <label>Username (optional)<input value={form.username} onChange={set('username')} placeholder="made from the email" maxLength={20} /></label>
+        <label>Password (optional)<input value={form.password} onChange={set('password')} placeholder="8+ chars, a letter and a number" /></label>
+      </div>
+      <div className="adm-actions row">
+        <button className="adm-btn" disabled={busy}>{busy ? 'Creating…' : 'Create account and email it'}</button>
+        <button type="button" className="ghost" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+export function Users({ go, query, me, toast }) {
   const [q, setQ] = useState(query.get('q') || '');
   const [filter, setFilter] = useState(query.get('filter') || '');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState(q);
   useEffect(() => { const t = setTimeout(() => { setSearch(q); setPage(1); }, 300); return () => clearTimeout(t); }, [q]);
   const { data, error } = useLoad(() => adminApi(`/users?q=${encodeURIComponent(search)}&filter=${filter}&page=${page}`), [search, filter, page]);
+  const [creating, setCreating] = useState(false);
   return (
     <div className="adm-page">
+      {creating && <CreateUser toast={toast} onClose={() => setCreating(false)} onCreated={(u) => go(`/users/${u._id}`)} />}
       <div className="adm-toolbar">
+        {me.role !== 'moderator' && <button className="adm-btn" onClick={() => setCreating((v) => !v)}>{creating ? 'Close' : '＋ Create account'}</button>}
         <input className="adm-search" placeholder="Search name, username, email or ID" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="adm-seg">{[['', 'All'], ['online', 'Online'], ['new', 'New'], ['muted', 'Muted'], ['banned', 'Banned']].map(([v, l]) => <button key={v} className={filter === v ? 'on' : ''} onClick={() => { setFilter(v); setPage(1); }}>{l}</button>)}</div>
       </div>
