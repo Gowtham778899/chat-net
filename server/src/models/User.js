@@ -47,11 +47,6 @@ const userSchema = new mongoose.Schema(
       lockedUntil: Date,
     },
     photoKey: { type: String }, // uploaded profile photo
-    // Chat Net Premium (given by an admin for now; payments later)
-    premium: { until: Date, plan: { type: String, enum: ['monthly', 'yearly', 'gift'] }, since: Date, by: String },
-    // Daily counters for limited features (reset each day, India time)
-    usage: { day: String, studyAI: { type: Number, default: 0 }, quizzes: { type: Number, default: 0 }, transcripts: { type: Number, default: 0 } },
-    theme: { type: String, default: 'default' }, // premium glass theme
     // Admin controls
     banned: { type: Boolean, default: false },
     bannedReason: { type: String, maxlength: 300 },
@@ -70,14 +65,12 @@ const { isOnline } = require('../presence');
 const moodOf = (u) => (u.mood?.setAt && (!u.mood.expiresAt || u.mood.expiresAt > new Date()) && (u.mood.emoji || u.mood.text || u.mood.song)
   ? { emoji: u.mood.emoji, text: u.mood.text, song: u.mood.song } : undefined);
 const focusOn = (u) => !!(u.focus?.until && u.focus.until > new Date());
-const premiumOn = (u) => !!(u.premium?.until && u.premium.until > new Date());
 
 userSchema.methods.toPublic = function () {
   const hidden = !!this.privacy?.hideLastSeen;
   return {
     mood: moodOf(this),
     focusUntil: focusOn(this) ? this.focus.until : undefined,
-    premium: premiumOn(this) || undefined, // ✨ badge
     _id: this._id.toString(),
     name: this.name,
     username: this.username,
@@ -108,11 +101,8 @@ userSchema.methods.toSelf = function () {
     focus: focusOn(this) ? { until: this.focus.until, allowed: (this.focus.allowed || []).map(String), reply: this.focus.reply || '' } : null,
     hasChatPin: !!this.chatLock?.pinHash,
     lockedChats: (this.chatLock?.chats || []).map(String),
-    plan: premiumOn(this) ? { active: true, until: this.premium.until, plan: this.premium.plan } : { active: false, endedAt: this.premium?.until || undefined },
-    theme: premiumOn(this) ? this.theme || 'default' : 'default',
   };
 };
 
 userSchema.statics.focusOn = focusOn;
-userSchema.statics.premiumOn = premiumOn;
 module.exports = mongoose.model('User', userSchema);

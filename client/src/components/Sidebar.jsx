@@ -1,5 +1,5 @@
 // Left side of the app: chat list with search, and the panels opened from the tab bar
-// (new chat, status, calls, study, profile, support, starred). Styles: styles/layout.css and styles/panels.css
+// (new chat, status, calls, meet, profile, support, starred). Styles: styles/layout.css and styles/panels.css
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import { api } from '../api';
@@ -12,8 +12,7 @@ import SupportPanel from './SupportPanel';
 import StatusPanel from './StatusPanel';
 import StarredPanel from './StarredPanel';
 import ThemeToggle from './ThemeToggle';
-import StudyPanel from './Study';
-import { PremiumBadge } from './Premium';
+import MeetPanel from './MeetPanel';
 import { NewGroupPanel } from './GroupInfo';
 import { GroupIcon } from './Icons';
 
@@ -71,13 +70,13 @@ function NewChatPanel({ onClose, onPick, online, onNewGroup }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId, onJoinRoom }) {
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId, onJoinMeet }) {
   const [filter, setFilter] = useState('');
   const [view, setView] = useState('chats'); // chats | new | calls | profile
   const showNew = view === 'new';
   const setShowNew = (on) => setView(on ? 'new' : 'chats');
   const back = () => setView('chats');
-  // Other parts of the app can open a page here (e.g. "See Premium", "Study Buddy")
+  // Other parts of the app can open a page here: openSidebar('profile', 'privacy') in api.js
   const [navSub, setNavSub] = useState(null);
   useEffect(() => {
     const go = (e) => { setView(e.detail.view); setNavSub({ view: e.detail.view, sub: e.detail.sub, at: Date.now() }); };
@@ -118,8 +117,8 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
         <StarredPanel me={me} onClose={() => setView('profile')} onOpen={(chat, id) => onSelect(chat, id)} />
       ) : view === 'newgroup' ? (
         <NewGroupPanel online={online} onClose={() => setView('new')} onCreated={(g) => { setView('chats'); onSelect(g); }} />
-      ) : view === 'study' ? (
-        <StudyPanel key={`study-${navSub?.at || 0}`} me={me} conversations={conversations} onClose={back} onJoinRoom={onJoinRoom} initialSub={subFor('study')} />
+      ) : view === 'meet' ? (
+        <MeetPanel me={me} conversations={conversations} onClose={back} onJoin={onJoinMeet} />
       ) : view === 'support' ? (
         <SupportPanel onClose={() => setView('profile')} refreshKey={supportKey} />
       ) : view === 'profile' ? (
@@ -177,7 +176,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
                   <Avatar user={user} online={!user.isGroup && online[user._id]} />
                   <div className="row-body">
                     <div className="row-top">
-                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{!user.isGroup && user.premium && <PremiumBadge small />}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
+                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
                       {lastMessage && <span className={`row-time ${unread ? 'unread' : ''}`}>{listTime(lastMessage.createdAt)}</span>}
                     </div>
                     <div className="row-bottom">

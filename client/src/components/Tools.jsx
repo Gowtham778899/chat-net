@@ -269,7 +269,7 @@ function LocationBody({ m, mine, tools }) {
   );
 }
 
-// ===================== Study / Premium bubbles =====================
+// ===================== Documents and meeting invites =====================
 const FILE_IC = (mime = '', name = '') => (/pdf/.test(mime) ? '📕' : /word|opendocument\.text|rtf/.test(mime) ? '📘' : /presentation|powerpoint/.test(mime) ? '📙' : /sheet|excel|csv/.test(mime) ? '📗' : /zip/.test(mime) ? '🗜️' : /image/.test(mime) ? '🖼️' : '📄');
 export const sizeText = (b = 0) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 function FileBody({ m, tools }) {
@@ -287,32 +287,26 @@ function FileBody({ m, tools }) {
     </div>
   );
 }
-function StudySetBody({ m, tools }) {
-  const s = m.studyset || {};
+// Meeting invite card (posted by "📹 Meeting" in the attach menu or the Meet tab)
+function MeetBody({ m, me, people, tools }) {
+  const mt = m.meet || {};
+  const host = mt.host === me._id ? 'You' : people.get(mt.host)?.name?.split(' ')[0] || 'Someone';
+  const when = mt.startsAt && new Date(mt.startsAt) > new Date(Date.now() + 60000)
+    ? new Date(mt.startsAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    : null;
   return (
-    <div className="tool-body sset">
-      <strong className="tool-title">🧠 {s.title}</strong>
-      <small className="tool-sub">{s.questions} questions · {s.cards} flashcards</small>
-      <button type="button" className="tool-cta" onClick={(e) => { e.stopPropagation(); tools.openSet(s.id); }}>Practise</button>
-    </div>
-  );
-}
-function RoomBody({ m, me, people, tools }) {
-  const r = m.room || {};
-  const host = r.host === me._id ? 'You' : people.get(r.host)?.name?.split(' ')[0] || 'Someone';
-  return (
-    <div className={`tool-body room ${r.active ? '' : 'ended'}`}>
-      <strong className="tool-title">🎥 {r.name}</strong>
-      <small className="tool-sub">{r.active ? `Study room · started by ${host} · up to 6 people` : 'Study room ended'}</small>
-      {r.active && <button type="button" className="tool-cta" onClick={(e) => { e.stopPropagation(); tools.joinRoom(r.id); }}>Join room</button>}
+    <div className={`tool-body meet-card ${mt.ended ? 'ended' : ''}`}>
+      <strong className="tool-title">📹 {mt.title || 'Meeting'}</strong>
+      <small className="tool-sub">{mt.ended ? 'Meeting ended' : `${when ? `Scheduled · ${when}` : 'Meeting'} · by ${host}`}</small>
+      <small className="tool-sub">Code: <b>{mt.code}</b></small>
+      {!mt.ended && <button type="button" className="tool-cta" onClick={(e) => { e.stopPropagation(); tools.joinMeet(mt.code); }}>Join meeting</button>}
     </div>
   );
 }
 
 export function ToolBody({ m, me, mine, people, tools }) {
   if (m.type === 'file' && m.file) return <FileBody m={m} tools={tools} />;
-  if (m.type === 'studyset' && m.studyset) return <StudySetBody m={m} tools={tools} />;
-  if (m.type === 'room' && m.room) return <RoomBody m={m} me={me} people={people} tools={tools} />;
+  if (m.type === 'meet' && m.meet) return <MeetBody m={m} me={me} people={people} tools={tools} />;
   if (m.type === 'poll' && m.poll) return <PollBody m={m} me={me} tools={tools} />;
   if (m.type === 'todo' && m.todo) return <TodoBody m={m} me={me} people={people} tools={tools} />;
   if (m.type === 'expense' && m.expense) return <ExpenseBody m={m} me={me} people={people} tools={tools} />;

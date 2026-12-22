@@ -4,7 +4,7 @@ import { API_BASE } from '../api';
 import AdminLogin from './AdminLogin';
 import { adminApi, getAdminToken, setAdminToken, setOnExpired } from './adminApi';
 import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail, Users } from './pagesMain';
-import { Account, Admins, Audit, Flags, PremiumAdmin, Reports, Tickets, TicketView } from './pagesOps';
+import { Account, Admins, Audit, Flags, Reports, Tickets, TicketView } from './pagesOps';
 import { MeetingDetail, Meetings } from './pagesMeetings';
 import MeetingRoom from './MeetingRoom';
 import { ScreenShareHost, ScreenViewer } from './ScreenView';
@@ -20,7 +20,6 @@ const NAV = [
   ['/flags', '🚨', 'Safety flags', 'flags'],
   ['/reports', '🚩', 'Reports', 'reports'],
   ['/tickets', '🎧', 'Support', 'tickets'],
-  ['/premium', '✨', 'Premium', 'premium'],
   ['/meetings', '📅', 'Meetings', 'meetings'],
   ['/search', '🔎', 'Search messages'],
   ['/audit', '📜', 'Activity log'],
@@ -110,7 +109,6 @@ export default function AdminApp() {
     s.on('report:new', (r) => { setLive((l) => ({ ...l, reports: l.reports + 1 })); setCounts((c) => ({ ...c, reports: (c.reports || 0) + 1 })); toast(`🚩 New report (${r.reason}): @${r.reporter?.username} reported @${r.reported?.username}`, 'warn', { to: '/reports' }); });
     s.on('ticket:new', (t) => { setLive((l) => ({ ...l, tickets: l.tickets + 1 })); setCounts((c) => ({ ...c, tickets: (c.tickets || 0) + 1 })); toast(`🎧 New support request from @${t.user?.username}: ${t.subject}`, 'ok', { to: `/tickets/${t._id}` }); });
     s.on('ticket:reply', (t) => { setLive((l) => ({ ...l, tickets: l.tickets + 1 })); toast(`💬 @${t.user?.username} replied: ${t.subject}`, 'ok', { to: `/tickets/${t._id}` }); });
-    s.on('premium:request', (r) => { setLive((l) => ({ ...l, premium: (l.premium || 0) + 1 })); setCounts((c) => ({ ...c, premium: (c.premium || 0) + 1 })); toast(`✨ Premium request (${r.plan}) from @${r.user?.username}`, 'ok', { to: '/premium' }); });
     const when = (m) => new Date(m.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     const bumpMeetings = () => adminApi('/meetings/summary').then((d) => setCounts((c) => ({ ...c, meetings: d.soon }))).catch(() => {});
     s.on('meeting:invite', (m) => { bumpMeetings(); toast(`📅 ${m.by} invited you to “${m.title}” · ${when(m)}`, 'ok', { to: `/meetings/${m._id}` }); });
@@ -128,7 +126,7 @@ export default function AdminApp() {
   useEffect(() => {
     if (!admin) return;
     const load = () => {
-      adminApi('/stats').then((d) => setCounts((c) => ({ ...c, flags: d.totals.openFlags, reports: d.totals.openReports, tickets: d.totals.openTickets, premium: d.totals.premiumPending }))).catch(() => {});
+      adminApi('/stats').then((d) => setCounts((c) => ({ ...c, flags: d.totals.openFlags, reports: d.totals.openReports, tickets: d.totals.openTickets }))).catch(() => {});
       adminApi('/meetings/summary').then((d) => setCounts((c) => ({ ...c, meetings: d.soon }))).catch(() => {});
     };
     load();
@@ -158,7 +156,6 @@ export default function AdminApp() {
   else if (p[0] === 'tickets' && p[1]) { page = <TicketView id={p[1]} {...common} />; title = 'Support ticket'; }
   else if (p[0] === 'tickets') page = <Tickets {...common} />;
   else if (p[0] === 'search') page = <SearchMessages {...common} />;
-  else if (p[0] === 'premium') page = <PremiumAdmin {...common} />;
   else if (p[0] === 'meetings' && p[1]) { page = <MeetingDetail key={p[1]} id={p[1]} inRoom={room?.meeting._id === p[1]} {...common} />; title = 'Meeting'; }
   else if (p[0] === 'meetings') page = <Meetings key={route.query.toString()} {...common} />;
   else if (p[0] === 'audit') page = <Audit {...common} />;

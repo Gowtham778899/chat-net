@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
-export const MAX_SECONDS = 300; // the chat window sends automatically at this length
+export const MAX_SECONDS = 1800; // 30 minutes: the chat window sends automatically at this length
 
 // Records a voice message with the microphone. Works on https:// or localhost.
 export default function useVoiceRecorder() {

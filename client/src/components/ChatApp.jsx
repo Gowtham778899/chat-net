@@ -2,11 +2,9 @@
 // and lays out Sidebar + ChatWindow. Styles: styles/layout.css
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler, setUpgradeHandler } from '../api';
-import { applyTheme, UpgradeSheet } from './Premium';
-import StudyRoom from './StudyRoom';
-import { QuizPlayer } from './Quiz';
-import { chime, notifyBrowser } from './Study';
+import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler } from '../api';
+import MeetRoom from './meet/MeetRoom';
+import { chime, notifyBrowser } from '../utils';
 import { UnlockDialog } from './VibePanels';
 import { makeId } from '../utils';
 import Sidebar from './Sidebar';
@@ -33,11 +31,8 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const [unlockFor, setUnlockFor] = useState(null); // a locked chat waiting for its PIN: { chat, focusId }
   const [catchUp, setCatchUp] = useState(null); // { chatId, unread } when you open a chat with lots of new messages
   const [toastMsg, setToastMsg] = useState('');
-  const [upgrade, setUpgrade] = useState(null); // { error, feature } from a 402 answer
-  const [roomId, setRoomId] = useState(null);   // open study room
-  const [setId, setSetId] = useState(null);     // open quiz from a chat
-  useEffect(() => { setUpgradeHandler((info) => setUpgrade(info)); return () => setUpgradeHandler(null); }, []);
-  useEffect(() => { applyTheme(me.theme); }, [me.theme]);
+  // Open meeting (code). A link like chatnet.co.in/meet/abc-defg-hij opens it straight away.
+  const [meetCode, setMeetCode] = useState(() => (location.pathname.match(/^\/meet\/([a-z0-9-]{6,20})$/i) || [])[1] || null);
   const toastTimer = useRef(null);
   const notify = useCallback((t) => { setToastMsg(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToastMsg(''), 4000); }, []);
   const meRef = useRef(me);
@@ -312,17 +307,10 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       const who = convRef.current.find((c) => c.user._id === (group || to))?.user.name;
       notify(`⏰ Your scheduled message${who ? ` to ${who}` : ''} couldn’t be sent: ${error}${text ? ` (“${text}”)` : ''}`);
     };
-    const onPremium = ({ user }) => {
-      if (user) {
-        const was = !!meRef.current.plan?.active;
-        onUserUpdate(user);
-        if (user.plan?.active && !was) { notify('✨ Premium is active! Enjoy unlimited Study Buddy and more.'); chime(); }
-        else if (!user.plan?.active && was) notify('Your Premium has ended.');
-      } else notify('Your Premium request was updated. See Profile → Chat Net Premium.');
-    };
-    const onReminder = (t) => {
-      const msg = `🔔 ${t.kind === 'exam' ? 'Exam' : 'Reminder'}: ${t.title}${t.subject ? ` (${t.subject})` : ''} — due ${new Date(t.due).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
-      notify(msg); chime(); notifyBrowser('Chat Net reminder', msg);
+    // A scheduled meeting I'm invited to starts in 5 minutes (server: meet.js reminders)
+    const onMeetReminder = (mt) => {
+      const msg = `📹 “${mt.title}” starts ${mt.inMin > 0 ? `in ${mt.inMin} min` : 'now'}. Open Meet to join.`;
+      notify(msg); chime(); notifyBrowser('Chat Net meeting', msg);
     };
     const onMood = ({ userId, mood }) => userId !== me._id && patchUser(userId, { mood: mood || undefined });
     const onFocus = ({ userId, focusUntil }) => userId !== me._id && patchUser(userId, { focusUntil: focusUntil || undefined });
@@ -333,7 +321,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     const handlers = {
       'message:new': onNew, 'messages:delivered': onDelivered, 'messages:read': onRead, presence: onPresence, typing: onTyping,
       'conversation:read': onConvRead, 'message:patch': onPatch, 'message:removed': onRemoved, 'group:update': onGroup,
-      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'premium:update': onPremium, 'study:reminder': onReminder, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
+      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'meet:reminder': onMeetReminder, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
     };
     Object.entries(handlers).forEach(([e, h]) => socket.on(e, h));
     return () => Object.entries(handlers).forEach(([e, h]) => socket.off(e, h));
@@ -542,7 +530,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         supportKey={supportKey}
         statusKey={statusKey}
         onOpenLocked={(chat) => setUnlockFor({ chat })}
-        onJoinRoom={setRoomId}
+        onJoinMeet={setMeetCode}
         getSocketId={() => socket?.id}
       />
       <ChatWindow
@@ -565,8 +553,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onTyping={sendTyping}
         actions={actions}
         tools={tools}
-        onJoinRoom={setRoomId}
-        onOpenSet={setSetId}
+        onJoinMeet={setMeetCode}
         catchUp={catchUp && peer && catchUp.chatId === peer._id ? catchUp : null}
         onDismissCatchUp={() => setCatchUp(null)}
         onOpenChat={openChat}
@@ -578,9 +565,16 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       />
       <CallScreen c={callApi} />
       {unlockFor && <UnlockDialog chat={unlockFor.chat} onClose={() => setUnlockFor(null)} onUnlocked={(c) => { const f = unlockFor.focusId; setUnlockFor(null); openChat(c, f); }} />}
-      {upgrade && <UpgradeSheet info={upgrade} onClose={() => setUpgrade(null)} />}
-      {roomId && socket && <StudyRoom id={roomId} me={me} socket={socket} onClose={() => setRoomId(null)} />}
-      {setId && <QuizPlayer id={setId} onClose={() => setSetId(null)} />}
+      {meetCode && socket && (
+        <MeetRoom
+          key={meetCode}
+          code={meetCode}
+          me={me}
+          socket={socket}
+          conversations={conversations}
+          onClose={() => { setMeetCode(null); if (location.pathname.startsWith('/meet/')) history.replaceState(null, '', '/'); }}
+        />
+      )}
       {toastMsg && <div className="app-toast" role="status" onClick={() => setToastMsg('')}>{toastMsg}</div>}
     </div>
   );

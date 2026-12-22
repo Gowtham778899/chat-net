@@ -15,7 +15,6 @@ const { scanMessage } = require('../admin/moderation');
 const { isConnected } = require('../presence');
 const StoredFile = require('../models/StoredFile');
 const FileChunk = require('../models/FileChunk');
-const { isPremium, limitsOf, upgradeError } = require('../premium');
 
 const router = express.Router();
 
@@ -198,16 +197,14 @@ router.post('/image', notMuted, upload.single('image'), async (req, res) => {
 // Send a voice message (recorded in the browser)
 const voiceUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 26 * 1024 * 1024 }, // up to 30 minutes for Premium (checked per plan below)
+  limits: { fileSize: 26 * 1024 * 1024 }, // up to 30 minutes
   fileFilter: (req, file, cb) => cb(null, /^(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|m4a|wav)/.test(file.mimetype)),
 });
 
 router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) => {
   if (!req.file || !req.file.size) return res.status(400).json({ error: 'No recording received' });
-  const sender = await User.findById(req.userId).select('premium').lean();
-  const maxSec = limitsOf(sender).voiceSeconds;
-  if (req.file.size > (isPremium(sender) ? 26 : 6) * 1024 * 1024 || Number(req.body.duration) > maxSec + 5)
-    return isPremium(sender) ? res.status(413).json({ error: 'Voice messages can be up to 30 minutes.' }) : upgradeError(res, 'Free voice messages are up to 5 minutes. Premium allows 30 minutes.', 'voice');
+  const maxSec = 30 * 60; // voice messages can be up to 30 minutes
+  if (Number(req.body.duration) > maxSec + 5) return res.status(413).json({ error: 'Voice messages can be up to 30 minutes.' });
   const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
   if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });
 
@@ -229,7 +226,7 @@ router.post('/voice', notMuted, voiceUpload.single('audio'), async (req, res) =>
 });
 
 // ---------- Documents (PDF, Word, PowerPoint, Excel, text, zip) ----------
-// Premium users can send them (up to 25 MB). Anyone in the chat can download them.
+// Anyone can send them (up to 25 MB). Anyone in the chat can download them.
 const DOC_TYPES = /^(application\/(pdf|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|vnd\.ms-(powerpoint|excel)|zip|x-zip-compressed|vnd\.oasis\.opendocument\.(text|presentation|spreadsheet)|rtf)|text\/(plain|csv|markdown)|image\/(jpeg|png|webp))$/;
 const CHUNK = 1024 * 1024;
 const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } }).single('file');
@@ -242,8 +239,6 @@ router.post('/file', notMuted, (req, res, next) => docUpload(req, res, (err) => 
 }), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Choose a document.' });
-    const sender = await User.findById(req.userId).select('premium').lean();
-    if (!isPremium(sender)) return upgradeError(res, 'Sending documents (PDF, Word, PPT…) is a Premium feature.', 'files');
     if (!DOC_TYPES.test(req.file.mimetype)) return res.status(400).json({ error: 'You can send PDF, Word, PowerPoint, Excel, text, CSV and ZIP files.' });
     const t = await resolveTarget(req.userId, { to: req.body.to, group: req.body.group });
     if (t.error) return res.status(t.blocked ? 403 : 400).json({ error: t.error });

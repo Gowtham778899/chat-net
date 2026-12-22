@@ -1,11 +1,10 @@
-// Profile tab: your photo, name, about, username, Premium row, settings menu, log out.
+// Profile tab: your photo, name, about, username, settings menu, log out.
 // Styles: styles/panels.css
 import { useEffect, useRef, useState } from 'react';
 import PhotoCropper from './PhotoCropper';
 import Camera from './Camera';
 import { BlockedPanel, PrivacyPanel, SecurityPanel } from './AccountPanels';
 import { FocusPanel, MoodPanel, SecretChatsPanel } from './VibePanels';
-import { isPremium, PremiumBadge, PremiumPanel } from './Premium';
 import { moodLine, whenText } from '../utils';
 import Avatar from './Avatar';
 import { api } from '../api';
@@ -62,7 +61,7 @@ function EditableField({ label, value, maxLength, onSave }) {
 }
 
 export default function ProfilePanel({ me, conversations = [], initialSub, onClose, onUserUpdate, onLogout, onSupport, onStarred, getSocketId }) {
-  const [sub, setSub] = useState(initialSub || null); // privacy | blocked | security | premium …
+  const [sub, setSub] = useState(initialSub || null); // privacy | blocked | security …
   useEffect(() => { if (initialSub) setSub(initialSub); }, [initialSub]);
   const [file, setFile] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -90,7 +89,6 @@ export default function ProfilePanel({ me, conversations = [], initialSub, onClo
   };
 
   const common = { me, onBack: () => setSub(null), onUserUpdate };
-  if (sub === 'premium') return <PremiumPanel {...common} />;
   if (sub === 'focus') return <FocusPanel {...common} conversations={conversations} />;
   if (sub === 'mood') return <MoodPanel {...common} />;
   if (sub === 'secret') return <SecretChatsPanel {...common} conversations={conversations} />;
@@ -138,14 +136,9 @@ export default function ProfilePanel({ me, conversations = [], initialSub, onClo
           <div className="profile-value"><span>@{me.username}</span></div>
         </div>
 
-        <button className={`pm-row ${isPremium(me) ? 'on' : ''}`} onClick={() => setSub('premium')}>
-          <span>✨</span>
-          <div><strong>Chat Net Premium {isPremium(me) && <PremiumBadge small />}</strong><small>{isPremium(me) ? `Active until ${whenText(me.plan.until)}` : 'Unlimited Study Buddy, lecture notes, study rooms · ₹9/month'}</small></div>
-          <i>›</i>
-        </button>
         <div className="acc-menu">
           <Row icon="🎯" title="Focus mode" hint={me.focus ? `On until ${whenText(me.focus.until)}` : 'Mute everyone except chosen people'} onClick={() => setSub('focus')} />
-          <Row icon="😊" title="Mood & vibe" hint={moodLine(me) || 'Studying, gaming, busy… + now playing'} onClick={() => setSub('mood')} />
+          <Row icon="😊" title="Mood & vibe" hint={moodLine(me) || 'Busy, gaming, chilling… + now playing'} onClick={() => setSub('mood')} />
           <Row icon="🔐" title="Secret chats" hint={me.hasChatPin ? `${me.lockedChats?.length || 0} locked` : 'Lock chats with a PIN'} onClick={() => setSub('secret')} />
           <Row icon="🔒" title="Privacy" hint={`${me.privacy?.hideLastSeen ? 'Last seen hidden' : 'Last seen visible'} · ${me.privacy?.readReceipts === false ? 'blue ticks off' : 'blue ticks on'}`} onClick={() => setSub('privacy')} />
           <Row icon="🚫" title="Blocked contacts" hint={me.blocked?.length ? `${me.blocked.length} blocked` : 'None'} onClick={() => setSub('blocked')} />

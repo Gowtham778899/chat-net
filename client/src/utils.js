@@ -145,3 +145,23 @@ export function agoText(d) {
 
 export const moodLine = (u) => (u?.mood ? [[u.mood.emoji, u.mood.text].filter(Boolean).join(' '), u.mood.song && `🎵 ${u.mood.song}`].filter(Boolean).join(' · ') : '');
 export const inFocus = (u) => !!(u?.focusUntil && new Date(u.focusUntil) > new Date());
+
+// Short "ding-ding" sound (meeting alerts, reminders)
+export function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.18, 0.36].forEach((t, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = [660, 880, 990][i]; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.32);
+    });
+    setTimeout(() => ctx.close(), 1200);
+  } catch { /* no sound available */ }
+}
+// Desktop notification when the tab is in the background
+export function notifyBrowser(title, body) {
+  try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') new Notification(title, { body, icon: '/icon-512.png' }); } catch { /* ignore */ }
+}

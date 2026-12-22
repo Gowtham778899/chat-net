@@ -280,29 +280,30 @@ Open **Profile** (dock) to find:
 - **Secret chats** are a PIN lock and a server-side guard, not end-to-end encryption.
 - **Privacy from admins:** admins can't see view-once photos; they see only that one was sent.
 
-## Chat Net Premium (students) — ₹9/month or ₹99/year
+## Meet (Zoom-style meetings)
 
-Free users keep everything above. Premium adds student tools. **Online payments aren't connected yet:** students tap **Profile → Chat Net Premium → Request** (they can add a UPI/payment reference), and an admin approves it on **Admin → ✨ Premium**. Admins can also gift Premium or remove it; every decision is in the activity log.
+The **Meet** tab in the dock starts, joins and schedules video meetings. You can also start one from any chat (📎 → **Meeting**), which posts a meeting card there.
 
-| Feature | Free | Premium |
-|---|---|---|
-| 🤖 **Study Buddy**: AI tutor for doubts, photo of a question, explain / step-by-step / hint / quiz-me | 5 a day | 200 a day |
-| 🧠 **Quizzes & flashcards** from notes, a chat, a photo, a PDF or lecture notes; share them in chats | 1 a day | 30 a day |
-| 🎙️ **Lecture notes**: upload a recording → full text + key points → make a quiz | — | ✓ |
-| 📝 **Voice note transcripts** (once made, everyone in the chat can read it) | read only | ✓ |
-| 🎥 **Study rooms**: group video (up to 6) with a shared Pomodoro timer; time counts for everyone's streak | join | host |
-| 📅 **Homework & exam tracker** with reminders and exam countdowns | 10 open tasks | unlimited |
-| ⏱️ **Focus timer + study streaks** (25+ minutes a day) | ✓ | ✓ |
-| 📄 **Send documents** (PDF, Word, PPT, Excel, ZIP…) | download only | up to 25 MB |
-| 🎤 Voice notes | 5 min | 30 min |
-| 🖨️ Export a chat to PDF | — | ✓ |
-| 🎨 Glass themes (6) + ✨ badge | — | ✓ |
-
-The **Study** tab in the dock (where Help used to be; Help & support is now in Profile) opens all of this.
+| What | How it works |
+|---|---|
+| 📹 Instant and scheduled meetings | Meet → New meeting / Schedule. Each meeting has a code like `abc-defg-hij` and a link `chatnet.co.in/meet/abc-defg-hij?pwd=123456`. Invitees get a pop-up 5 minutes before. |
+| 🔑 Passcode and 🚪 waiting room | On by default. The host or a co-host admits people one by one or all at once. |
+| 🎛️ Host controls | Mute one or all, ask to unmute, stop someone's video or screen share, remove (they can't rejoin), make co-host, lock the meeting, choose who can share and chat, end for all. |
+| 🖥️ Screen share | One person at a time (computers only). |
+| 💬 Chat | To everyone or privately to one person. |
+| ✋ Raise hand, 🎉 reactions | Raised hands go to the top of the People list. |
+| 🧩 Gallery / speaker view, pin | Speaker view follows whoever is talking. |
+| 📊 Polls | Host launches, everyone votes, host shares the results. |
+| ✏️ Whiteboard | Everyone in the room can draw; save it as a picture. |
+| 🚪 Breakout rooms | Up to 10 rooms, assigned automatically or by hand; the host can visit rooms and send a message to all. |
+| 💬 Live captions | Host turns them on; each person's Chrome/Edge turns their own speech into text. |
+| ⏺️ Recording | Host or co-host records on their own computer (saved as a .webm file). Everyone sees a REC sign. |
+| 🌫️ Blur background | Uses Google's MediaPipe, downloaded the first time someone turns it on. |
 
 Notes:
-- AI study tools need `GEMINI_API_KEY` (free). Transcripts and lecture notes need Gemini specifically (Claude can't listen to audio). Without a key the tracker, timer, study rooms and documents still work.
-- Lecture recordings must be under 20 MB (MP3/M4A recommended). The audio isn't stored, only the text.
-- Documents are stored in MongoDB in 1 MB pieces. MongoDB Atlas's free tier holds 512 MB in total, so watch the size if many documents are shared (Admin → Dashboard), or move to a paid tier / cloud storage later.
-- Study rooms connect browsers directly. Across different networks they need the TURN server from section 7, like calls.
-- Reminders pop up while Chat Net is open (and as a browser notification if allowed).
+- Up to **12 people** per meeting. Video goes browser-to-browser (everyone connects to everyone), so big groups use a lot of upload; 6–8 people with cameras on works best.
+- Across different networks meetings need the TURN server from section 7, like calls.
+- The live room (chat, polls, whiteboard, breakout rooms) lives in the server's memory and is gone when the meeting ends or the server restarts. The meeting itself (code, time, passcode) is saved.
+- Code: `server/src/meet.js` (live rooms), `server/src/routes/meet.js` (create / list), `client/src/components/MeetPanel.jsx` and `client/src/components/meet/`.
+
+Also free for everyone: **documents** up to 25 MB, **voice notes** up to 30 minutes, **voice-note transcripts** (20 a day per person, needs `GEMINI_API_KEY`) and **Export chat to PDF**.

@@ -148,7 +148,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
   const reactions = <Reactions m={m} myId={me._id} onOpen={onReactions} />;
 
   // View-once photos and the chat tools (poll, to-do, expense, live location)
-  if (m.viewOnce || ['poll', 'todo', 'expense', 'location', 'file', 'studyset', 'room'].includes(m.type)) {
+  if (m.viewOnce || ['poll', 'todo', 'expense', 'location', 'file', 'meet'].includes(m.type)) {
     return (
       <div className={rowCls} data-mid={m._id}>
         <div className="msg-wrap" {...press}>

@@ -1,13 +1,13 @@
-// Premium 'Export chat': opens the whole chat as a printable page, which the browser can save as a PDF.
+// 'Export chat': opens the whole chat as a printable page, which the browser can save as a PDF.
 import { api } from '../api';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Premium: open the whole chat in a printable page → the browser's "Save as PDF"
+// Open the whole chat in a printable page → the browser's "Save as PDF"
 export async function exportChat(peer, isGroup) {
   const w = window.open('', '_blank'); // open now (before await) so pop-up blockers allow it
   try {
-    const d = await api(`/premium/export?${isGroup ? 'group' : 'to'}=${peer._id}`);
+    const d = await api(`/messages/export?${isGroup ? 'group' : 'to'}=${peer._id}`);
     let lastDay = '';
     const rows = d.messages.map((m) => {
       const t = new Date(m.at);

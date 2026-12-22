@@ -15,9 +15,6 @@ export const hasChatLock = () => !!chatLockToken;
 export const chatLockHeaders = () => (chatLockToken ? { 'x-chatlock': chatLockToken } : {});
 let onLocked = null;
 export const setLockedHandler = (fn) => { onLocked = fn; };
-// Premium: a 402 answer opens the "Upgrade to Premium" sheet
-let onUpgrade = null;
-export const setUpgradeHandler = (fn) => { onUpgrade = fn; };
 
 export const fileUrl = (p) => (p && p.startsWith('/') ? API_BASE + p : p);
 
@@ -31,7 +28,7 @@ export async function downloadFile(path, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-// Open the Study hub / Premium page from anywhere (the sidebar listens)
+// Open a sidebar page from anywhere, e.g. openSidebar('profile', 'privacy') (the sidebar listens)
 export const openSidebar = (view, sub) => window.dispatchEvent(new CustomEvent('chatnet:nav', { detail: { view, sub } }));
 
 export async function api(path, { method = 'GET', body, form } = {}) {
@@ -58,7 +55,6 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
     if (res.status === 423) { chatLockToken = null; onLocked?.(); }
-    if (res.status === 402 && data.upgrade) { err.upgrade = true; onUpgrade?.(data); }
     throw err;
   }
   return data;

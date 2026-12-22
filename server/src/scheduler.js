@@ -1,4 +1,3 @@
-const StudyTask = require('./models/StudyTask');
 // Background jobs: send scheduled messages, end finished live locations.
 // Runs inside the web server. (On Render's free plan the server sleeps when nobody uses it,
 // so a message due while it sleeps goes out as soon as it wakes up.)
@@ -53,12 +52,8 @@ async function tick(io) {
   // live locations whose time is up
   const over = await Message.find({ type: 'location', 'location.ended': false, 'location.expiresAt': { $lte: now } }).limit(50);
   for (const m of over) await endLocation(io, m);
-  // homework / exam reminders
-  for (let i = 0; i < 50; i++) {
-    const t = await StudyTask.findOneAndUpdate({ remindAt: { $lte: now }, reminded: false, done: false }, { reminded: true }, { sort: { remindAt: 1 }, new: true });
-    if (!t) break;
-    io.to(String(t.owner)).emit('study:reminder', { _id: String(t._id), title: t.title, subject: t.subject, kind: t.kind, due: t.due });
-  }
+  // "your meeting starts in 5 minutes" pop-ups
+  await require('./meet').remindDue(io);
 }
 
 let timer = null;

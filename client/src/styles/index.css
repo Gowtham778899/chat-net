@@ -14,9 +14,8 @@
      pickers, camera, polls, files, forwarding .... chat-attachments.css
      profile, settings, groups, status, starred ... panels.css
      call screen + call history ................... calls.css
-     Study tab, quizzes, study rooms .............. study.css
+     Meet tab + meeting room (Zoom-style) ......... meet.css
      AI button, AI panel, AI dialogs .............. ai.css
-     Premium page, badges, colour themes .......... premium.css
 
    The admin panel (/admin) does not use these files; see src/admin/.
    ===================================================================== */
@@ -30,6 +29,5 @@
 @import './chat-attachments.css';
 @import './panels.css';
 @import './calls.css';
-@import './study.css';
+@import './meet.css';
 @import './ai.css';
-@import './premium.css';

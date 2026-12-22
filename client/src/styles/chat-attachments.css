@@ -200,7 +200,7 @@
 .pin-dialog { display: grid; gap: 4px; }
 .tool-body { min-width: 220px; display: grid; gap: 5px; }
 .tool-body.file .text { display: block; margin-top: 6px; }
-.tool-body.room.ended { opacity: .75; }
+.tool-body.meet-card.ended { opacity: .75; }
 .tool-title { font-size: 15px; font-weight: 600; }
 .tool-sub { color: inherit; font-size: 12px; opacity: .75; }
 .tool-cta {                                    /* "Join room", "Open quiz"… */

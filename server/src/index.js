@@ -76,6 +76,7 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', requireAuth, userRoutes);
+app.use('/api/messages', requireAuth, require('./routes/messageExtras')); // transcripts + export chat
 app.use('/api/messages', requireAuth, messageRoutes);
 app.use('/api/gifs', requireAuth, gifRoutes);
 app.use('/api/ice', requireAuth, iceRoutes);
@@ -87,8 +88,7 @@ app.use('/api/status', requireAuth, statusRoutes);
 app.use('/api/tools', requireAuth, toolsRoutes);
 app.use('/api/scheduled', requireAuth, scheduledRoutes);
 app.use('/api/secret', requireAuth, secretRoutes);
-app.use('/api/premium', requireAuth, require('./routes/premium'));
-app.use('/api/study', requireAuth, require('./routes/study'));
+app.use('/api/meet', requireAuth, require('./routes/meet'));             // Zoom-style meetings
 app.use('/api/vibe', requireAuth, vibeRoutes);
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
@@ -116,6 +116,7 @@ mongoose
   .then(() => {
     console.log('✅ Connected to MongoDB');
     adminLogin.bootstrapOwner();
+    require('./migrations').runMigrations(); // one-time clean-ups (migrations.js)
     scheduler.start(io);
     server.listen(PORT, () => console.log(`🚀 Chat Net server running on http://localhost:${PORT}`));
   })

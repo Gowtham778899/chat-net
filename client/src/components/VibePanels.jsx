@@ -6,7 +6,7 @@ import Modal from './Modal';
 import { api, setChatLock } from '../api';
 import { moodLine, whenText } from '../utils';
 
-const PRESETS = [['📚', 'Studying'], ['🎮', 'Gaming'], ['💼', 'Busy'], ['😎', 'Chilling'], ['😴', 'Sleeping'], ['✈️', 'Travelling'], ['💪', 'Workout'], ['🎉', 'Partying'], ['🍽️', 'Eating'], ['🙂', 'Feeling good']];
+const PRESETS = [['🎮', 'Gaming'], ['💼', 'Busy'], ['😎', 'Chilling'], ['😴', 'Sleeping'], ['✈️', 'Travelling'], ['💪', 'Workout'], ['🎉', 'Partying'], ['🍽️', 'Eating'], ['🙂', 'Feeling good']];
 
 // ---------- Mood / vibe ----------
 export function MoodPanel({ me, onBack, onUserUpdate }) {
@@ -52,7 +52,7 @@ export function FocusPanel({ me, conversations = [], onBack, onUserUpdate }) {
   const people = conversations.filter((c) => !c.user.isGroup).map((c) => c.user);
   const [minutes, setMinutes] = useState(120);
   const [allowed, setAllowed] = useState(() => me.focus?.allowed || []);
-  const [reply, setReply] = useState(me.focus?.reply || 'Studying right now, will reply later 📚');
+  const [reply, setReply] = useState(me.focus?.reply || 'Busy right now, will reply later 🙏');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const on = !!me.focus;

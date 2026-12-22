@@ -38,7 +38,7 @@ the same.
 
 | File | What's in it | Look here when… |
 | --- | --- | --- |
-| `tokens.css` | Every colour, radius, shadow, font size and speed. Light-mode values. Premium accent themes. | A colour or size is wrong everywhere, light mode looks off, or you want a new theme |
+| `tokens.css` | Every colour, radius, shadow, font size and speed. Light and dark values. | A colour or size is wrong everywhere, light mode looks off, or you want a new theme |
 | `base.css` | Page reset, font, scrollbars, focus ring, shared animations, reduced motion | The whole page scrolls, fonts look wrong, or the focus ring is missing |
 | `components.css` | Buttons, form fields, avatar, badges, chips, switches, dialogs, pop-up menus, list rows, panel header, toast, photo viewer, cookie notice | Any button, input, dialog or menu looks wrong |
 | `auth.css` | Login / sign-up card, captcha, code boxes, password rules, Google button, "Raise a concern" | The login page |
@@ -47,9 +47,8 @@ the same.
 | `chat-attachments.css` | Emoji/GIF/sticker picker, camera, view-once, cropper, polls, to-dos, expense split, location, files, scheduled messages, forward and report dialogs | Something you send or attach |
 | `panels.css` | Profile and settings, support, new group and group info, status/stories, starred, mood/focus/PIN | Any screen that opens in the sidebar |
 | `calls.css` | Full-screen call and the Calls tab | Calls |
-| `study.css` | Study tab, Study Buddy, homework, focus timer, lecture notes, quizzes, study rooms | The Study tab |
+| `meet.css` | Meet tab and the meeting room (video tiles, toolbar, People / Chat / Polls / Breakout panels, whiteboard) | Meetings |
 | `ai.css` | AI ✦ button, AI panel, AI dialogs | The AI helper |
-| `premium.css` | Premium badge, Premium page, plans, limit meters, theme picker | Premium |
 
 Every component file (`client/src/components/*.jsx`) starts with a short
 comment. The comment says what the component does and which stylesheet
@@ -85,10 +84,6 @@ that file. Search it for the `className` you see in the component.
 | `--gap` | 16 px | same | Space around the desktop cards |
 | `--fs-xs … --fs-xl` | 11.5, 13, 14.5, 16, 20 px | same | Font sizes |
 
-**Premium themes** (`<html data-theme="ocean">` etc.) change the accent
-colours and set `--on-accent` to white (their accents are dark). Their ids
-match `THEMES` in `components/Premium.jsx`.
-
 **Light / dark**: light is the default; `components/ThemeToggle.jsx` sets
 `<html data-mode="dark">` when the user picks dark.
 `main.jsx` applies the saved choice before the first paint, so the page never
@@ -114,7 +109,7 @@ flashes the wrong colours.
   one look (surface, border, shadow).
 - **Chips**: `.chip-row` > `button`. Add `.on` to the selected one.
 - **Things that stay dark**: the call screen, the camera, the story viewer
-  and study rooms show video or photos. They are dark in both modes, and
+  and the meeting room show video or photos. They are dark in both modes, and
   their icons use `color: inherit`.
 
 ## Adding something new

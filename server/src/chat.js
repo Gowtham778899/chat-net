@@ -59,12 +59,12 @@ function forUser(doc, me) {
   if (isViewOnce(m)) {
     m.viewOnce = { seconds: m.viewOnce.seconds || 0, openedBy: (m.viewOnce.openedBy || []).map(String), expired: !!m.viewOnce.expired };
   } else delete m.viewOnce;
-  for (const k of ['poll', 'todo', 'expense', 'location', 'file', 'studyset', 'room']) if (m.type !== k) delete m[k];
+  for (const k of ['poll', 'todo', 'expense', 'location', 'file', 'meet']) if (m.type !== k) delete m[k];
   if (m.type !== 'audio') delete m.transcript;
   if (m.deleted) {
     m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.reactions = []; m.replyTo = undefined;
     m.viewOnce = undefined; m.poll = undefined; m.todo = undefined; m.expense = undefined; m.location = undefined;
-    m.file = undefined; m.studyset = undefined; m.room = undefined; m.transcript = undefined;
+    m.file = undefined; m.meet = undefined; m.transcript = undefined;
   }
   return m;
 }
@@ -74,8 +74,8 @@ function patchOf(m) {
   const o = m.toObject ? m.toObject() : m;
   const p = { _id: sid(o._id), to: sid(o.to), from: sid(o.from), group: sid(o.group), reactions: o.reactions || [], editedAt: o.editedAt, deleted: !!o.deleted };
   if (!o.deleted) p.text = o.text;
-  else { p.text = ''; p.type = ['image', 'audio', 'gif', 'sticker', 'poll', 'todo', 'expense', 'location', 'file', 'studyset', 'room'].includes(o.type) ? 'text' : o.type;
-    p.file = undefined; p.studyset = undefined; p.room = undefined; p.transcript = undefined;
+  else { p.text = ''; p.type = ['image', 'audio', 'gif', 'sticker', 'poll', 'todo', 'expense', 'location', 'file', 'meet'].includes(o.type) ? 'text' : o.type;
+    p.file = undefined; p.meet = undefined; p.transcript = undefined;
     p.viewOnce = undefined; p.poll = undefined; p.todo = undefined; p.expense = undefined; p.location = undefined; p.reactions = []; }
   return p;
 }
@@ -83,7 +83,7 @@ function patchOf(m) {
 // What a reply shows of the original message
 function replySnapshot(orig) {
   if (!orig || orig.deleted) return undefined;
-  const labels = { image: '📷 Photo', gif: '🎞️ GIF', sticker: '✨ Sticker', audio: '🎤 Voice message', poll: '📊 Poll', todo: '✅ List', expense: '💸 Expense', location: '📍 Live location', file: '📄 Document', studyset: '🧠 Quiz', room: '🎥 Study room' };
+  const labels = { image: '📷 Photo', gif: '🎞️ GIF', sticker: '✨ Sticker', audio: '🎤 Voice message', poll: '📊 Poll', todo: '✅ List', expense: '💸 Expense', location: '📍 Live location', file: '📄 Document', meet: '📹 Meeting' };
   if (isViewOnce(orig)) return { _id: orig._id, from: orig.from, type: orig.type, text: '🕶️ View-once photo' };
   return { _id: orig._id, from: orig.from, type: orig.type, text: (orig.text || labels[orig.type] || '').slice(0, 200) };
 }
@@ -109,7 +109,7 @@ async function chatLines(me, t, limit = 40) {
   const lines = msgs.map((m) => {
     const who = String(m.from) === String(me) ? 'Me' : names.get(String(m.from)) || 'Someone';
     const body = isViewOnce(m) ? '[view-once photo]' : m.type === 'image' ? `[photo]${m.text ? ' ' + m.text : ''}` : m.type === 'audio' ? '[voice message]' : m.type === 'gif' ? '[GIF]'
-      : m.type === 'poll' || m.type === 'todo' || m.type === 'expense' ? `[${m.type}] ${m.text}` : m.type === 'location' ? '[live location]' : m.type === 'file' ? `[document] ${m.file?.name || ''}` : ['studyset', 'room'].includes(m.type) ? `[${m.type}] ${m.text}` : m.text;
+      : m.type === 'poll' || m.type === 'todo' || m.type === 'expense' ? `[${m.type}] ${m.text}` : m.type === 'location' ? '[live location]' : m.type === 'file' ? `[document] ${m.file?.name || ''}` : m.type === 'meet' ? `[meeting] ${m.meet?.title || ''}` : m.text;
     return `${who}: ${String(body).replace(/\s+/g, ' ').slice(0, 300)}`;
   });
   return { lines, msgs };

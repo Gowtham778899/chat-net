@@ -100,7 +100,7 @@ function MeetingForm({ me, initial, onClose, onSaved, toast }) {
               <select value={duration} onChange={(e) => setDuration(e.target.value)}>{DURATIONS.map((d) => <option key={d} value={d}>{d < 60 ? `${d} min` : `${d / 60} hr${d > 60 ? 's' : ''}`}</option>)}</select>
             </label>
           </div>
-          <label className="mt-field"><span>Agenda</span><textarea rows={5} value={agenda} onChange={(e) => setAgenda(e.target.value)} maxLength={4000} placeholder={'1. Open flags this week\n2. Support backlog\n3. Premium requests'} /></label>
+          <label className="mt-field"><span>Agenda</span><textarea rows={5} value={agenda} onChange={(e) => setAgenda(e.target.value)} maxLength={4000} placeholder={'1. Open flags this week\n2. Support backlog\n3. New features'} /></label>
           <div className="mt-field">
             <span>Invite the admin team <em>{picked.size} selected</em></span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" />

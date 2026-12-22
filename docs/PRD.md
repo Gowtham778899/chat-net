@@ -73,7 +73,7 @@ A separate, hidden **admin site** lets the Chat Net team moderate accounts and c
 | Wellbeing & privacy | Focus mode, mood / vibe status, secret chats (PIN), view-once / timed photos |
 | Support & safety | Report a user, Help & support tickets, guest concerns, automatic safety flags |
 | Admin site | Dashboard, users, groups, chat viewer, message search, flags, reports, support, activity log, admin team, AI safety review, passkey (Face ID / fingerprint) login |
-| Premium (students) | ₹9/month or ₹99/year: Study Buddy, quizzes & flashcards, lecture notes, transcripts, study rooms, homework tracker, streaks, documents, longer voice notes, chat export, themes |
+| Meetings | Zoom-style meetings in the Meet tab: scheduling, waiting room, host controls, screen share, chat, polls, whiteboard, breakout rooms, captions, recording |
 | Look & feel | Calm, minimal messaging design, dark and light mode, one accent colour, bottom tab bar, mobile-first layout |
 
 ---
@@ -188,10 +188,10 @@ All AI features use **Gemini** (`GEMINI_API_KEY`, free) or **Claude** (`ANTHROPI
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FOC-1 | Turn on focus mode for 30 min to 12 h; choose people who can still reach you; set an auto-reply (default: "Studying right now, will reply later 📚"). | P1 |
+| FOC-1 | Turn on focus mode for 30 min to 12 h; choose people who can still reach you; set an auto-reply (default: "Busy right now, will reply later 🙏"). | P1 |
 | FOC-2 | During focus: other people get the auto-reply **once** per focus session, their calls are blocked and logged as missed, groups are muted (grey badges), and a banner shows focus is on. | P1 |
 | FOC-3 | Others see "🎯 In focus mode · may reply late" in the chat header. | P2 |
-| MOOD-1 | Set a mood (presets like Studying, Gaming, Busy, or custom text) and an optional "now playing" song for 1 h, 4 h, 1 day or until changed. It shows under your name in chats and in the chat list. | P2 |
+| MOOD-1 | Set a mood (presets like Gaming, Busy, Chilling, or custom text) and an optional "now playing" song for 1 h, 4 h, 1 day or until changed. It shows under your name in chats and in the chat list. | P2 |
 
 ### 6.11 Group tools: polls, to-do lists, expenses
 
@@ -251,37 +251,37 @@ The admin site is not linked anywhere in the app and is excluded from search eng
 | ADM-9 | **Activity log:** every admin action (logins, failed logins, views, bans, removals, AI scans, replies, team changes) is recorded with admin, time and IP, and can't be edited from the site. | P0 |
 | ADM-10 | Admins can't see view-once photos. | P0 |
 
-### 6.16 Chat Net Premium for students
+### 6.16 Meet (Zoom-style meetings)
 
-**Pricing:** ₹9 per month or ₹99 per year (`PLANS` in `server/src/premium.js`). **Payments:** not connected yet. Students request Premium (optionally with a payment reference such as a UPI transaction ID) and an admin approves it. A payment gateway (Razorpay recommended for UPI) is *Planned*.
+Replaces the old Study tab and Chat Net Premium (removed in December 2026, with their stored data). Everything below is free.
 
-| ID | Requirement | Free | Premium | Priority |
-|---|---|---|---|---|
-| PRM-1 | Premium page: perks, today's usage meters, plan choice, request with optional payment reference and note, request status (waiting / approved / rejected with reply), cancel request. | ✓ | ✓ | P0 |
-| PRM-2 | Admin **Premium** page: waiting requests (approve with plan, reject with reason), Premium users (extend +30 days, remove), gift 7–365 days. Granting again extends from the current end date. All actions audit-logged; live pop-up for new requests; dashboard counts. | — | — | P0 |
-| PRM-3 | Upgrade sheet appears whenever a free user hits a Premium feature or a daily limit (server answers 402 with `upgrade: true`). | ✓ | — | P0 |
-| PRM-4 | ✨ badge shown next to Premium users' names; activation and expiry reach the user's app instantly. | — | ✓ | P1 |
-| STU-1 | **Study Buddy** AI tutor: text or photo questions; modes Explain, Step by step, Just a hint, Quiz me; remembers the last 10 turns; answers in the student's language; failed AI calls aren't counted. | 5/day | 200/day | P0 |
-| STU-2 | **Quizzes & flashcards** from pasted notes, a chat (last 150 messages), a photo, a PDF (≤12 MB) or a lecture note: 5–20 MCQs (4 options, explanation) + 0–25 flashcards; quiz and flip-card modes; best score saved; share into a chat; recipients can practise and save a copy. | 1/day | 30/day | P0 |
-| STU-3 | **Homework & exam tracker**: title, type (homework, assignment, exam, project, other), subject, due date, reminder (1 h / 1 day before / morning of); overdue, upcoming (exam countdown) and done lists; reminders as an in-app pop-up + browser notification. | 10 open | unlimited | P1 |
-| STU-4 | **Focus timer** (25/5 or 50/10 Pomodoro) and **streaks**: every finished focus round logs minutes; a streak day needs 25+ minutes; 7-day chart, best streak. | ✓ | ✓ | P1 |
-| STU-5 | **Study rooms**: started from any chat (the invite appears there); up to 6 people on video (browser-to-browser); server-run shared Pomodoro controlled by the host; focus minutes credited to everyone present; host handover if the host leaves; closes when empty or ended. | join | host | P1 |
-| STU-6 | **Lecture notes**: upload a recording (≤20 MB) → transcript + key points; make a quiz from it; audio not stored. | — | 30/day | P1 |
-| STU-7 | **Voice note transcripts** from the message menu; saved on the message so everyone in the chat can read it free. | read | 30/day | P1 |
-| STU-8 | **Documents**: PDF, Word, PowerPoint, Excel, OpenDocument, text, CSV, ZIP up to 25 MB, stored in 1 MB chunks; download only for people who can see a message with the file; programs refused; forwarding keeps access. | download | send | P1 |
-| STU-9 | Voice notes up to 30 minutes. | 5 min | 30 min | P2 |
-| STU-10 | Export a chat (up to 10,000 messages, with documents and transcripts listed) to a printable page → Save as PDF. | — | ✓ | P2 |
-| STU-11 | Six accent colour themes (Classic, Aurora, Ocean, Forest, Sunset, Midnight). | — | ✓ | P2 |
+| ID | Requirement | Priority |
+|---|---|---|
+| MEET-1 | Meet tab: New meeting (instant), Join (code or pasted link), Schedule (title, date/time, length, passcode, waiting room, optional chat to post the invite card); lists of upcoming and recent meetings with Start/Join, Copy invite, Cancel. | P0 |
+| MEET-2 | Meeting codes `abc-defg-hij`; links `/meet/<code>?pwd=<passcode>` open the meeting directly. 6-digit passcode and waiting room on by default. | P0 |
+| MEET-3 | Pre-join screen with camera preview and mic/camera toggles; passcode field; waiting-room screen until admitted. | P0 |
+| MEET-4 | Video meeting for up to 12 people (browser-to-browser mesh), gallery and speaker view, pin, active-speaker ring, timer. | P0 |
+| MEET-5 | Host / co-host controls: admit, deny, admit all; mute one or all; ask to unmute; stop video or screen share; lower hands; remove (can't rejoin); make co-host (host only); lock; waiting room on/off; allow unmute; who can share; chat permission; end for all (host only). If no host or co-host is present, the longest-present person becomes co-host. | P0 |
+| MEET-6 | Screen share (one at a time), in-meeting chat (everyone or private), raise hand, six reactions. | P0 |
+| MEET-7 | Polls (host creates up to 6 options, votes are counted per person, host ends and shares results). | P1 |
+| MEET-8 | Shared whiteboard per room: colours, sizes, eraser, undo own stroke, clear (host), save as PNG. | P1 |
+| MEET-9 | Breakout rooms: 1–10 rooms, automatic or manual assignment, open/close, host visits rooms, broadcast message, "Ask for help". | P1 |
+| MEET-10 | Live captions turned on by the host; each person's browser (Chrome/Edge) captions their own speech. | P2 |
+| MEET-11 | Local recording by host / co-host (composited gallery + mixed audio, .webm download); everyone sees a REC sign. | P2 |
+| MEET-12 | Background blur with MediaPipe segmentation (downloaded on first use). | P2 |
+| MEET-13 | Meeting card in chats (📎 → Meeting, or "send to a chat"); shows "Meeting ended" afterwards. Invitees get a pop-up 5 minutes before a scheduled meeting. | P1 |
 
-**Known limits:** transcripts need a Gemini key; some recording formats may not be accepted by the AI (the student gets a clear error); documents count against the MongoDB storage quota; study rooms across networks need TURN.
+**Also free now:** documents (25 MB), voice notes (30 min), voice-note transcripts (20 a day per person), export chat to PDF.
+
+**Known limits:** mesh video means everyone uploads to everyone, so large meetings need good upload speed; the live room state is in server memory; captions depend on the browser; recording happens on the recorder's own computer.
 
 ---
 
 ## 7. Design and user experience
 
 - **Familiar layout:** chat list on the left, chat on the right (computers); one screen at a time with a back button (phones).
-- **Calm, minimal look:** solid surfaces, thin borders, little decoration; accent-coloured "my" bubbles and grey (dark) or white (light) "their" bubbles; bottom tab bar (New chat, Status, Calls, Study, Profile). Rules in DESIGN.md.
-- **Palette:** neutral greys with one indigo accent; dark and light mode (switch in the header); Premium themes change the accent.
+- **Calm, minimal look:** solid surfaces, thin borders, little decoration; accent-coloured "my" bubbles and grey (dark) or white (light) "their" bubbles; bottom tab bar (New chat, Status, Calls, Meet, Profile). Rules in DESIGN.md.
+- **Palette:** neutral greys with one indigo accent; dark and light mode (switch in the header).
 - **Motion:** short fades and slides only (turned off when the device asks for less motion).
 - **Readability:** text colours meet WCAG AA contrast in both modes.
 - **Mobile:** safe-area aware, installable web app, large touch targets, long-press menus, works in iPhone Safari and Android Chrome.
@@ -384,8 +384,6 @@ All secrets are environment variables on Render (never in the repo): `MONGO_URI`
 | Day-7 retention of new sign-ups | ≥ 40% |
 | Call success rate (connected / attempted, excluding declines) | ≥ 90% |
 | Share of chats using a smart feature (AI, poll, to-do, expense, schedule) weekly | ≥ 25% |
-| Free → Premium conversion (requests approved / weekly active users) | ≥ 3% |
-| Premium users with a 7-day study streak | ≥ 30% |
 | Median time to first moderator action on a high-risk flag | < 12 hours |
 | Support tickets answered within 24 hours | ≥ 90% |
 | Uptime of `/api/health` | ≥ 99% (needs a paid plan or uptime pinger) |
@@ -396,8 +394,8 @@ Most of these can be read from the admin dashboard (users, messages, online hour
 
 ## 11. Testing and release
 
-- **Automated server tests** (fake database, real HTTP and sockets): admin (71 checks), accounts (29), core features (61), new features (124), Premium & study (89), OTP flow, admin passkey login (13).
-- **Browser tests** (Playwright, Chromium): sign-in, catch-up banner, reply ideas, attach menu, polls, to-dos, expenses, live location, scheduling, secret chats, mood and focus (20 checks); Premium walkthrough with a free and a Premium user and an admin — Study Buddy, quizzes, upgrade sheet, request → approval, themes, tracker, timer, lecture notes, documents, transcripts, a 2-person video study room, export (25 checks); plus screenshots of every screen.
+- **Automated server tests** (fake database, real HTTP and sockets): admin (71 checks), accounts (29), core features (61), new features (124), meetings (socket flow: waiting room, host controls, polls, breakouts, end), OTP flow, admin passkey login (13).
+- **Browser tests** (Playwright, Chromium): sign-in, catch-up banner, reply ideas, attach menu, polls, to-dos, expenses, live location, scheduling, secret chats, mood and focus (20 checks); meetings with two browsers (waiting room, admit, video both ways, chat, polls, screen share, reactions, whiteboard, breakout rooms, host settings, local recording, end for all); plus screenshots of every screen.
 - **Release:** push to `main` → Render builds the client and restarts the server automatically.
 - **Before each release:** run the test suites, build the client, check `git status` so no secrets or stray files are committed.
 
@@ -420,9 +418,9 @@ Most of these can be read from the admin dashboard (users, messages, online hour
 
 ## 13. Roadmap (*Planned*)
 
-1. **Online payments** for Premium (Razorpay: UPI, UPI AutoPay, cards) with automatic renewal and receipts.
+1. **Bigger meetings** with a media server (SFU) so more than 12 people can join.
 2. **Push notifications** when the tab is closed (Web Push).
-3. **Group voice and video calls** (study rooms already cover up to 6 people).
+3. **Group voice and video calls** from a group chat (meetings already cover up to 12 people).
 4. **Cloud file storage** for documents (S3 / R2) so the database stays small.
 4. **Message export / backup** for users.
 5. **End-to-end encryption** for 1-on-1 chats (research).
