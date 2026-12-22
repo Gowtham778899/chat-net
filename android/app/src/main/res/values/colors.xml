@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same lavender as the website (--bg in client/src/styles/tokens.css) -->
+    <color name="background">#EFEDF8</color>
+</resources>

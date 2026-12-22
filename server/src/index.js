@@ -104,10 +104,14 @@ if (fs.existsSync(clientDist)) {
   app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(clientDist, 'sw.js')); });
   // Android app (Play Store / APK made with PWABuilder): proves the app and this site belong together,
   // so it opens full screen without a browser bar. Set TWA_SHA256 (from PWABuilder's signing key) on Render.
-  app.get('/.well-known/assetlinks.json', (req, res) => res.json(process.env.TWA_SHA256 ? [{
+  // The fingerprint below is the Chat Net release key used by GitHub Actions (android/); it is public, not a secret.
+  // TWA_SHA256 on Render can add more fingerprints (e.g. Play Store app signing), comma-separated.
+  const APP_KEYS = ['F3:1C:A1:EA:65:DB:0F:45:C0:9D:81:99:88:A6:4D:C6:CC:A7:21:09:40:89:15:65:2D:4C:F9:B8:5B:8B:98:DD',
+    ...String(process.env.TWA_SHA256 || '').split(',').map((s) => s.trim()).filter(Boolean)];
+  app.get('/.well-known/assetlinks.json', (req, res) => res.json([{
     relation: ['delegate_permission/common.handle_all_urls'],
-    target: { namespace: 'android_app', package_name: process.env.TWA_PACKAGE || 'in.co.chatnet.app', sha256_cert_fingerprints: process.env.TWA_SHA256.split(',').map((s) => s.trim()) },
-  }] : []));
+    target: { namespace: 'android_app', package_name: process.env.TWA_PACKAGE || 'in.co.chatnet.app', sha256_cert_fingerprints: APP_KEYS },
+  }]));
   app.use(express.static(clientDist));
   // The admin panel is its own page (client/admin.html), so it never loads the user app's code or styles
   app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(clientDist, 'admin.html')));

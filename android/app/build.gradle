@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The website the app opens. Change these two lines to point the app somewhere else.
+def host = 'chatnet.co.in'
+def startUrl = "https://${host}/?source=apk"
+
+android {
+    namespace 'in.co.chatnet.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'in.co.chatnet.app'
+        minSdk 21
+        targetSdk 34
+        // GitHub Actions passes the run number, so every new APK installs over the old one
+        versionCode((System.getenv('APP_VERSION_CODE') ?: '1').toInteger())
+        versionName "1.0.${System.getenv('APP_VERSION_CODE') ?: '0'}"
+        manifestPlaceholders = [hostName: host, defaultUrl: startUrl]
+        resValue 'string', 'app_name', 'Chat Net'
+        resValue 'string', 'asset_statements', "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\" } }]"
+    }
+
+    // Release signing key comes from GitHub secrets (never stored in the repo)
+    signingConfigs {
+        release {
+            def ks = System.getenv('KEYSTORE_PATH')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'chatnet'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Google's helper library for Trusted Web Activities (launcher, splash screen, Chrome fallback)
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
