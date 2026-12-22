@@ -28,7 +28,7 @@ export function Stat({ label, value, tone, onClick, hint }) {
   );
 }
 
-export function Bars({ data, field, label, color = '#f0c38e', format = (v) => v }) {
+export function Bars({ data, field, label, color = '#8b97ff', format = (v) => v }) {
   const max = Math.max(1, ...data.map((d) => d[field]));
   return (
     <div className="adm-chart">

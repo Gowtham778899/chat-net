@@ -30,7 +30,7 @@ function createCaptcha() {
     fontSize: 54,
   });
   // Recolour to match the app: light letters and soft lines on the dark glass card
-  const palette = ['#ffffff', '#f0c38e', '#f1aa9b', '#e9e4ff', '#ffd9b0'];
+  const palette = ['#ffffff', '#a5b4fc', '#f1aa9b', '#e9e4ff', '#7dd3fc'];
   let i = 0;
   const svg = c.data
     .replace(/<path fill="[^"]*"/g, () => `<path fill="${palette[i++ % palette.length]}"`)

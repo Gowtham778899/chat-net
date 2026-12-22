@@ -295,10 +295,10 @@ function newUserEmail({ name, username, email, password, site, by }) {
       <tr><td style="font-size:22px;font-weight:700;">Welcome to Chat Net, ${esc(name)}! 👋</td></tr>
       <tr><td style="padding-top:10px;font-size:15px;color:#3f3d52;">The Chat Net team (${esc(by)}) created an account for you. Here are your login details:</td></tr>
       <tr><td style="padding-top:16px;"><table cellpadding="0" cellspacing="0" width="100%">${row('Email', email)}${row('Username', '@' + username)}${row('Password', password)}</table></td></tr>
-      <tr><td style="padding-top:22px;"><a href="${esc(site)}" style="display:inline-block;background:#ff8a5c;color:#1c1b29;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Open Chat Net</a></td></tr>
+      <tr><td style="padding-top:22px;"><a href="${esc(site)}" style="display:inline-block;background:#5462f5;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Open Chat Net</a></td></tr>
       <tr><td style="padding-top:20px;font-size:15px;font-weight:700;">How to start</td></tr>
       <tr><td style="padding-top:6px;font-size:14px;line-height:1.7;color:#3f3d52;">
-        1. Open <a href="${esc(site)}" style="color:#b3441a;">${esc(site.replace(/^https?:\/\//, ''))}</a> and choose <b>Log in</b>.<br>
+        1. Open <a href="${esc(site)}" style="color:#3d47d6;">${esc(site.replace(/^https?:\/\//, ''))}</a> and choose <b>Log in</b>.<br>
         2. Type your email (or username) and the password above.<br>
         3. Go to <b>Profile → Security</b> and set your own password.<br>
         4. Add a profile photo and start chatting. You can also install Chat Net as an app (Profile → Install the app).
@@ -617,8 +617,8 @@ function guestReplyEmail(t, text, adminName) {
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
   <table width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#48426d;border-radius:24px;padding:28px;color:#fff;">
     <tr><td style="font-size:20px;font-weight:700;">💬 Chat Net support</td></tr>
-    <tr><td style="padding-top:14px;color:#d0cbe6;font-size:14px;">Hi ${esc(t.guest.name)}, here's our reply to your concern <b style="color:#f0c38e;">“${esc(t.subject)}”</b> (ref ${ref}):</td></tr>
-    <tr><td style="padding:16px 0;"><div style="background:#f0c38e;color:#312c51;border-radius:16px;padding:16px;font-size:15px;line-height:1.5;white-space:pre-wrap;">${esc(text)}</div></td></tr>
+    <tr><td style="padding-top:14px;color:#d0cbe6;font-size:14px;">Hi ${esc(t.guest.name)}, here's our reply to your concern <b style="color:#a5b4fc;">“${esc(t.subject)}”</b> (ref ${ref}):</td></tr>
+    <tr><td style="padding:16px 0;"><div style="background:#c9cfff;color:#1c1b29;border-radius:16px;padding:16px;font-size:15px;line-height:1.5;white-space:pre-wrap;">${esc(text)}</div></td></tr>
     <tr><td style="font-size:13px;color:#b3aed0;">— ${esc(adminName)}, Chat Net team<br><br>Need more help? Raise another concern from the Chat Net login page and mention ref ${ref}.</td></tr>
   </table></td></tr></table></body></html>`;
   return { subject: `Re: ${t.subject} [Chat Net #${ref}]`, html, text: `Hi ${t.guest.name},\n\n${text}\n\n— ${adminName}, Chat Net team (ref ${ref})` };

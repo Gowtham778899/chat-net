@@ -20,11 +20,11 @@ export async function exportChat(peer, isGroup) {
     }).join('');
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.title)} — Chat Net</title>
 <style>body{font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222;max-width:760px;margin:24px auto;padding:0 16px}
-header{border-bottom:2px solid #f0c38e;padding-bottom:10px;margin-bottom:10px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;color:#666}
+header{border-bottom:2px solid #5462f5;padding-bottom:10px;margin-bottom:10px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;color:#666}
 h2{font-size:12px;color:#7a6aa8;text-align:center;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.05em}
 .m{border:1px solid #eee;border-radius:10px;padding:6px 10px;margin:4px 0;break-inside:avoid}.m.me{background:#fff7ec;border-color:#f6dcb8}
-.m b{margin-right:8px}.t{color:#999;font-size:11px}.sys{text-align:center;color:#888;font-size:12px}.tr{margin-top:4px;color:#555;font-size:12px;border-left:3px solid #f0c38e;padding-left:8px}
-.bar{position:sticky;top:0;background:#fff;padding:8px 0;text-align:right}.bar button{background:#f0c38e;border:0;border-radius:20px;padding:8px 16px;font-weight:600;cursor:pointer}
+.m b{margin-right:8px}.t{color:#999;font-size:11px}.sys{text-align:center;color:#888;font-size:12px}.tr{margin-top:4px;color:#555;font-size:12px;border-left:3px solid #5462f5;padding-left:8px}
+.bar{position:sticky;top:0;background:#fff;padding:8px 0;text-align:right}.bar button{background:#5462f5;color:#fff;border:0;border-radius:20px;padding:8px 16px;font-weight:600;cursor:pointer}
 @media print{.bar{display:none}body{margin:0}}</style></head><body>
 <div class="bar"><button onclick="print()">Save as PDF / Print</button></div>
 <header><h1>${esc(d.title)}</h1><p>Exported from Chat Net on ${new Date(d.exportedAt).toLocaleString('en-IN')} · ${d.messages.length} messages${d.truncated ? ' (latest 10,000)' : ''}</p></header>

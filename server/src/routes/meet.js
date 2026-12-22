@@ -159,7 +159,7 @@ function inviteEmail({ name, by, m, link, site }) {
   const steps = name ? '' : `
       <tr><td style="padding-top:20px;font-size:15px;font-weight:700;color:#1c1b29;">New to Chat Net? Join in 4 steps</td></tr>
       <tr><td style="padding-top:8px;font-size:14px;line-height:1.7;color:#3f3d52;">
-        1. Open <a href="${esc(site)}" style="color:#b3441a;">${esc(site.replace(/^https?:\/\//, ''))}</a> and tap <b>Create account</b>.<br>
+        1. Open <a href="${esc(site)}" style="color:#3d47d6;">${esc(site.replace(/^https?:\/\//, ''))}</a> and tap <b>Create account</b>.<br>
         2. Sign up with this email address (or Google) and enter the code we email you.<br>
         3. Click the <b>Join meeting</b> button above (or open <b>Meet → Join</b> and type the meeting ID).<br>
         4. Enter the passcode, allow your camera and microphone, and wait for the host to let you in.
@@ -172,7 +172,7 @@ function inviteEmail({ name, by, m, link, site }) {
       <tr><td style="padding-top:16px;"><table cellpadding="0" cellspacing="0" width="100%">
         ${row('Meeting', m.title)}${row('When', when)}${row('Meeting ID', m.code)}${m.passcode ? row('Passcode', m.passcode) : ''}
       </table></td></tr>
-      <tr><td style="padding-top:22px;"><a href="${esc(link)}" style="display:inline-block;background:#ff8a5c;color:#1c1b29;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Join meeting</a></td></tr>${steps}
+      <tr><td style="padding-top:22px;"><a href="${esc(link)}" style="display:inline-block;background:#5462f5;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Join meeting</a></td></tr>${steps}
       <tr><td style="padding-top:22px;font-size:12px;color:#6a6880;">If you weren't expecting this, you can ignore this email.</td></tr>
     </table>
   </td></tr></table></body></html>`;

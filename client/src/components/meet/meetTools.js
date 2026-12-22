@@ -104,7 +104,7 @@ export function startRecording({ getTiles, getStreams, title }) {
         const w = v.videoWidth * r, h = v.videoHeight * r;
         g.drawImage(v, x + (tw - w) / 2, y + (th - h) / 2, w, h);
       } else {
-        g.fillStyle = '#ff8a5c'; g.font = `bold ${Math.round(th / 4)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#5462f5'; g.font = `bold ${Math.round(th / 4)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText((t.name || '?').trim()[0]?.toUpperCase() || '?', x + tw / 2, y + th / 2);
       }
       g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x + 10, y + th - 38, Math.min(tw - 20, 16 + t.name.length * 9), 26);

@@ -2,7 +2,7 @@
    TOKENS — every colour, size, shadow and speed the app uses.
    Change a value here and it changes everywhere.
 
-   Look: "Soft Bento" (rounded white cards on lavender, coral accent).
+   Look: "Soft Bento" (rounded white cards on lavender, logo-blue accent).
    Two modes:
      light (default)                 -> :root
      dark  (the sun/moon switch)     -> :root[data-mode="dark"]
@@ -10,7 +10,7 @@
 
 /* ---------------------------------------------------------------------
    Light mode (the default look, "Soft Bento"): a soft lavender page with
-   white rounded cards on it, dark ink for your messages, coral accent.
+   white rounded cards on it, dark ink for your messages, logo-blue accent.
    --------------------------------------------------------------------- */
 :root {
   /* ---- Surfaces: page -> cards -> inner fields -> hover ---- */
@@ -33,12 +33,13 @@
   --ink: #1c1b29;           /* dark blocks: your messages, profile card */
   --on-ink: #ffffff;
 
-  /* ---- Accent: coral (buttons, links, unread, selection) ---- */
-  --accent: #ff8a5c;
-  --accent-hover: #ff7a47;
-  --accent-text: #b3441a;   /* coral-coloured TEXT on white (5.0:1) */
-  --accent-soft: #fff1e8;   /* selected chips, notes, highlighted rows */
-  --on-accent: #1c1b29;     /* ink text on coral buttons (8:1) */
+  /* ---- Accent: the logo's blue-violet (buttons, links, unread, selection) ---- */
+  --accent: #5462f5;
+  --accent-hover: #4351e6;
+  --accent-grad: linear-gradient(100deg, #5462f5, #12a8e8);   /* main buttons, like the logo */
+  --accent-text: #3d47d6;   /* accent-coloured TEXT on white (6.4:1) */
+  --accent-soft: #eceefe;   /* selected chips, notes, highlighted rows */
+  --on-accent: #ffffff;     /* white text on accent buttons (4.7:1) */
 
   /* ---- Status ---- */
   --online: #22c55e;
@@ -98,7 +99,7 @@
 
 /* ---------------------------------------------------------------------
    Dark mode (the sun/moon switch): same names, ink-dark values.
-   Your messages turn coral here so they stand out from the cards.
+   Your messages turn logo-blue here so they stand out from the cards.
    --------------------------------------------------------------------- */
 :root[data-mode="dark"] {
   --bg: #0e0d15;
@@ -118,8 +119,8 @@
   --ink: #2c2a3e;
   --on-ink: #ffffff;
 
-  --accent-text: #ffa680;
-  --accent-soft: rgba(255, 138, 92, .14);
+  --accent-text: #9aa6ff;
+  --accent-soft: rgba(84, 98, 245, .18);
 
   --success-text: #86efac;
   --danger-text: #f87171;
@@ -128,8 +129,8 @@
   --bubble-in: var(--surface-2);
   --bubble-out: var(--accent);
   --bubble-out-text: var(--on-accent);
-  --bubble-out-muted: rgba(28, 27, 41, .7);
-  --tick-read-out: #1e40af;
+  --bubble-out-muted: rgba(255, 255, 255, .75);
+  --tick-read-out: #a5f3fc;
 
   --badge-bg: var(--accent);
   --badge-text: var(--on-accent);

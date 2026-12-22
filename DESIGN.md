@@ -11,13 +11,14 @@ Fresh Green, Soft Bento). Plain React + CSS, no extra libraries.
 - **Cards on a soft page**: on desktop the sidebar and the open chat are
   separate white cards with 24 px corners, floating on a lavender page with
   16 px of space around them (`--gap`). On phones they fill the screen.
-- **Ink and coral**: your messages are dark ink (`--ink`); buttons, links,
-  unread times and selection use coral (`--accent` `#ff8a5c`) with ink text
+- **Ink and logo blue**: your messages are dark ink (`--ink`); buttons, links,
+  unread times and selection use the logo's blue-violet (`--accent` `#5462f5`,
+  main buttons fade to cyan via `--accent-grad`) with white text
   on top. Unread counts are small ink pills.
 - **Rounded-square avatars** (`--r-avatar`) and big soft corners everywhere.
 - **Font**: DM Sans.
 - **Light is the default**. The sun/moon switch turns on dark mode, where
-  the cards go ink-dark and your messages turn coral.
+  the cards go ink-dark and your messages turn logo blue.
 - **Readable**: text colours meet WCAG AA contrast in both modes. Motion is
   120–200 ms and switches off for reduced motion.
 
@@ -73,9 +74,9 @@ that file. Search it for the `className` you see in the component.
 | `--border` / `--border-strong` | `#ebe9f3` / `#d9d6e6` | `#2a2839` / `#3a3850` | Lines |
 | `--text` / `--text-2` / `--muted` | `#1c1b29` / `#3f3d52` / `#6a6880` | `#eeedf7` / `#c9c7da` / `#9a98b0` | Main, secondary and hint text |
 | `--ink` | `#1c1b29` | `#2c2a3e` | Dark blocks |
-| `--accent` / `--on-accent` | `#ff8a5c` / ink | same | Buttons, send, selection |
-| `--accent-text` | `#b3441a` | `#ffa680` | Coral-coloured text and links |
-| `--accent-soft` | `#fff1e8` | coral at 14% | Notes, highlighted chips |
+| `--accent` / `--on-accent` | `#5462f5` / white | same | Buttons, send, selection |
+| `--accent-text` | `#3d47d6` | `#9aa6ff` | Accent-coloured text and links |
+| `--accent-soft` | `#eceefe` | accent at 18% | Notes, highlighted chips |
 | `--bubble-in` | `#ffffff` | `--surface-2` | Received messages |
 | `--bubble-out` | `--ink` (white text) | `--accent` (ink text) | Your messages |
 | `--badge-bg` | `--ink` | `--accent` | Unread-count pills |

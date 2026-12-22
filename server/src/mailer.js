@@ -68,7 +68,7 @@ function otpEmail(code, purpose) {
       <tr><td style="padding-top:18px;font-size:18px;font-weight:600;">${title}</td></tr>
       <tr><td style="padding-top:8px;font-size:14px;color:#d0cbe6;">${line}</td></tr>
       <tr><td align="center" style="padding:26px 0;">
-        <div style="display:inline-block;background:#f0c38e;color:#312c51;font-size:34px;font-weight:700;letter-spacing:10px;padding:14px 24px 14px 34px;border-radius:16px;">${code}</div>
+        <div style="display:inline-block;background:#c9cfff;color:#1c1b29;font-size:34px;font-weight:700;letter-spacing:10px;padding:14px 24px 14px 34px;border-radius:16px;">${code}</div>
       </td></tr>
       <tr><td style="font-size:13px;color:#b3aed0;">The code expires in 10 minutes. If you didn't ask for it, you can ignore this email — nobody can use it without your email.</td></tr>
     </table>
