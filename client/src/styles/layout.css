@@ -18,13 +18,18 @@
   overflow: hidden;
   background: var(--bg);
 }
-/* On very wide screens the app sits in a framed box */
-@media (min-width: 1440px) {
+/* Desktop "bento": the sidebar and the chat are separate rounded cards
+   floating on the lavender page, with --gap of space around and between. */
+@media (min-width: 769px) {
   .app {
-    height: calc(100dvh - 40px);
-    margin-top: 20px;
-    border: 1px solid var(--border);
+    box-sizing: border-box;
+    gap: var(--gap);
+    padding: var(--gap);
+  }
+  .sidebar,
+  .chat-window {
     border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
   }
 }
 
@@ -71,7 +76,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-right: 1px solid var(--border);
   background: var(--surface);
 }
 /* Whatever fills the sidebar (chat list or a panel) takes the free space;
@@ -82,18 +86,18 @@
 
 .sidebar-header {
   flex-shrink: 0;
-  height: 64px;
+  height: 72px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  padding: 0 16px 0 20px;
 }
 
 /* Logo + "Chat Net" */
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-logo { flex-shrink: 0; width: 32px; height: 32px; border-radius: 22%; overflow: hidden; }
 .brand-logo img { display: block; width: 100%; height: 100%; }
-.brand-name { margin: 0; white-space: nowrap; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.brand-name { margin: 0; white-space: nowrap; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 
 .header-actions { display: flex; align-items: center; gap: 10px; }
 .me-btn { padding: 2px; border-radius: 50%; transition: background var(--fast) var(--ease); }
@@ -101,10 +105,10 @@
 
 /* Chat rows inside the sidebar get rounded corners and a small inset */
 .sidebar .row {
-  width: calc(100% - 16px);
-  margin: 1px 8px;
+  width: calc(100% - 20px);
+  margin: 2px 10px;
   padding-left: 10px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
 }
 .sidebar .row .row-body { padding: 10px 10px 10px 0; }
 
@@ -147,7 +151,7 @@
   display: flex;
   justify-content: space-between;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -207,7 +211,7 @@
    Phones: one column, respect the notch / home bar
    --------------------------------------------------------------------- */
 @media (max-width: 768px) {
-  .app { border: none; border-radius: 0; }
+  .app { gap: 0; padding: 0; }   /* no floating cards on phones: full-screen panels */
   .sidebar { width: 100%; max-width: none; min-width: 0; border-right: none; }
   .sidebar.mobile-hidden { display: none; }
   .sidebar-header,

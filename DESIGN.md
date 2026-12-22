@@ -3,23 +3,23 @@
 This file has the design rules and a map of where every piece of the
 interface lives. Read it before changing how the app looks.
 
-## The look: calm, minimal messaging
+## The look: "Soft Bento"
 
-The visual direction comes from the **UI and Design Reference Catalog**.
-Following its rules, we kept the project's own stack (React + plain CSS)
-and built one coherent system. We did not add libraries or copy another
-product's brand.
+Picked from three directions drawn on a design canvas (Midnight Violet,
+Fresh Green, Soft Bento). Plain React + CSS, no extra libraries.
 
-- The **content comes first**. Surfaces are flat and solid, borders are
-  thin, and the only decoration is one accent colour.
-- There is **one accent** (indigo `#5b5bd6`). It marks what you can act on:
-  buttons, your own messages, links, unread counts, the selected tab.
-- **Dark and light mode** use the same names for every colour. Only the
-  values change (`tokens.css`).
-- **Motion is short and quiet**: 120–200 ms fades and slides. It switches off
-  when the device asks for reduced motion.
-- **Readable**: text colours meet WCAG AA contrast in both modes. Keyboard
-  users always get a visible focus ring.
+- **Cards on a soft page**: on desktop the sidebar and the open chat are
+  separate white cards with 24 px corners, floating on a lavender page with
+  16 px of space around them (`--gap`). On phones they fill the screen.
+- **Ink and coral**: your messages are dark ink (`--ink`); buttons, links,
+  unread times and selection use coral (`--accent` `#ff8a5c`) with ink text
+  on top. Unread counts are small ink pills.
+- **Rounded-square avatars** (`--r-avatar`) and big soft corners everywhere.
+- **Font**: DM Sans.
+- **Light is the default**. The sun/moon switch turns on dark mode, where
+  the cards go ink-dark and your messages turn coral.
+- **Readable**: text colours meet WCAG AA contrast in both modes. Motion is
+  120–200 ms and switches off for reduced motion.
 
 ## Where things live
 
@@ -65,31 +65,32 @@ that file. Search it for the `className` you see in the component.
 
 ## Tokens (in `tokens.css`)
 
-| Token | Dark | Light | Used for |
+| Token | Light (default) | Dark | Used for |
 | --- | --- | --- | --- |
-| `--bg` | `#0e0f11` | `#f6f6f7` | Page and chat background |
-| `--surface` | `#16171a` | `#ffffff` | Sidebar, headers, composer, dialogs, menus |
-| `--surface-2` | `#1d1e22` | `#f1f1f3` | Cards, inputs, received bubbles (dark) |
-| `--surface-3` | `#26272c` | `#e7e7ea` | Hover and pressed |
-| `--border` / `--border-strong` | `#2a2b30` / `#3a3b41` | `#e4e4e7` / `#d4d4d8` | Lines and outlines |
-| `--text` / `--text-2` | `#ececef` / `#c4c5cb` | `#18181b` / `#3f3f46` | Main and secondary text |
-| `--muted` | `#8b8d96` (5.4:1) | `#63636e` (5.9:1) | Labels, times, hints |
-| `--accent` | `#5b5bd6` (white text 5.4:1) | same | Buttons, sent bubbles, selection |
-| `--accent-text` | `#a5a6f6` | `#4747c2` | Accent-coloured text and links |
-| `--accent-soft` | indigo at 16% | indigo at 10% | Selected chips, highlighted rows |
-| `--danger` / `--success` / `--warning` | red / green / amber | same, with darker text colours | Status |
-| `--bubble-in` | `--surface-2` | `#ffffff` | Received messages |
-| `--bubble-out` | `--accent` | same | Your messages |
-| `--r-sm … --r-pill` | 8, 12, 16, 20, 999 px | same | Corner radius |
-| `--shadow-sm/md/lg` | soft black | soft grey | Bubbles, menus, dialogs |
+| `--bg` | `#efedf8` lavender | `#0e0d15` | The page behind the cards |
+| `--surface` | `#ffffff` | `#181724` | The cards: sidebar, chat header, composer, panels, dialogs |
+| `--surface-2` / `--surface-3` | `#f4f3fa` / `#ebe9f5` | `#222131` / `#2c2a3e` | Inputs, chips, hovered and selected rows |
+| `--chat-bg` | `#faf9fe` | `#13121c` | Behind the messages |
+| `--border` / `--border-strong` | `#ebe9f3` / `#d9d6e6` | `#2a2839` / `#3a3850` | Lines |
+| `--text` / `--text-2` / `--muted` | `#1c1b29` / `#3f3d52` / `#6a6880` | `#eeedf7` / `#c9c7da` / `#9a98b0` | Main, secondary and hint text |
+| `--ink` | `#1c1b29` | `#2c2a3e` | Dark blocks |
+| `--accent` / `--on-accent` | `#ff8a5c` / ink | same | Buttons, send, selection |
+| `--accent-text` | `#b3441a` | `#ffa680` | Coral-coloured text and links |
+| `--accent-soft` | `#fff1e8` | coral at 14% | Notes, highlighted chips |
+| `--bubble-in` | `#ffffff` | `--surface-2` | Received messages |
+| `--bubble-out` | `--ink` (white text) | `--accent` (ink text) | Your messages |
+| `--badge-bg` | `--ink` | `--accent` | Unread-count pills |
+| `--tick-read-out` | `#93c5fd` | `#1e40af` | Blue read ticks inside your bubbles |
+| `--r-sm … --r-xl`, `--r-avatar` | 10, 14, 20, 24 px, 32% | same | Corners |
+| `--gap` | 16 px | same | Space around the desktop cards |
 | `--fs-xs … --fs-xl` | 11.5, 13, 14.5, 16, 20 px | same | Font sizes |
-| `--fast` / `--normal` | 120 / 200 ms | same | Transition speed |
 
-**Premium themes** (`<html data-theme="ocean">` etc.) only change
-`--accent`, `--accent-hover`, `--accent-text` and `--accent-soft`. Their ids
+**Premium themes** (`<html data-theme="ocean">` etc.) change the accent
+colours and set `--on-accent` to white (their accents are dark). Their ids
 match `THEMES` in `components/Premium.jsx`.
 
-**Light / dark**: `components/ThemeToggle.jsx` sets `<html data-mode="light">`.
+**Light / dark**: light is the default; `components/ThemeToggle.jsx` sets
+`<html data-mode="dark">` when the user picks dark.
 `main.jsx` applies the saved choice before the first paint, so the page never
 flashes the wrong colours.
 

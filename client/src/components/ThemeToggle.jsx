@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 const KEY = 'chatnet_mode';
 
 export function readMode() {
-  try { return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  // Light is the default look; dark only when the user picked it
+  try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
 }
 
 // Sets <html data-mode="..."> and the browser bar colour. Called once before the app renders, so there is no flash.
@@ -12,7 +13,7 @@ export function applyMode(mode) {
   const root = document.documentElement;
   root.dataset.mode = mode;
   root.style.colorScheme = mode;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', mode === 'light' ? '#ffffff' : '#16171a'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', mode === 'light' ? '#efedf8' : '#0e0d15'));
 }
 
 export default function ThemeToggle({ className = '' }) {

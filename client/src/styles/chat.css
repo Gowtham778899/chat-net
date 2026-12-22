@@ -26,7 +26,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--chat-bg);
 }
 
 /* Nothing open yet: centred welcome message */
@@ -44,11 +44,11 @@
   position: relative;
   z-index: 3;
   flex-shrink: 0;
-  height: 64px;
+  height: 76px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 10px 0 16px;
+  padding: 0 14px 0 20px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -83,7 +83,7 @@
   font-size: var(--fs-sm);
 }
 .chat-title small.typing,
-.chat-title small.is-online { color: var(--accent-text); }
+.chat-title small.is-online { color: var(--success-text); }
 
 /* ⋮ menu: the invisible full-screen layer closes it when you click outside */
 .chat-menu-wrap { position: relative; }
@@ -111,7 +111,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 16px 6% 14px;
+  padding: 20px 5% 14px;
 }
 
 /* "🔒 Messages are encrypted in transit" note at the top of every chat */
@@ -177,7 +177,7 @@
 .bubble {
   position: relative;
   max-width: min(65%, 560px);
-  padding: 7px 12px 8px;
+  padding: 9px 14px 8px;
   border-radius: var(--r-lg);
   background: var(--bubble-in);
   color: var(--bubble-in-text);
@@ -187,9 +187,9 @@
   overflow-wrap: anywhere;
   animation: slideUp var(--normal) var(--ease);
 }
-.msg-row:not(.mine) .bubble { border-bottom-left-radius: 4px; }
+.msg-row:not(.mine) .bubble { border-bottom-left-radius: 6px; }
 .msg-row.mine .bubble {
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 6px;
   background: var(--bubble-out);
   color: var(--bubble-out-text);
 }
@@ -208,7 +208,7 @@
 .bubble .meta { float: right; margin: 8px 0 -5px 10px; }
 .msg-row.mine .bubble .meta,
 .msg-row.mine .ticks:not(.read) { color: var(--bubble-out-muted); }
-.msg-row.mine .ticks.read { color: #bfdbfe; }
+.msg-row.mine .ticks.read { color: var(--tick-read-out); }   /* read ticks inside your bubble (tokens.css) */
 
 /* Name above a message in group chats (colour set inline per person) */
 .sender-name { display: block; margin-bottom: 2px; font-size: 12.5px; font-weight: 600; line-height: 16px; }
@@ -567,15 +567,15 @@
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 12px 16px 14px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
 .composer-input {
   flex: 1;
   min-width: 0;
-  padding: 11px 16px;
+  padding: 13px 18px;
   border-radius: var(--r-pill);
   border: 1px solid transparent;
   background: var(--surface-2);
@@ -592,8 +592,8 @@
 /* Round send / microphone button */
 .send-btn {
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   display: grid;
   place-items: center;
   border-radius: 50%;
