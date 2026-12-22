@@ -72,7 +72,8 @@ function NewChatPanel({ onClose, onPick, online, onNewGroup }) {
 
 export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId, onJoinMeet }) {
   const [filter, setFilter] = useState('');
-  const [view, setView] = useState('chats'); // chats | new | calls | profile
+  // chats | new | status | calls | meet | profile … (the app icon's "New meeting" shortcut opens with ?open=meet)
+  const [view, setView] = useState(() => (new URLSearchParams(location.search).get('open') === 'meet' ? 'meet' : 'chats'));
   const showNew = view === 'new';
   const setShowNew = (on) => setView(on ? 'new' : 'chats');
   const back = () => setView('chats');

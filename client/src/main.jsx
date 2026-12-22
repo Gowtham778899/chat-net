@@ -9,3 +9,10 @@ import { applyMode, readMode } from './components/ThemeToggle.jsx';
 applyMode(readMode());
 
 createRoot(document.getElementById('root')).render(<App />);
+
+// Installable app: register the service worker (public/sw.js) on the live site only
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+// Chrome / Edge / Android offer "Install app": keep the offer so Profile → Install the app can show it
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('chatnet:installable')); });

@@ -6,6 +6,7 @@ import Camera from './Camera';
 import { BlockedPanel, PrivacyPanel, SecurityPanel } from './AccountPanels';
 import { FocusPanel, MoodPanel, SecretChatsPanel } from './VibePanels';
 import { moodLine, whenText } from '../utils';
+import InstallApp from './InstallApp';
 import Avatar from './Avatar';
 import { api } from '../api';
 import { BackIcon, CheckIcon, EditIcon, LogoutIcon } from './Icons';
@@ -145,6 +146,7 @@ export default function ProfilePanel({ me, conversations = [], initialSub, onClo
           <Row icon="🛡️" title="Security" hint="Password and logged-in devices" onClick={() => setSub('security')} />
           <Row icon="⭐" title="Starred messages" hint="Messages you saved" onClick={onStarred} />
           <Row icon="🛟" title="Help & support" hint="Raise a concern with the Chat Net team" onClick={onSupport} />
+          <InstallApp Row={Row} />
         </div>
         <button className="profile-logout" onClick={onLogout}><LogoutIcon /> Log out</button>
       </div>

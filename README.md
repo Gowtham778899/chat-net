@@ -309,3 +309,11 @@ Notes:
 - Code: `server/src/meet.js` (live rooms), `server/src/routes/meet.js` (create / list), `client/src/components/MeetPanel.jsx` and `client/src/components/meet/`.
 
 Also free for everyone: **documents** up to 25 MB, **voice notes** up to 30 minutes, **voice-note transcripts** (20 a day per person, needs `GEMINI_API_KEY`) and **Export chat to PDF**.
+
+## Mobile app
+
+Chat Net is an installable web app (PWA): `client/public/manifest.webmanifest`, icons, and a service worker `client/public/sw.js` (never caches `/api`, sockets or `/admin`).
+
+- **Android / Chrome / Edge:** Profile → **Install the app** (or browser menu → Install app).
+- **iPhone / iPad:** Safari → Share → **Add to Home Screen** (Profile → Install the app shows the steps).
+- **APK / Play Store:** go to [pwabuilder.com](https://www.pwabuilder.com), enter `https://chatnet.co.in`, choose **Package for stores → Android**, package ID `in.co.chatnet.app`. Download the zip (it has the `.apk` to install, the `.aab` for Play Store, and the signing key: keep it safe). Then copy the SHA-256 fingerprint from its `assetlinks.json` into Render → Environment as `TWA_SHA256` (and `TWA_PACKAGE` if you used another package ID). The server serves `/.well-known/assetlinks.json` from those, so the app opens full screen without a browser bar.

@@ -1,12 +1,22 @@
 {
+  "id": "/",
   "name": "Chat Net",
   "short_name": "Chat Net",
-  "start_url": "/",
+  "description": "Chat, calls and Zoom-style meetings in one app.",
+  "start_url": "/?source=app",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#efedf8",
+  "theme_color": "#efedf8",
+  "categories": ["social", "communication", "productivity"],
   "icons": [
-    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New meeting", "url": "/?open=meet", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

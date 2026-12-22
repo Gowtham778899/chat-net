@@ -100,6 +100,14 @@ app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxA
 // In production, the same server also serves the built React app
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
+  // The service worker must always be fresh, or app updates get stuck
+  app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(clientDist, 'sw.js')); });
+  // Android app (Play Store / APK made with PWABuilder): proves the app and this site belong together,
+  // so it opens full screen without a browser bar. Set TWA_SHA256 (from PWABuilder's signing key) on Render.
+  app.get('/.well-known/assetlinks.json', (req, res) => res.json(process.env.TWA_SHA256 ? [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: process.env.TWA_PACKAGE || 'in.co.chatnet.app', sha256_cert_fingerprints: process.env.TWA_SHA256.split(',').map((s) => s.trim()) },
+  }] : []));
   app.use(express.static(clientDist));
   // The admin panel is its own page (client/admin.html), so it never loads the user app's code or styles
   app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(clientDist, 'admin.html')));
