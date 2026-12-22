@@ -138,6 +138,9 @@
 }
 .captcha-img img { height: 52px; width: auto; max-width: 100%; pointer-events: none; }
 .captcha-img.loading img { opacity: .35; }
+/* The server draws light letters for dark cards. In light mode flip them to dark,
+   keeping their hues, so the code is easy to read on the pale box. */
+:root:not([data-mode="dark"]) .captcha-img img { filter: invert(1) hue-rotate(180deg) saturate(1.4) contrast(1.15); }
 .captcha-refresh {
   flex-shrink: 0;
   width: 44px;
