@@ -50,7 +50,7 @@
 .auth-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
 .auth-brand h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .auth-brand p { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); }
-.brand-mark { display: block; flex-shrink: 0; border-radius: 22%; }
+.brand-mark { display: block; flex-shrink: 0; }
 
 /* "Log in | Create account" switch */
 .auth-tabs {

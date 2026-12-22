@@ -169,10 +169,10 @@ export default function AuthPage({ onAuth }) {
       <ThemeToggle className="auth-mode" />
       <div className="auth-card">
         <div className="auth-brand">
-          <img className="brand-mark" src="/logo.svg" alt="" width="48" height="48" />
+          <img className="brand-mark" src="/logo.png" alt="" width="48" height="48" />
           <div>
-            <h1>Chat Net</h1>
-            <p>Simple, private messaging and calls</p>
+            <h1>Chat <span className="brand-net">Net</span></h1>
+            <p>The chatting and meeting hub</p>
           </div>
         </div>
 

@@ -6,8 +6,8 @@
 //   - Pages: try the network first; if offline, use the last saved copy.
 //   - Built files in /assets/ (their names change on every release): cache first.
 // Bump VERSION to throw away old caches.
-const VERSION = 'chatnet-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.svg'];
+const VERSION = 'chatnet-v2';
+const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png', '/favicon-64.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

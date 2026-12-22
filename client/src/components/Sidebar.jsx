@@ -139,9 +139,9 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           <header className="sidebar-header">
             <div className="brand">
               <span className="brand-logo" aria-hidden="true">
-                <img src="/logo.svg" alt="" />
+                <img src="/logo.png" alt="" />
               </span>
-              <h1 className="brand-name">Chat Net</h1>
+              <h1 className="brand-name">Chat <span className="brand-net">Net</span></h1>
             </div>
             <div className="header-actions">
               <ThemeToggle />

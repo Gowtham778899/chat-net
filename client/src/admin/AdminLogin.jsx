@@ -70,8 +70,8 @@ export default function AdminLogin({ onDone }) {
     <div className="adm-login">
       <div className="adm-login-card">
         <div className="adm-login-brand">
-          <img src="/logo.svg" alt="" width="44" height="44" />
-          <div><h1>Chat Net Admin</h1><p>Authorised staff only. Every action is logged.</p></div>
+          <img src="/logo.png" alt="" width="44" height="44" />
+          <div><h1>Chat <span className="brand-net">Net</span> Admin</h1><p>Authorised staff only. Every action is logged.</p></div>
         </div>
         <div className="adm-steps"><span className={step === 'password' ? 'on' : 'done'}>1 Password</span><i /><span className={step === 'email' ? 'on' : ''}>2 Email code</span></div>
 

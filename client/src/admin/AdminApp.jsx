@@ -134,7 +134,7 @@ export default function AdminApp() {
     return () => clearInterval(t);
   }, [admin, route.path, refreshKey]);
 
-  if (checking) return <div className="splash"><img src="/logo.svg" alt="" width="64" height="64" /><span>Chat Net Admin</span></div>;
+  if (checking) return <div className="splash"><img src="/logo.png" alt="" width="64" height="64" /><span>Chat Net Admin</span></div>;
   if (!admin) return <AdminLogin onDone={(d) => { setAdminToken(d.token); setAdmin(d.admin); lastAct.current = Date.now(); go(d.admin.mustChangePassword ? '/account' : '/dashboard'); }} />;
 
   const p = route.path.split('/').filter(Boolean);
@@ -166,7 +166,7 @@ export default function AdminApp() {
   return (
     <div className="adm">
       <aside className="adm-side">
-        <div className="adm-brand"><img src="/logo.svg" alt="" width="34" height="34" /><div><strong>Chat Net</strong><small>Admin</small></div></div>
+        <div className="adm-brand"><img src="/logo.png" alt="" width="34" height="34" /><div><strong>Chat <span className="brand-net">Net</span></strong><small>Admin</small></div></div>
         <nav>
           {NAV.filter((n) => !n[4] || RANK[admin.role] >= RANK[n[4]]).map(([to, icon, label, countKey]) => (
             <a key={to} href={`#${to}`} className={route.path.startsWith(to) || (to === '/users' && route.path.startsWith('/chat')) || (to === '/groups' && route.path.startsWith('/group/')) ? 'on' : ''}>

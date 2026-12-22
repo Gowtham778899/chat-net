@@ -26,7 +26,7 @@ export default function App() {
     setUser(null);
   }, []);
 
-  if (loading) return <div className="splash"><img src="/logo.svg" alt="" width="72" height="72" /><span>Chat Net</span></div>;
+  if (loading) return <div className="splash"><img src="/logo.png" alt="" width="72" height="72" /><span>Chat Net</span></div>;
   if (!user) return (<>
     <AuthPage onAuth={setUser} />
     <CookieConsent />

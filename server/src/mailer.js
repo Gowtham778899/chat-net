@@ -33,7 +33,12 @@ if (!BREVO_API_KEY && SMTP_USER && SMTP_PASS) {
 
 const emailReady = () => !!((BREVO_API_KEY && MAIL_FROM) || transport);
 
+// Every HTML email gets the Chat Net logo at the top (served from client/public/logo-mail.png).
+const SITE = (process.env.CLIENT_URL || 'https://chatnet.co.in').split(',')[0].replace(/\/$/, '');
+const withLogo = (html) => html && html.replace(/(<body[^>]*>)/i, `$1<div style="text-align:center;padding:24px 0 0;"><img src="${SITE}/logo-mail.png" width="72" alt="Chat Net" style="display:inline-block;border:0;"></div>`);
+
 async function sendMail({ to, subject, html, text }) {
+  html = withLogo(html);
   if (BREVO_API_KEY && MAIL_FROM) {
     const r = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',

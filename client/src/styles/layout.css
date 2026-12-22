@@ -95,7 +95,9 @@
 
 /* Logo + "Chat Net" */
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-logo { flex-shrink: 0; width: 32px; height: 32px; border-radius: 22%; overflow: hidden; }
+.brand-logo { flex-shrink: 0; width: 36px; height: 36px; }
+/* "Net" in the logo's cyan-to-blue, like the wordmark */
+.brand-net { background: linear-gradient(90deg, #12b8f0, #4a6cf7); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand-logo img { display: block; width: 100%; height: 100%; }
 .brand-name { margin: 0; white-space: nowrap; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 

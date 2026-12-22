@@ -265,7 +265,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
     return (
       <section className="chat-window empty">
         <div className="welcome">
-          <img className="brand-mark" src="/logo.svg" alt="" width="72" height="72" />
+          <img className="brand-mark" src="/logo.png" alt="" width="72" height="72" />
           <h2>Chat Net for Web</h2>
           <p>Send messages, photos, and make voice & video calls.<br />Pick a chat on the left or start a new one.</p>
           <small>🔒 Your calls go directly between browsers.</small>
