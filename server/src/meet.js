@@ -128,13 +128,11 @@ function leave(room, sid, { silent } = {}) {
   if (room.sharer === sid) room.sharer = null;
   if (!silent) io.to(roomName(room.code)).emit('meet:left', { sid });
   if (!room.peers.size) {
-    // Empty room: tell anyone still waiting, then forget it
-    for (const w of room.waiting.keys()) io.to(w).emit('meet:ended', { reason: 'empty' });
+    // Empty room: people in the waiting room keep waiting for the host to come back.
+    if (room.waiting.size) return;
+    // The meeting itself stays open: people can rejoin with the same link
+    // (e.g. after a page refresh or from an email invite) until the host ends it.
     rooms.delete(room.code);
-    // Instant meetings end when everyone has left; scheduled ones can be joined again
-    Meet.findOne({ code: room.code }).then(async (m) => {
-      if (m && !m.startsAt && !m.endedAt) { m.endedAt = new Date(); await m.save(); await markCards(m); }
-    }).catch(() => {});
     return;
   }
   pushState(room);
@@ -190,7 +188,7 @@ function attach(socket, userId) {
       code = String(code || '').toLowerCase().trim();
       const m = await Meet.findOne({ code });
       if (!m || m.cancelled) return cb({ error: 'This meeting was cancelled or doesn’t exist.' });
-      if (m.endedAt && !m.startsAt) return cb({ error: 'This meeting has ended.' });
+      if (m.endedAt) return cb({ error: 'This meeting has ended.' });
       const room = rooms.get(code) || newRoom(m);
       const isHostish = String(m.host) === me || room.cohostIds.has(me);
       if (room.removed.has(me)) return cb({ error: 'The host removed you from this meeting.' });

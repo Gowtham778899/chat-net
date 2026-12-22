@@ -13,6 +13,7 @@ const Message = require('../models/Message');
 const User = require('../models/User');
 const { resolveTarget, forUser, groupRoom } = require('../chat');
 const live = require('../meet');
+const { emailReady, sendMail } = require('../mailer');
 
 const router = express.Router();
 const safe = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => {
@@ -136,6 +137,80 @@ router.post('/:code/invite', safe(async (req, res) => {
   const add = target.group ? target.groupDoc.members.filter((u) => String(u) !== String(req.userId)) : [target.to];
   await Meet.updateOne({ _id: m._id }, { $push: { cards: message._id }, $addToSet: { invitees: { $each: add } } });
   res.status(201).json({ message: forUser(message, req.userId) });
+}));
+
+// ---------- Invite by email (host or co-host) ----------
+// Each address gets the meeting code, passcode and link.
+//  - Has a Chat Net account -> greeted by name, and added to the invitees
+//    (so they get the 5-minute reminder and don't need to type the passcode).
+//  - No account -> a friendly hello plus the steps to sign up and join.
+// The answer only says which emails were sent, never who has an account,
+// so nobody can use this to find out who uses Chat Net.
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
+const PER_DAY = 100;               // emails one person can send a day
+const sentToday = new Map();       // "userId:YYYY-MM-DD" -> count (resets on restart)
+const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function inviteEmail({ name, by, m, link, site }) {
+  const when = m.startsAt
+    ? new Date(m.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) + ' (India time)'
+    : 'Now (the meeting has started)';
+  const row = (label, value) => `<tr><td style="padding:6px 0;color:#6a6880;font-size:13px;width:130px;">${label}</td><td style="padding:6px 0;font-size:15px;font-weight:600;color:#1c1b29;">${esc(value)}</td></tr>`;
+  const steps = name ? '' : `
+      <tr><td style="padding-top:20px;font-size:15px;font-weight:700;color:#1c1b29;">New to Chat Net? Join in 4 steps</td></tr>
+      <tr><td style="padding-top:8px;font-size:14px;line-height:1.7;color:#3f3d52;">
+        1. Open <a href="${esc(site)}" style="color:#b3441a;">${esc(site.replace(/^https?:\/\//, ''))}</a> and tap <b>Create account</b>.<br>
+        2. Sign up with this email address (or Google) and enter the code we email you.<br>
+        3. Click the <b>Join meeting</b> button above (or open <b>Meet → Join</b> and type the meeting ID).<br>
+        4. Enter the passcode, allow your camera and microphone, and wait for the host to let you in.
+      </td></tr>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#efedf8;font-family:Segoe UI,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px;"><tr><td align="center">
+    <table width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:24px;padding:30px;color:#1c1b29;">
+      <tr><td style="font-size:22px;font-weight:700;">${name ? `Hi ${esc(name)}, you're invited!` : 'Hello! You’re invited to a meeting 👋'}</td></tr>
+      <tr><td style="padding-top:10px;font-size:15px;color:#3f3d52;"><b>${esc(by)}</b> invited you to a Chat Net video meeting.</td></tr>
+      <tr><td style="padding-top:16px;"><table cellpadding="0" cellspacing="0" width="100%">
+        ${row('Meeting', m.title)}${row('When', when)}${row('Meeting ID', m.code)}${m.passcode ? row('Passcode', m.passcode) : ''}
+      </table></td></tr>
+      <tr><td style="padding-top:22px;"><a href="${esc(link)}" style="display:inline-block;background:#ff8a5c;color:#1c1b29;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Join meeting</a></td></tr>${steps}
+      <tr><td style="padding-top:22px;font-size:12px;color:#6a6880;">If you weren't expecting this, you can ignore this email.</td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  const text = `${name ? `Hi ${name}, you're invited!` : 'Hello! You’re invited to a meeting.'}\n\n${by} invited you to a Chat Net video meeting.\n\nMeeting: ${m.title}\nWhen: ${when}\nMeeting ID: ${m.code}${m.passcode ? `\nPasscode: ${m.passcode}` : ''}\nJoin: ${link}${name ? '' : `\n\nNew to Chat Net?\n1. Open ${site} and tap Create account.\n2. Sign up with this email (or Google) and enter the code we email you.\n3. Open the join link above (or Meet -> Join and type the meeting ID).\n4. Enter the passcode, allow camera and microphone, and wait for the host to let you in.`}`;
+  return { subject: `${by} invited you to “${m.title}” on Chat Net`, html, text };
+}
+
+router.post('/:code/email', safe(async (req, res) => {
+  const m = await findByCode(req.params.code);
+  if (!m || m.cancelled || m.endedAt) return res.status(404).json({ error: 'Meeting not found.' });
+  if (!isHost(m, req.userId)) return res.status(403).json({ error: 'Only the host or a co-host can send invites.' });
+  if (!emailReady()) return res.status(503).json({ error: 'Email isn’t set up on the server yet.' });
+  const list = [...new Set(String(req.body.emails || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const bad = list.filter((e) => !EMAIL_RE.test(e));
+  if (!list.length) return res.status(400).json({ error: 'Type at least one email address.' });
+  if (bad.length) return res.status(400).json({ error: `These don’t look like email addresses: ${bad.slice(0, 3).join(', ')}` });
+  if (list.length > 20) return res.status(400).json({ error: 'You can invite up to 20 emails at a time.' });
+  const day = `${req.userId}:${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)}`;
+  if ((sentToday.get(day) || 0) + list.length > PER_DAY) return res.status(429).json({ error: `You can send up to ${PER_DAY} invite emails a day.` });
+
+  const me = await User.findById(req.userId).select('name').lean();
+  const site = `${req.protocol}://${req.get('host')}`;
+  const link = `${site}/meet/${m.code}${m.passcode ? `?pwd=${m.passcode}` : ''}`;
+  const users = await User.find({ email: { $in: list } }).select('name email').lean();
+  const byEmail = new Map(users.map((u) => [u.email, u]));
+  const sent = []; const failed = [];
+  for (const email of list) {
+    const u = byEmail.get(email);
+    try {
+      await sendMail({ to: email, ...inviteEmail({ name: u?.name, by: me?.name || 'Someone', m, link, site }) });
+      sent.push(email);
+    } catch (err) { console.error('meet invite email failed:', email, err.message); failed.push(email); }
+  }
+  sentToday.set(day, (sentToday.get(day) || 0) + sent.length);
+  // Registered people become invitees (reminder + no passcode needed)
+  const ids = users.filter((u) => sent.includes(u.email) && String(u._id) !== String(req.userId)).map((u) => u._id);
+  if (ids.length) await Meet.updateOne({ _id: m._id }, { $addToSet: { invitees: { $each: ids } } });
+  res.json({ sent, failed });
 }));
 
 // ---------- Host edits ----------

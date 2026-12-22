@@ -270,6 +270,7 @@ Replaces the old Study tab and Chat Net Premium (removed in December 2026, with 
 | MEET-11 | Local recording by host / co-host (composited gallery + mixed audio, .webm download); everyone sees a REC sign. | P2 |
 | MEET-12 | Background blur with MediaPipe segmentation (downloaded on first use). | P2 |
 | MEET-13 | Meeting card in chats (📎 → Meeting, or "send to a chat"); shows "Meeting ended" afterwards. Invitees get a pop-up 5 minutes before a scheduled meeting. | P1 |
+| MEET-14 | Invite by email (host / co-host, up to 20 at a time, 100 a day): meeting ID, passcode, time and join link. Registered emails are greeted by name and added as invitees (reminder, no passcode needed); unregistered emails get a greeting and step-by-step sign-up and join instructions. The inviter is never told which emails have accounts. | P1 |
 
 **Also free now:** documents (25 MB), voice notes (30 min), voice-note transcripts (20 a day per person), export chat to PDF.
 

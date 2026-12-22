@@ -4,6 +4,7 @@
 // Styles: styles/meet.css (.mt-side…)
 import { useEffect, useRef, useState } from 'react';
 import Avatar from '../Avatar';
+import { api } from '../../api';
 
 // Small helper: run a host action and show the error, if any
 const hostDo = (socket, toast) => (action, target, value) =>
@@ -241,5 +242,34 @@ export function SettingsPanel({ socket, state, me, toast, captionsOk }) {
         <button className="mt-end-all" onClick={() => confirm('End the meeting for everyone?') && host('end')}>End meeting for all</button>
       )}
     </div>
+  );
+}
+
+// ---------------- Invite by email (host / co-host) ----------------
+// Used in the meeting's Invite dialog and in the Meet tab. The server greets
+// people with an account by name, and sends sign-up steps to everyone else.
+export function EmailInviteForm({ code, onSent }) {
+  const [emails, setEmails] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null); // { ok, text }
+  const send = async (e) => {
+    e.preventDefault();
+    setBusy(true); setNote(null);
+    try {
+      const d = await api(`/meet/${code}/email`, { method: 'POST', body: { emails } });
+      const ok = d.sent.length;
+      setNote({ ok: !d.failed.length, text: `${ok ? `Invite sent to ${ok} email${ok === 1 ? '' : 's'}.` : ''}${d.failed.length ? ` Couldn’t send to ${d.failed.join(', ')}.` : ''}`.trim() });
+      if (ok) { setEmails(d.failed.join(', ')); onSent?.(ok); }
+    } catch (err) { setNote({ ok: false, text: err.message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="mt-email" onSubmit={send}>
+      <label htmlFor={`mt-email-${code}`}>Invite by email</label>
+      <textarea id={`mt-email-${code}`} rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="friend@gmail.com, teammate@college.edu" />
+      <small>They get the meeting ID, passcode and a join link. People without a Chat Net account also get the steps to sign up.</small>
+      {note && <p className={note.ok ? 'mt-ok' : 'mt-error'} role="status">{note.text}</p>}
+      <button className="btn-primary small" disabled={busy || !emails.trim()}>{busy ? 'Sending…' : 'Send invites'}</button>
+    </form>
   );
 }

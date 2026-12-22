@@ -287,6 +287,7 @@ The **Meet** tab in the dock starts, joins and schedules video meetings. You can
 | What | How it works |
 |---|---|
 | 📹 Instant and scheduled meetings | Meet → New meeting / Schedule. Each meeting has a code like `abc-defg-hij` and a link `chatnet.co.in/meet/abc-defg-hij?pwd=123456`. Invitees get a pop-up 5 minutes before. |
+| 📧 Email invites | Host or co-host types email addresses (Invite in the meeting, Email invite in the Meet tab, or when scheduling). Everyone gets the meeting ID, passcode and a join link. People with a Chat Net account are greeted by name (and skip the passcode); others get a hello plus the steps to sign up and join. Up to 20 at a time, 100 a day. Needs Brevo email set up. |
 | 🔑 Passcode and 🚪 waiting room | On by default. The host or a co-host admits people one by one or all at once. |
 | 🎛️ Host controls | Mute one or all, ask to unmute, stop someone's video or screen share, remove (they can't rejoin), make co-host, lock the meeting, choose who can share and chat, end for all. |
 | 🖥️ Screen share | One person at a time (computers only). |
@@ -303,6 +304,7 @@ The **Meet** tab in the dock starts, joins and schedules video meetings. You can
 Notes:
 - Up to **12 people** per meeting. Video goes browser-to-browser (everyone connects to everyone), so big groups use a lot of upload; 6–8 people with cameras on works best.
 - Across different networks meetings need the TURN server from section 7, like calls.
+- A meeting stays open (people can rejoin with the same link) until the host ends or cancels it.
 - The live room (chat, polls, whiteboard, breakout rooms) lives in the server's memory and is gone when the meeting ends or the server restarts. The meeting itself (code, time, passcode) is saved.
 - Code: `server/src/meet.js` (live rooms), `server/src/routes/meet.js` (create / list), `client/src/components/MeetPanel.jsx` and `client/src/components/meet/`.
 

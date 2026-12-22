@@ -19,7 +19,7 @@ import { chime } from '../../utils';
 import Avatar from '../Avatar';
 import useMesh from './useMesh';
 import Whiteboard from './Whiteboard';
-import { PeoplePanel, ChatPanel, PollsPanel, BreakoutPanel, SettingsPanel } from './MeetPanels';
+import { PeoplePanel, ChatPanel, PollsPanel, BreakoutPanel, SettingsPanel, EmailInviteForm } from './MeetPanels';
 import { LevelMeter, captionsSupported, startCaptions, startRecording, startBlur, inviteText, meetLink } from './meetTools';
 
 // ---------- Icons (stroke icons, inherit the text colour) ----------
@@ -122,7 +122,7 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
   // ---------- 1. Load the meeting, start the camera preview ----------
   useEffect(() => {
     let alive = true;
-    api(`/meet/${code}`).then((d) => { if (alive) { setInfo(d.meeting); setPhase(d.meeting.ended && !d.meeting.startsAt ? 'error' : 'prejoin'); if (d.meeting.ended && !d.meeting.startsAt) setError('This meeting has ended.'); } })
+    api(`/meet/${code}`).then((d) => { if (alive) { setInfo(d.meeting); setPhase(d.meeting.ended ? 'error' : 'prejoin'); if (d.meeting.ended) setError('This meeting has ended.'); } })
       .catch((e) => { if (alive) { setError(e.message); setPhase('error'); } });
     (async () => {
       let stream = null;
@@ -460,6 +460,7 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
               <p className="mt-muted">Meeting code <b>{code}</b>{state?.passcode ? <> · Passcode <b>{state.passcode}</b></> : null}</p>
               <input readOnly value={meetLink(code, state?.passcode || null)} onFocus={(e) => e.target.select()} aria-label="Join link" />
               <button className="btn-primary" onClick={copyInvite}>Copy invite</button>
+              {amManager && <EmailInviteForm code={code} />}
               {amManager && conversations.length > 0 && (
                 <>
                   <p className="mt-muted">Or send a meeting card to a chat:</p>

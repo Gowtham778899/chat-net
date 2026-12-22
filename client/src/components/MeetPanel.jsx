@@ -7,6 +7,7 @@ import { api } from '../api';
 import Modal from './Modal';
 import { BackIcon } from './Icons';
 import { inviteText, parseJoin } from './meet/meetTools';
+import { EmailInviteForm } from './meet/MeetPanels';
 
 const when = (d) => new Date(d).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 // <input type="datetime-local"> value for "in one hour, on the hour"
@@ -15,7 +16,7 @@ const nextHour = () => { const d = new Date(Date.now() + 3600e3); d.setMinutes(0
 export default function MeetPanel({ me, conversations, onClose, onJoin }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [dialog, setDialog] = useState(null); // join | schedule
+  const [dialog, setDialog] = useState(null); // join | schedule | { email: meeting }
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const load = () => api('/meet').then(setData).catch((e) => setError(e.message));
@@ -48,6 +49,7 @@ export default function MeetPanel({ me, conversations, onClose, onJoin }) {
         <div className="mp-actions">
           <button className="btn-primary small" onClick={() => onJoin(m.code)}>{m.isHost && !m.live ? 'Start' : 'Join'}</button>
           <button className="btn-primary small light" onClick={() => copy(m)}>Copy invite</button>
+          {(m.isHost || m.isCohost) && <button className="btn-primary small light" onClick={() => setDialog({ email: m })}>Email invite</button>}
           {m.isHost && <button className="link-btn" onClick={() => cancel(m)}>Cancel</button>}
         </div>
       )}
@@ -81,6 +83,11 @@ export default function MeetPanel({ me, conversations, onClose, onJoin }) {
       </div>
       {toast && <div className="app-toast" role="status">{toast}</div>}
       {dialog === 'join' && <JoinDialog onClose={() => setDialog(null)} onJoin={(code, pwd) => { setDialog(null); if (pwd) history.replaceState(null, '', `/meet/${code}?pwd=${pwd}`); onJoin(code); }} />}
+      {dialog?.email && (
+        <Modal title={`Invite to “${dialog.email.title}”`} onClose={() => setDialog(null)}>
+          <EmailInviteForm code={dialog.email.code} onSent={() => flash('Invites sent')} />
+        </Modal>
+      )}
       {dialog === 'schedule' && <ScheduleMeetDialog conversations={conversations} onClose={() => setDialog(null)} onDone={() => { setDialog(null); load(); flash('Meeting scheduled'); }} />}
     </div>
   );
@@ -108,13 +115,21 @@ function ScheduleMeetDialog({ conversations, onClose, onDone }) {
   const [usePass, setUsePass] = useState(true);
   const [waiting, setWaiting] = useState(true);
   const [chat, setChat] = useState('');
+  const [emails, setEmails] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
     const c = conversations.find((x) => x.user._id === chat)?.user;
     try {
-      await api('/meet', { method: 'POST', body: { title: title || 'Meeting', startsAt: new Date(at).toISOString(), durationMin: duration, passcode: usePass, waitingRoom: waiting, ...(c ? (c.isGroup ? { group: c._id } : { to: c._id }) : {}) } });
+      const d = await api('/meet', { method: 'POST', body: { title: title || 'Meeting', startsAt: new Date(at).toISOString(), durationMin: duration, passcode: usePass, waitingRoom: waiting, ...(c ? (c.isGroup ? { group: c._id } : { to: c._id }) : {}) } });
+      // Then email the invites (the meeting is already saved even if this fails)
+      if (emails.trim()) {
+        try {
+          const r = await api(`/meet/${d.meeting.code}/email`, { method: 'POST', body: { emails } });
+          if (r.failed.length) alert(`Meeting scheduled, but these emails couldn’t be sent: ${r.failed.join(', ')}`);
+        } catch (err) { alert(`Meeting scheduled, but the email invites failed: ${err.message}`); }
+      }
       onDone();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
@@ -135,6 +150,9 @@ function ScheduleMeetDialog({ conversations, onClose, onDone }) {
             <option value="">Don’t send</option>
             {conversations.map((c) => <option key={c.user._id} value={c.user._id}>{c.user.isGroup ? '👥 ' : ''}{c.user.name}</option>)}
           </select>
+        </label>
+        <label>Invite by email (optional)
+          <textarea rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="friend@gmail.com, teammate@college.edu" />
         </label>
         {error && <p className="mt-error" role="alert">{error}</p>}
         <button className="btn-primary" disabled={busy}>{busy ? 'Scheduling…' : 'Schedule'}</button>
