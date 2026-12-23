@@ -10,6 +10,7 @@ const adminPage = {
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       if (/^\/admin(\/|$|\?)/.test(req.url) && !req.url.startsWith('/admin.html')) req.url = '/admin.html';
+      else if (/^\/bots(\/|$|\?)/.test(req.url) && !req.url.startsWith('/bots.html')) req.url = '/bots.html';
       next();
     });
   },
@@ -18,8 +19,8 @@ const adminPage = {
 export default defineConfig({
   plugins: [react(), adminPage],
   build: {
-    // Two separate pages: the chat app and the admin panel
-    rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } },
+    // Separate pages: the chat app, the admin panel and the Bots console
+    rollupOptions: { input: { main: 'index.html', admin: 'admin.html', bots: 'bots.html' } },
   },
   server: {
     port: 5173,

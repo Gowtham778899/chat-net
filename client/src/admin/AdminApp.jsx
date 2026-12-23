@@ -4,7 +4,7 @@ import { API_BASE } from '../api';
 import AdminLogin from './AdminLogin';
 import { adminApi, getAdminToken, setAdminToken, setOnExpired } from './adminApi';
 import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail, Users } from './pagesMain';
-import { Account, Admins, Audit, Flags, Reports, Tickets, TicketView } from './pagesOps';
+import { Account, Admins, Audit, Bots, Flags, Reports, Tickets, TicketView } from './pagesOps';
 import { MeetingDetail, Meetings } from './pagesMeetings';
 import MeetingRoom from './MeetingRoom';
 // Code editor is big (CodeMirror), so it loads only when the Code pages open
@@ -19,6 +19,7 @@ const NAV = [
   ['/dashboard', '📊', 'Dashboard'],
   ['/users', '👥', 'Users'],
   ['/groups', '👪', 'Groups'],
+  ['/bots', '🤖', 'Bots'],
   ['/flags', '🚨', 'Safety flags', 'flags'],
   ['/reports', '🚩', 'Reports', 'reports'],
   ['/tickets', '🎧', 'Support', 'tickets'],
@@ -155,6 +156,7 @@ export default function AdminApp() {
   else if (p[0] === 'users') page = <Users key={route.query.toString()} {...common} />;
   else if (p[0] === 'chat') { page = <ChatViewer a={p[1]} b={p[2]} {...common} />; title = 'Chat'; }
   else if (p[0] === 'groups') page = <Groups {...common} />;
+  else if (p[0] === 'bots') page = <Bots {...common} />;
   else if (p[0] === 'group') { page = <GroupViewer id={p[1]} {...common} />; title = 'Group chat'; }
   else if (p[0] === 'flags') page = <Flags {...common} />;
   else if (p[0] === 'reports') page = <Reports {...common} />;

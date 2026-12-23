@@ -648,3 +648,15 @@
 @media (max-width: 480px) {
   .rec-hint { display: none; }
 }
+
+/* ---------- Chat Net bots (made on /bots) ---------- */
+.bot-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: .04em; vertical-align: middle; background: var(--accent-soft); color: var(--accent-text); }
+.bot-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-width: min(420px, 85%); }
+.bot-btn { padding: 7px 14px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--surface); color: var(--accent-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-decoration: none; cursor: pointer; }
+.bot-btn:hover { background: var(--accent-soft); }
+.bot-start { display: grid; place-items: center; padding: 30px 10px; }
+.bot-start-card { display: grid; justify-items: center; gap: 6px; max-width: 340px; padding: 22px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); text-align: center; }
+.bot-start-card small { color: var(--muted); }
+.bot-start-card p { margin: 4px 0; color: var(--text); }
+.bot-start-card .btn-primary { margin-top: 8px; min-width: 160px; }
+.bot-start-note { font-size: var(--fs-xs); margin-top: 6px; }

@@ -378,6 +378,14 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     [markRead]
   );
 
+  // Links like chatnet.co.in/?chat=<userId> open that chat (used by the Bots console: "Chat with your bot")
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('chat');
+    if (!/^[a-f0-9]{24}$/.test(id || '')) return;
+    history.replaceState(null, '', location.pathname);
+    api(`/users/${id}`).then(({ user: u }) => openChat(u)).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The server says a chat is locked again (token expired): ask for the PIN
   useEffect(() => {
     setLockedHandler(() => {

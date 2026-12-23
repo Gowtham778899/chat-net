@@ -10,7 +10,7 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Search people to start a new chat with
 router.get('/search', async (req, res) => {
   const q = (req.query.q || '').trim();
-  const filter = { _id: { $ne: req.userId } };
+  const filter = { _id: { $ne: req.userId }, $nor: [{ isBot: true, banned: true }] }; // hide deleted bots
   if (q) {
     const rx = new RegExp(escapeRegex(q), 'i');
     filter.$or = [{ username: rx }, { name: rx }];

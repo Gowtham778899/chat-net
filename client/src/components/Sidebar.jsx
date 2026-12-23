@@ -60,7 +60,7 @@ function NewChatPanel({ onClose, onPick, online, onNewGroup }) {
           <button key={u._id} className="row" onClick={() => onPick(u)}>
             <Avatar user={u} online={online[u._id] ?? u.online} />
             <div className="row-body">
-              <div className="row-top"><span className="row-name">{u.name}</span></div>
+              <div className="row-top"><span className="row-name">{u.name}{u.isBot && <span className="bot-badge">BOT</span>}</span></div>
               <div className="row-bottom"><span className="row-preview">@{u.username} · {u.about}</span></div>
             </div>
           </button>
@@ -177,7 +177,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
                   <Avatar user={user} online={!user.isGroup && online[user._id]} />
                   <div className="row-body">
                     <div className="row-top">
-                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
+                      <span className="row-name">{lockedChat && '🔒 '}{user.name}{user.isBot && <span className="bot-badge">BOT</span>}{!user.isGroup && inFocus(user) && <i className="focus-dot" title="In focus mode">🎯</i>}</span>
                       {lastMessage && <span className={`row-time ${unread ? 'unread' : ''}`}>{listTime(lastMessage.createdAt)}</span>}
                     </div>
                     <div className="row-bottom">

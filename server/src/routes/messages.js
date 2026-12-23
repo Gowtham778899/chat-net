@@ -166,6 +166,7 @@ function sendOut(req, message, t) {
   const out = forUser(message, req.userId);
   if (t.group) io.to(groupRoom(t.group)).emit('message:new', out);
   else io.to(t.to).to(String(req.userId)).emit('message:new', out);
+  require('../bots/engine').onMessage(io, message); // photos, voice notes, files go to Developer-API bots
 }
 
 // Send a photo

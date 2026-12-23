@@ -13,7 +13,9 @@ const userSchema = new mongoose.Schema(
       trim: true,
       match: /^[a-z0-9_.]{3,20}$/,
     },
-    passwordHash: { type: String }, // empty for Google-only accounts
+    passwordHash: { type: String }, // empty for Google-only accounts and bots
+    isBot: { type: Boolean, default: false, index: true }, // a Chat Net bot (models/Bot.js); can't log in
+    botOwner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     googleId: { type: String, unique: true, sparse: true },
     email: { type: String, lowercase: true, trim: true, index: true, sparse: true },
     emailVerified: { type: Boolean, default: false },
@@ -77,8 +79,9 @@ userSchema.methods.toPublic = function () {
     about: this.about,
     avatarColor: this.avatarColor,
     avatarUrl: this.avatarUrl || undefined,
-    lastSeen: hidden ? null : this.lastSeen,
+    lastSeen: hidden || this.isBot ? null : this.lastSeen,
     presenceHidden: hidden || undefined,
+    isBot: this.isBot || undefined,
   };
 };
 

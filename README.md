@@ -312,6 +312,18 @@ Notes:
 
 Also free for everyone: **documents** up to 25 MB, **voice notes** up to 30 minutes, **voice-note transcripts** (20 a day per person, needs `GEMINI_API_KEY`) and **Export chat to PDF**.
 
+## Chat Net Bots (`/bots`)
+
+Like Telegram's BotFather, as a website. Any logged-in user opens **chatnet.co.in/bots** (or Profile → Make a bot), picks a name and a username ending in `bot`, and chooses a type:
+
+- **No-code**: welcome message, `/commands` with replies and buttons (tap to send text, or open a link), keyword replies, a fallback.
+- **AI**: write a personality; commands and keywords answer first, the rest goes to the AI (`askAI`, Gemini or Anthropic). Capped at `BOT_AI_DAILY` AI replies per bot per day (default 200).
+- **Developer**: a secret token for the Bot API at `/api/bot/<TOKEN>/<method>`: `getMe`, `getUpdates` (long polling), `sendMessage` (text, reply, buttons), `setWebhook` / `deleteWebhook` / `getWebhookInfo`. Webhooks must be public `https` addresses and get the header `X-ChatNet-Bot-Secret`.
+
+People find bots in search (BOT badge), tap **Start**, and chat. Bots can be added to groups; there they only see `/commands`, `@mentions` and replies to them. Bots can't be called, can't message anyone first, don't answer other bots, and are rate limited. Admins see every bot on the admin **Bots** page and can switch one off (it stops answering and its token stops working) or delete it. New human usernames can't end in `bot`.
+
+Code: `server/src/bots/engine.js` (answers), `routes/bots.js` (console API), `routes/botApi.js` (Bot API), `models/Bot.js`; site `client/bots.html` + `client/src/bots/`.
+
 ## Mobile app
 
 Chat Net is an installable web app (PWA): `client/public/manifest.webmanifest`, icons, and a service worker `client/public/sw.js` (never caches `/api`, sockets or `/admin`).

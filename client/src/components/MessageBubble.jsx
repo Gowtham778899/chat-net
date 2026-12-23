@@ -238,6 +238,14 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
           )}
           {meta}
         </div>
+        {/* Bot buttons: tap to send that text (ChatWindow listens), or open a link */}
+        {m.buttons?.length > 0 && !m.deleted && (
+          <div className="bot-buttons">
+            {m.buttons.map((b, i) => (b.url
+              ? <a key={i} className="bot-btn" href={b.url} target="_blank" rel="noopener noreferrer nofollow">{b.text} ↗</a>
+              : <button key={i} type="button" className="bot-btn" onClick={() => window.dispatchEvent(new CustomEvent('chatnet:bot-button', { detail: b.text }))}>{b.text}</button>))}
+          </div>
+        )}
         {menuBtn}
         {reactions}
       </div>

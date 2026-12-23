@@ -72,6 +72,8 @@ const messageSchema = new mongoose.Schema(
     meet: { type: meetSchema },           // meeting invite card (Meet tab / attach menu)
     transcript: { type: transcriptSchema }, // voice note → text
     auto: { type: Boolean, default: false }, // sent by Focus mode auto-reply
+    // Buttons under a bot's message: tap to send that text, or open a link
+    buttons: [{ _id: false, text: { type: String, maxlength: 40 }, url: { type: String, maxlength: 300 } }],
     reactions: [{ _id: false, user: { type: ObjectId, ref: 'User' }, emoji: String }],
     forwarded: { type: Boolean, default: false },
     editedAt: Date,

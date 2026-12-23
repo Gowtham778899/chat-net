@@ -318,6 +318,7 @@ router.post('/users', requireRole('admin'), async (req, res) => {
   if (await User.exists({ email })) return res.status(409).json({ error: 'An account with this email already exists.' });
   if (username) {
     if (!/^[a-z0-9_.]{3,20}$/.test(username)) return res.status(400).json({ error: 'Usernames are 3–20 letters, numbers, dots or underscores.' });
+    if (/bot$/.test(username)) return res.status(400).json({ error: 'Usernames ending in “bot” are kept for bots.' });
     if (await User.exists({ username })) return res.status(409).json({ error: `@${username} is taken. Pick another or leave it empty.` });
   } else username = await freeUsername(email.split('@')[0]);
   const typed = String(req.body.password || '');
@@ -733,6 +734,46 @@ router.post('/admins/:id/logout', requireRole('owner'), async (req, res) => {
   a.sessionVersion += 1;
   await a.save();
   await audit(req, 'admin_force_logout', 'admin', a._id, { email: a.email });
+  res.json({ ok: true });
+});
+
+// ---------- Bots (made by users on chatnet.co.in/bots) ----------
+const Bot = require('../models/Bot');
+router.get('/bots', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  let filter = {};
+  if (q) {
+    const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const users = await User.find({ isBot: true, $or: [{ username: rx }, { name: rx }] }).select('_id').lean();
+    filter = { user: { $in: users.map((u) => u._id) } };
+  }
+  const bots = await Bot.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+  const people = await User.find({ _id: { $in: [...bots.map((b) => b.user), ...bots.map((b) => b.owner)] } }).select('name username').lean();
+  const byId = new Map(people.map((p) => [String(p._id), p]));
+  res.json({ bots: bots.map((b) => ({
+    _id: String(b._id), mode: b.mode, disabled: b.disabled, disabledReason: b.disabledReason, createdAt: b.createdAt,
+    stats: b.stats || {}, webhook: !!b.api?.webhookUrl, commands: (b.commands || []).length,
+    bot: byId.get(String(b.user)), botUserId: String(b.user), owner: byId.get(String(b.owner)), ownerId: String(b.owner),
+  })) });
+});
+// Switch a bot off / on (it stops answering and its token stops working)
+router.patch('/bots/:id', requireRole('admin'), async (req, res) => {
+  const b = await Bot.findById(req.params.id).catch(() => null);
+  if (!b) return res.status(404).json({ error: 'Bot not found' });
+  b.disabled = !!req.body.disabled;
+  b.disabledReason = b.disabled ? String(req.body.reason || '').slice(0, 300) : undefined;
+  await b.save();
+  const u = await User.findById(b.user).select('username').lean();
+  await audit(req, b.disabled ? 'bot_disabled' : 'bot_enabled', 'bot', b._id, { username: u?.username, reason: b.disabledReason });
+  res.json({ ok: true });
+});
+router.delete('/bots/:id', requireRole('admin'), async (req, res) => {
+  const b = await Bot.findById(req.params.id).catch(() => null);
+  if (!b) return res.status(404).json({ error: 'Bot not found' });
+  const u = await User.findById(b.user).select('username').lean();
+  await User.updateOne({ _id: b.user }, { banned: true, bannedReason: 'Bot removed by Chat Net', name: 'Deleted bot', about: '' });
+  await Bot.deleteOne({ _id: b._id });
+  await audit(req, 'bot_deleted', 'bot', b._id, { username: u?.username });
   res.json({ ok: true });
 });
 

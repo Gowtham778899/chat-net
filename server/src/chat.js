@@ -60,6 +60,7 @@ function forUser(doc, me) {
     m.viewOnce = { seconds: m.viewOnce.seconds || 0, openedBy: (m.viewOnce.openedBy || []).map(String), expired: !!m.viewOnce.expired };
   } else delete m.viewOnce;
   for (const k of ['poll', 'todo', 'expense', 'location', 'file', 'meet']) if (m.type !== k) delete m[k];
+  if (!m.buttons?.length) delete m.buttons;
   if (m.type !== 'audio') delete m.transcript;
   if (m.deleted) {
     m.text = ''; m.imageUrl = undefined; m.audioUrl = undefined; m.sticker = undefined; m.reactions = []; m.replyTo = undefined;

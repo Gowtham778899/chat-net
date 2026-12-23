@@ -9,6 +9,7 @@ const VoiceNote = require('./models/VoiceNote');
 const Photo = require('./models/Photo');
 const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat, sid, isViewOnce } = require('./chat');
 const { maybeAutoReply, focusBlocksCall } = require('./focus');
+const bots = require('./bots/engine');
 const { endLocation, patchFor } = require('./liveLocation');
 const mongoose = require('mongoose');
 const meet = require('./meet');
@@ -168,6 +169,7 @@ module.exports = function setupSocket(io) {
         ack({ message: out });
         scanMessage(io, message); // safety checks (never blocks sending)
         if (!target.group) maybeAutoReply(io, message); // Focus mode
+        bots.onMessage(io, message); // Chat Net bots answer (private chats and groups)
       } catch (err) {
         console.error(err);
         ack({ error: 'Could not send' });
@@ -307,6 +309,7 @@ module.exports = function setupSocket(io) {
 
       const caller = await User.findById(me);
       if (!caller || !(await User.exists({ _id: to }))) return ack({ ok: false, reason: 'invalid' });
+      if (await User.exists({ _id: to, isBot: true })) return ack({ ok: false, reason: 'bot' }); // bots can't take calls
       if (await blockedBetween(me, to)) return ack({ ok: false, reason: 'blocked' });
 
       const call = { id: callId, from: me, to, kind, startedAt: null, timer: null };

@@ -168,7 +168,7 @@ export function TicketView({ id, go, toast }) {
 const ACTION_LABEL = {
   login: 'Logged in', logout: 'Logged out', login_failed: 'Failed login', logout_all_devices: 'Logged out all devices', password_changed: 'Changed password',
   view_user: 'Viewed user', view_chat: 'Read a chat', search_messages: 'Searched messages', remove_message: 'Removed a message',
-  ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', set_user_password: 'Set user password', create_user: 'Created account', code_access_granted: 'Gave Code access', code_access_revoked: 'Removed Code access', code_submitted: 'Sent code for review', code_updated: 'Updated a code review', code_note: 'Added a code review note', code_merged: 'Merged code', code_rejected: 'Rejected code', code_withdrawn: 'Withdrew code', code_previewed: 'Opened a code preview', delete_user: 'Deleted account',
+  ban_user: 'Banned user', unban_user: 'Unbanned user', mute_user: 'Muted user', unmute_user: 'Unmuted user', force_logout_user: 'Logged a user out', set_user_password: 'Set user password', create_user: 'Created account', code_access_granted: 'Gave Code access', code_access_revoked: 'Removed Code access', code_submitted: 'Sent code for review', code_updated: 'Updated a code review', code_note: 'Added a code review note', code_merged: 'Merged code', code_rejected: 'Rejected code', code_withdrawn: 'Withdrew code', code_previewed: 'Opened a code preview', bot_disabled: 'Switched a bot off', bot_enabled: 'Switched a bot on', bot_deleted: 'Deleted a bot', delete_user: 'Deleted account',
   flag_reviewed: 'Reviewed flag', flag_dismissed: 'Dismissed flag', flag_open: 'Reopened flag', ticket_reply: 'Replied to ticket', ticket_update: 'Updated ticket',
   report_reviewing: 'Reviewing report', report_resolved: 'Resolved report', report_dismissed: 'Dismissed report', report_open: 'Reopened report',
   admin_created: 'Added admin', admin_updated: 'Changed admin', admin_force_logout: 'Logged an admin out', admin_removed: 'Removed admin', screen_view_requested: 'Asked to view screen', screen_view_started: 'Screen view started', screen_view_declined: 'Declined screen view', screen_view_no_answer: 'Screen view not answered', screen_view_ended: 'Screen view ended',
@@ -343,6 +343,62 @@ export function Account({ me, toast, onToken, onLogout }) {
       </form>
       <FaceIdCard toast={toast} />
       <div className="adm-card"><h3>Security</h3><p className="adm-muted">Sessions last 2 hours, end when you close the tab, and log out after 30 minutes without activity.</p><button className="adm-btn ghost" onClick={all}>Log out of all devices</button></div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Bots
+// Bots made by users on chatnet.co.in/bots (server: admin/routes.js → /bots).
+// Admins can switch a bot off (it stops answering, its token stops working) or delete it.
+const MODE_LABEL = { nocode: '🧩 No-code', ai: '✨ AI', api: '🧑‍💻 Developer' };
+export function Bots({ me, toast, go }) {
+  const [q, setQ] = useState('');
+  const [search, setSearch] = useState('');
+  const [tick, setTick] = useState(0);
+  const { data, error } = useLoad(() => adminApi(`/bots?q=${encodeURIComponent(search)}`), [search, tick]);
+  const canAct = me.role !== 'moderator';
+  const toggle = async (b) => {
+    let reason = '';
+    if (!b.disabled) { reason = prompt(`Why switch off @${b.bot?.username}? (the creator sees this)`); if (reason === null) return; }
+    try { await adminApi(`/bots/${b._id}`, { method: 'PATCH', body: { disabled: !b.disabled, reason } }); toast(b.disabled ? 'Bot switched on' : 'Bot switched off'); setTick((t) => t + 1); }
+    catch (e) { toast(e.message, 'error'); }
+  };
+  const remove = async (b) => {
+    if (!confirm(`Delete @${b.bot?.username} for good? It disappears from Chat Net.`)) return;
+    try { await adminApi(`/bots/${b._id}`, { method: 'DELETE' }); toast('Bot deleted'); setTick((t) => t + 1); }
+    catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <div className="adm-page">
+      <form className="adm-toolbar" onSubmit={(e) => { e.preventDefault(); setSearch(q.trim()); }}>
+        <input className="adm-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search bots by name or @username" />
+        <span className="adm-muted">Bots are made by users at <a href="/bots" target="_blank" rel="noreferrer">chatnet.co.in/bots</a>. Switched-off bots stop answering.</span>
+      </form>
+      {error && <Empty>{error}</Empty>}
+      <div className="adm-card adm-table-wrap">
+        <table className="adm-table">
+          <thead><tr><th>Bot</th><th>Type</th><th>Made by</th><th>Messages in / out</th><th>Status</th><th>Created</th><th /></tr></thead>
+          <tbody>
+            {data?.bots.map((b) => (
+              <tr key={b._id}>
+                <td><b>{b.bot?.name}</b><br /><small className="adm-muted">@{b.bot?.username}</small></td>
+                <td>{MODE_LABEL[b.mode]}{b.webhook ? ' · webhook' : ''}</td>
+                <td><button className="adm-linkbtn" onClick={() => go(`/users/${b.ownerId}`)}>{b.owner?.name}</button><br /><small className="adm-muted">@{b.owner?.username}</small></td>
+                <td>{b.stats.messagesIn || 0} / {b.stats.messagesOut || 0}</td>
+                <td>{b.disabled ? <Badge tone="red">off{b.disabledReason ? `: ${b.disabledReason}` : ''}</Badge> : <Badge tone="green">on</Badge>}</td>
+                <td>{fmtAgo(b.createdAt)}</td>
+                <td>{canAct && <div className="adm-actions row">
+                  <button className="ghost" onClick={() => go(`/users/${b.botUserId}`)}>Messages</button>
+                  <button className={b.disabled ? '' : 'danger ghost'} onClick={() => toggle(b)}>{b.disabled ? 'Switch on' : 'Switch off'}</button>
+                  <button className="danger ghost" onClick={() => remove(b)}>Delete</button>
+                </div>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {data && !data.bots.length && <Empty>No bots yet.</Empty>}
+        {!data && !error && <Empty>Loading…</Empty>}
+      </div>
     </div>
   );
 }

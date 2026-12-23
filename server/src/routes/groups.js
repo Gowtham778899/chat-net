@@ -52,9 +52,14 @@ async function broadcastCard(io, g) {
 // Which of these people can be added (real users, not blocked either way)
 async function addable(me, userIds) {
   const wanted = [...new Set(ids(userIds))].filter((id) => mongoose.isValidObjectId(id) && id !== String(me));
-  const users = await User.find({ _id: { $in: wanted }, banned: { $ne: true } }).select('_id').lean();
+  const users = await User.find({ _id: { $in: wanted }, banned: { $ne: true } }).select('_id isBot').lean();
   const ok = [];
-  for (const u of users) if (!(await blockedBetween(me, u._id))) ok.push(String(u._id));
+  for (const u of users) {
+    if (await blockedBetween(me, u._id)) continue;
+    // Bots join only if their creator allows groups and Chat Net hasn't switched them off
+    if (u.isBot && !(await require('../models/Bot').exists({ user: u._id, allowGroups: true, disabled: { $ne: true } }))) continue;
+    ok.push(String(u._id));
+  }
   return ok;
 }
 

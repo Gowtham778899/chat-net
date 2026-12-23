@@ -146,6 +146,7 @@ export default function ProfilePanel({ me, conversations = [], initialSub, onClo
           <Row icon="🛡️" title="Security" hint="Password and logged-in devices" onClick={() => setSub('security')} />
           <Row icon="⭐" title="Starred messages" hint="Messages you saved" onClick={onStarred} />
           <Row icon="🛟" title="Help & support" hint="Raise a concern with the Chat Net team" onClick={onSupport} />
+          <Row icon="🤖" title="Make a bot" hint="Create your own chat bots (opens Chat Net Bots)" onClick={() => window.open('/bots', '_blank')} />
           <InstallApp Row={Row} />
         </div>
         <button className="profile-logout" onClick={onLogout}><LogoutIcon /> Log out</button>

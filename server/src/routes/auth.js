@@ -21,7 +21,7 @@ async function freeUsername(base) {
   if (root.length < 3) root = (root + 'user').slice(0, 16);
   for (let i = 0; i < 50; i++) {
     const candidate = i === 0 ? root : `${root}${i + 1}`.slice(0, 20);
-    if (!(await User.exists({ username: candidate }))) return candidate;
+    if (!/bot$/.test(candidate) && !(await User.exists({ username: candidate }))) return candidate;
   }
   return `${root.slice(0, 12)}${Date.now().toString(36).slice(-6)}`;
 }
@@ -52,6 +52,7 @@ router.post('/register', async (req, res) => {
     const weak = passwordProblem(password, { username, email });
     if (weak) return res.status(400).json({ error: weak });
 
+    if (/bot$/.test(username)) return res.status(400).json({ error: 'Usernames ending in “bot” are kept for bots. Please pick another one.' });
     if (await User.exists({ username })) return res.status(409).json({ error: 'That username is already taken' });
     if (await User.exists({ email })) return res.status(409).json({ error: 'An account with this email already exists. Try logging in or "Forgot password".' });
 

@@ -261,6 +261,13 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
     }
   };
 
+  // Tapping a bot's button sends its text (MessageBubble fires the event)
+  useEffect(() => {
+    const f = (e) => onSend(String(e.detail || '').slice(0, 200));
+    window.addEventListener('chatnet:bot-button', f);
+    return () => window.removeEventListener('chatnet:bot-button', f);
+  }, [onSend]);
+
   if (!peer) {
     return (
       <section className="chat-window empty">
@@ -277,7 +284,7 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   const typingName = isGroup && typing ? people.get(typing)?.name?.split(' ')[0] : null;
   const status = isGroup
     ? typingName ? `${typingName} is typing…` : memberNames(peer, me._id)
-    : typing ? 'typing…' : online ? 'online' : lastSeenText(peer.lastSeen);
+    : peer.isBot ? 'bot' : typing ? 'typing…' : online ? 'online' : lastSeenText(peer.lastSeen);
   const amAdmin = isGroup && peer.admins?.includes(me._id);
   const cantSend = isGroup && peer.onlyAdminsSend && !amAdmin;
   const replyName = (m) => (m.from === me._id ? 'You' : people.get(m.from)?.name || peer.name);
@@ -336,15 +343,15 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
         <button className="chat-head-main" onClick={() => isGroup && setInfo(true)} disabled={!isGroup} aria-label={isGroup ? 'Group info' : undefined}>
           <Avatar user={peer} size={40} />
           <div className="chat-title">
-            <strong>{peer.name}</strong>
+            <strong>{peer.name}{peer.isBot && <span className="bot-badge">BOT</span>}</strong>
             <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
             {!isGroup && inFocus(peer) && <small className="focus-tag">🎯 In focus mode · may reply late</small>}
             {!isGroup && moodLine(peer) && <small className="mood-tag">{moodLine(peer)}</small>}
           </div>
         </button>
         <div className="header-actions">
-          {!isGroup && <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>}
-          {!isGroup && <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>}
+          {!isGroup && !peer.isBot && <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>}
+          {!isGroup && !peer.isBot && <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>}
           <div className="chat-menu-wrap">
             <button className="icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="More options" title="More"><span className="kebab" aria-hidden="true">⋮</span></button>
             {menuOpen && (
@@ -390,9 +397,20 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
             <span aria-hidden="true">🔒</span> Messages are encrypted in transit.
           </div>
         )}
-        {!loading && messages.length === 0 && (
+        {!loading && messages.length === 0 && (peer.isBot ? (
+          <div className="bot-start">
+            <div className="bot-start-card">
+              <Avatar user={peer} size={64} />
+              <b>{peer.name} <span className="bot-badge">BOT</span></b>
+              <small>@{peer.username}</small>
+              {peer.about && <p>{peer.about}</p>}
+              <button className="btn-primary" onClick={() => onSend('/start')}>Start</button>
+              <small className="bot-start-note">Bots are made by Chat Net users, not by Chat Net. Don’t share passwords or OTPs with bots.</small>
+            </div>
+          </div>
+        ) : (
           <div className="system-pill">{isGroup ? `Say hi 👋 to everyone in ${peer.name}.` : `Say hi 👋 to ${peer.name}.`}</div>
-        )}
+        ))}
         {messages.map((m, i) => {
           const day = dayLabel(m.createdAt);
           const showDay = day !== lastDay;

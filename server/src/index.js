@@ -93,6 +93,8 @@ app.use('/api/scheduled', requireAuth, scheduledRoutes);
 app.use('/api/secret', requireAuth, secretRoutes);
 app.use('/api/meet', requireAuth, require('./routes/meet'));             // Zoom-style meetings
 app.use('/api/vibe', requireAuth, vibeRoutes);
+app.use('/api/bots', requireAuth, require('./routes/bots'));   // Chat Net Bots console (/bots)
+app.use('/api/bot', require('./routes/botApi'));                  // Bot API for programmers (token in the address)
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin/auth', adminLogin.router);
@@ -121,6 +123,8 @@ if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   // The admin panel is its own page (client/admin.html), so it never loads the user app's code or styles
   app.get(/^\/admin(\/.*)?$/, (req, res) => res.sendFile(path.join(clientDist, 'admin.html')));
+  // Chat Net Bots console is its own page too (client/bots.html)
+  app.get(/^\/bots(\/.*)?$/, (req, res) => res.sendFile(path.join(clientDist, 'bots.html')));
   app.get(/^\/(?!api|uploads|socket\.io).*/, (req, res) =>
     res.sendFile(path.join(clientDist, 'index.html'))
   );
