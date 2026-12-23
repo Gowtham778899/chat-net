@@ -208,7 +208,7 @@ export function Audit({ go }) {
 }
 
 // ---------------- Admin team ----------------
-export function Admins({ me, toast, onViewScreen }) {
+export function Admins({ me, toast }) {
   const { data, error, reload } = useLoad(() => adminApi('/admins'), []);
   const [form, setForm] = useState({ title: '', name: '', email: '', role: 'moderator', password: '' });
   const add = async (e) => {
@@ -249,7 +249,7 @@ export function Admins({ me, toast, onViewScreen }) {
                 : a.codeAccess ? <Badge tone="green">on</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{a.faceIdDevices ? <Badge tone="green">{a.faceIdDevices} device{a.faceIdDevices > 1 ? 's' : ''}</Badge> : <span className="adm-muted">—</span>}</td>
               <td>{fmtDate(a.lastLoginAt)}<br /><small className="adm-muted">{a.lastLoginIp}</small></td>
-              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.active && <button className="ghost" onClick={() => onViewScreen(a)}>View screen</button>}{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}<button className="danger ghost" onClick={() => remove(a)}>Remove admin</button></div>}</td>
+              <td>{me.role === 'owner' && a._id !== me._id && <div className="adm-actions row"><button onClick={() => patch(a, { active: !a.active })}>{a.active ? 'Disable' : 'Enable'}</button><button className="ghost" onClick={() => kick(a)}>Log out</button>{a.faceIdDevices > 0 && <button className="ghost" onClick={() => resetFaceId(a)}>Reset Face ID</button>}<button className="danger ghost" onClick={() => remove(a)}>Remove admin</button></div>}</td>
             </tr>
           ))}</tbody>
         </table>

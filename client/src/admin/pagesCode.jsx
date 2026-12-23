@@ -334,6 +334,7 @@ function ReviewDetail({ n, me, toast, go }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [noteText, setNoteText] = useState('');
+  const [checkedRisks, setCheckedRisks] = useState(false); // owner ticked "I've checked the flagged lines"
   const load = () => adminApi(`/code/reviews/${n}`).then(setD).catch((e) => setError(e.message));
   useEffect(() => { load(); }, [n]);
   // While the build check runs, look again every 20 s
@@ -353,6 +354,11 @@ function ReviewDetail({ n, me, toast, go }) {
   const { review: r, pr, files, checks } = d;
   const failed = checks.some((c) => c.conclusion && !['success', 'skipped', 'neutral'].includes(c.conclusion));
   const running = checks.some((c) => c.status !== 'completed');
+  const flagged = files.flatMap((f) => f.risks.map((r) => ({ ...r, path: f.path })));
+  const highRisk = d.risk === 'high';
+  const mergeBlock = !d.checksPassed ? (failed ? 'The build check failed, so this can’t be merged.' : 'Merge unlocks when the build check passes.')
+    : pr.mergeable === false ? 'This change conflicts with the latest code.'
+      : highRisk && !checkedRisks ? 'Tick the box above after reading the flagged lines.' : '';
 
   return (
     <div className="adm-page">
@@ -374,11 +380,22 @@ function ReviewDetail({ n, me, toast, go }) {
                 : <Badge tone="green">passed</Badge>}
           {pr.mergeable === false && r.status === 'open' && <> <Badge tone="red">conflicts with main</Badge></>}
         </div>
+        {/* Risk check: lines that could leak secrets or weaken security (server: risksFor in code.js) */}
+        {d.risk !== 'none' && (
+          <div className={`code-risk ${d.risk}`}>
+            <b>{highRisk ? '⚠️ High-risk change — read the flagged lines carefully' : 'Heads-up — some lines touch sensitive code'}</b>
+            <ul>{[...new Map(flagged.map((x) => [`${x.path}|${x.why}`, x])).values()].map((x) => (
+              <li key={`${x.path}|${x.why}`}><Badge tone={x.level === 'high' ? 'red' : 'orange'}>{x.level}</Badge> {x.why} — <code>{x.path}</code></li>
+            ))}</ul>
+            <p className="adm-muted">Merged code runs on the live server with access to its secrets (database, email and AI keys). If you don’t understand a flagged line, ask in the notes or reject.</p>
+            {highRisk && d.canMerge && r.status === 'open' && <label className="code-risk-ok"><input type="checkbox" checked={checkedRisks} onChange={(e) => setCheckedRisks(e.target.checked)} /> I’ve checked the flagged lines and they’re safe</label>}
+          </div>
+        )}
         {r.status === 'open' && (
           <div className="adm-actions row">
-            {d.canMerge && <button disabled={busy || pr.mergeable === false} onClick={() => {
-              if (!confirm(`Merge #${r.number} “${r.title}” into main?\n\nRender will deploy it to the live site in a few minutes.${failed ? '\n\nWARNING: the build check failed.' : running ? '\n\nThe build check is still running.' : ''}`)) return;
-              act('merge', {}, 'Merged. Render is deploying it.');
+            {d.canMerge && <button disabled={busy || !!mergeBlock} title={mergeBlock} onClick={() => {
+              if (!confirm(`Merge #${r.number} “${r.title}” into main?\n\nRender will deploy it to the live site in a few minutes.`)) return;
+              act('merge', { checkedRisks }, 'Merged. Render is deploying it.');
             }}>Merge and deploy</button>}
             {d.mine && <button className="ghost" onClick={() => go(`/code?review=${r.number}`)}>Keep editing</button>}
             {d.canMerge && !d.mine && <button className="danger ghost" disabled={busy} onClick={() => {
@@ -388,6 +405,7 @@ function ReviewDetail({ n, me, toast, go }) {
             {d.mine && <button className="danger ghost" disabled={busy} onClick={() => { if (confirm('Withdraw this review? It will be closed.')) act('close', { withdraw: true }, 'Withdrawn'); }}>Withdraw</button>}
           </div>
         )}
+        {r.status === 'open' && d.canMerge && mergeBlock && <p className="adm-muted code-block-why">🔒 {mergeBlock}</p>}
       </div>
 
       <div className="adm-card">
@@ -405,8 +423,12 @@ function ReviewDetail({ n, me, toast, go }) {
 
       {files.map((f) => (
         <div key={f.path} className="adm-card code-diff">
-          <div className="code-diff-head"><code>{f.path}</code> <Badge tone={f.status === 'added' ? 'green' : f.status === 'removed' ? 'red' : 'orange'}>{f.status}</Badge> <span className="code-add">+{f.additions}</span> <span className="code-del">−{f.deletions}</span></div>
-          {f.patch ? <pre>{f.patch.split('\n').map((l, i) => <div key={i} className={l.startsWith('@@') ? 'h' : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : ''}>{l || ' '}</div>)}</pre>
+          <div className="code-diff-head"><code>{f.path}</code> <Badge tone={f.status === 'added' ? 'green' : f.status === 'removed' ? 'red' : 'orange'}>{f.status}</Badge> <span className="code-add">+{f.additions}</span> <span className="code-del">−{f.deletions}</span>
+            {f.risks.length > 0 && <Badge tone={f.risks.some((x) => x.level === 'high') ? 'red' : 'orange'}>{f.risks.length} flag{f.risks.length > 1 ? 's' : ''}</Badge>}</div>
+          {f.patch ? <pre>{f.patch.split('\n').map((l, i) => {
+            const why = f.risks.filter((x) => x.line === i).map((x) => x.why);
+            return <div key={i} title={why.join(' · ')} className={`${l.startsWith('@@') ? 'h' : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : ''} ${why.length ? 'flag' : ''}`}>{l || ' '}{why.length > 0 && <span className="code-flag">⚠ {why.join(' · ')}</span>}</div>;
+          })}</pre>
             : <p className="adm-muted">No text changes to show (binary or very large file).</p>}
         </div>
       ))}

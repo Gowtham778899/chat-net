@@ -7,7 +7,6 @@ import { ChatViewer, Dashboard, GroupViewer, Groups, SearchMessages, UserDetail,
 import { Account, Admins, Audit, Flags, Reports, Tickets, TicketView } from './pagesOps';
 import { MeetingDetail, Meetings } from './pagesMeetings';
 import MeetingRoom from './MeetingRoom';
-import { ScreenShareHost, ScreenViewer } from './ScreenView';
 // Code editor is big (CodeMirror), so it loads only when the Code pages open
 const CodePage = lazy(() => import('./pagesCode').then((m) => ({ default: m.Code })));
 const CodeReviewsPage = lazy(() => import('./pagesCode').then((m) => ({ default: m.CodeReviews })));
@@ -69,7 +68,6 @@ export default function AdminApp() {
   const [counts, setCounts] = useState({});
   const [sock, setSock] = useState(null);
   const [room, setRoom] = useState(null); // { meeting, min }
-  const [viewing, setViewing] = useState(null); // admin whose screen the owner is viewing
   const [refreshKey, setRefreshKey] = useState(0); // bump to reload the open page (Refresh button)
   const lastAct = useRef(Date.now());
 
@@ -150,7 +148,7 @@ export default function AdminApp() {
     if (room && !confirm(`Leave “${room.meeting.title}” and join “${m.title}”?`)) return;
     setRoom({ meeting: m, min: false });
   };
-  const common = { go, toast, me: admin, live, query: route.query, socket: sock, onJoin: joinMeeting, onViewScreen: setViewing };
+  const common = { go, toast, me: admin, live, query: route.query, socket: sock, onJoin: joinMeeting };
   let page;
   let title = NAV.find(([to]) => onPath(route.path, to))?.[2] || 'Dashboard';
   if (p[0] === 'users' && p[1]) { page = <UserDetail id={p[1]} {...common} />; title = 'User'; }
@@ -203,8 +201,6 @@ export default function AdminApp() {
           onClose={() => setRoom(null)} onEnded={() => setCounts((c) => ({ ...c }))} />
       )}
       {/* Screen view: the owner's viewer window, and every admin's share pop-up / red bar */}
-      {viewing && sock && <ScreenViewer key={viewing._id} socket={sock} target={viewing} toast={toast} onClose={() => setViewing(null)} />}
-      {sock && <ScreenShareHost socket={sock} toast={toast} />}
       <div className="adm-toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`adm-toast ${t.kind}`} onClick={() => { if (t.to) go(t.to); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>{t.text}</div>

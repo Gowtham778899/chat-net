@@ -59,3 +59,13 @@
   .code-files { max-height: 260px; }
   .code-editor { min-height: 60vh; }
 }
+
+/* Risk check on the review page */
+.code-risk { margin: 12px 0; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(251,191,36,.35); background: rgba(251,191,36,.08); }
+.code-risk.high { border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.1); }
+.code-risk ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 5px; font-size: 13px; }
+.code-risk p { margin: 6px 0; font-size: 12.5px; }
+.code-risk-ok { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-top: 6px; cursor: pointer; }
+.code-block-why { margin: 8px 0 0; font-size: 13px; }
+.code-diff pre .flag { box-shadow: inset 3px 0 0 #f87171; }
+.code-flag { margin-left: 16px; font-family: inherit; font-size: 11px; color: #fca5a5; background: rgba(248,113,113,.15); padding: 1px 6px; border-radius: 6px; }

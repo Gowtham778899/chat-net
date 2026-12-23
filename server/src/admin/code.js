@@ -57,6 +57,35 @@ const secretPath = (p) => /(^|\/)\.env(\.|$)/i.test(p) || /\.(jks|keystore|pem|k
 const lockedPath = (p) => /^\.github\//.test(p); // readable, not editable
 const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
 
+// ---------- Risk check for reviews ----------
+// Merged code runs on the live server with all its secrets, so the review page flags
+// added lines and files that could leak them or weaken security. Owners must tick
+// "I've checked the flagged lines" before merging a change with high-risk flags.
+const LINE_RULES = [
+  ['high', /process\.env/, 'Reads a secret (process.env)'],
+  ['high', /\b(fetch|axios|got|request)\s*\(|XMLHttpRequest|sendBeacon|new WebSocket\(|\bhttps?\.request\(/, 'Contacts a website or server'],
+  ['high', /https?:\/\/(?!(www\.)?chatnet\.co\.in|localhost|127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i, 'Mentions an outside web address'],
+  ['high', /child_process|\beval\s*\(|new Function\s*\(|\bexecSync\b|\bspawn\s*\(/, 'Runs commands or hidden code'],
+  ['medium', /\bfs\.(write|unlink|rm|readFile)|require\(['"]fs['"]\)/, 'Reads or writes server files'],
+  ['medium', /\b(passwordHash|bcrypt|jwt\.|tokenVersion|sessionVersion|requireRole|requireAdmin|apiKey|secret)\b/i, 'Touches passwords, logins or permissions'],
+  ['medium', /atob\(|Buffer\.from\([^)]*['"]base64['"]|\\x[0-9a-f]{2}\\x[0-9a-f]{2}/i, 'Hidden (encoded) text'],
+];
+const FILE_RULES = [
+  ['high', /(^|\/)package(-lock)?\.json$/, 'Adds or changes packages (new code from the internet)'],
+  ['high', /^server\/src\/(index\.js|mailer\.js|routes\/auth\.js|admin\/(auth|code|login|routes)\.js|middleware\/)/, 'Login, email, admin or server start-up code'],
+  ['medium', /^server\/src\/models\/(User|Admin)\.js$/, 'User or admin accounts'],
+];
+function risksFor(path, patch) {
+  const out = [];
+  for (const [level, re, why] of FILE_RULES) if (re.test(path)) out.push({ level, why, line: null });
+  (patch || '').split('\n').forEach((l, i) => {
+    if (!l.startsWith('+') || l.startsWith('+++')) return;
+    for (const [level, re, why] of LINE_RULES) if (re.test(l)) out.push({ level, why, line: i });
+  });
+  return out;
+}
+const checksPassed = (checks) => checks.length > 0 && checks.every((c) => c.status === 'completed' && ['success', 'skipped', 'neutral'].includes(c.conclusion));
+
 const isOwner = (a) => a.role === 'owner';
 const canCode = (a) => isOwner(a) || !!a.codeAccess;
 
@@ -190,20 +219,26 @@ router.get('/reviews/:n', wrap(async (req, res) => {
     await review.save();
   }
   const files = await gh(`/pulls/${review.number}/files?per_page=100`);
-  let checks = [];
-  try {
-    const c = await gh(`/commits/${pr.head.sha}/check-runs`);
-    checks = c.check_runs.map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }));
-  } catch { /* checks are optional */ }
+  const checks = await checksFor(pr.head.sha);
+  const fileList = files.map((f) => ({ path: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || '', risks: risksFor(f.filename, f.patch) }));
   res.json({
     review: review.toObject(),
     canMerge: isOwner(req.admin),
     mine: String(review.author) === String(req.admin._id),
     pr: { state: pr.state, merged: pr.merged, mergeable: pr.mergeable, additions: pr.additions, deletions: pr.deletions, url: pr.html_url, headSha: pr.head.sha },
-    files: files.map((f) => ({ path: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || '' })),
+    files: fileList,
+    risk: fileList.some((f) => f.risks.some((r) => r.level === 'high')) ? 'high' : fileList.some((f) => f.risks.length) ? 'medium' : 'none',
     checks,
+    checksPassed: checksPassed(checks),
   });
 }));
+
+async function checksFor(sha) {
+  try {
+    const c = await gh(`/commits/${sha}/check-runs`);
+    return c.check_runs.map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }));
+  } catch { return []; }
+}
 
 const note = (review, req, text) => review.notes.push({ byName: req.admin.name, byRole: req.admin.role, text });
 
@@ -224,6 +259,12 @@ router.post('/reviews/:n/merge', wrap(async (req, res) => {
   if (!isOwner(req.admin)) return res.status(403).json({ error: 'Only owners can merge.' });
   const review = await reviewFor(req);
   if (review.status !== 'open') return res.status(409).json({ error: 'This review is already closed.' });
+  // Only merge what builds, and only after the owner confirms flagged lines were read.
+  const pr = await gh(`/pulls/${review.number}`);
+  if (!checksPassed(await checksFor(pr.head.sha))) return res.status(409).json({ error: 'The build check hasn’t passed. Wait for it to finish, or reject the change if it failed.' });
+  const files = await gh(`/pulls/${review.number}/files?per_page=100`);
+  const high = files.some((f) => risksFor(f.filename, f.patch).some((r) => r.level === 'high'));
+  if (high && req.body.checkedRisks !== true) return res.status(409).json({ error: 'This change has high-risk lines. Read them and tick “I’ve checked the flagged lines” first.' });
   await gh(`/pulls/${review.number}/merge`, {
     method: 'PUT',
     body: {
@@ -236,7 +277,7 @@ router.post('/reviews/:n/merge', wrap(async (req, res) => {
   review.status = 'merged'; review.closedBy = req.admin.name; review.closedAt = new Date();
   note(review, req, 'Merged into main. It goes live after Render deploys it.');
   await review.save();
-  await audit(req, 'code_merged', 'code', review.number, { title: review.title, author: review.authorEmail });
+  await audit(req, 'code_merged', 'code', review.number, { title: review.title, author: review.authorEmail, highRisk: high });
   res.json({ review: review.toObject() });
 }));
 
@@ -261,3 +302,4 @@ router.post('/reviews/:n/close', wrap(async (req, res) => {
 
 module.exports.router = router;
 module.exports.paths = { badPath, secretPath, lockedPath };
+module.exports.risksFor = risksFor;
