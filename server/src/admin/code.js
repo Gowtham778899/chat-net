@@ -1,4 +1,7 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const AdmZip = require('adm-zip');
 const CodeReview = require('../models/CodeReview');
 const { requireAdmin, audit } = require('./auth');
 
@@ -225,6 +228,7 @@ router.get('/reviews/:n', wrap(async (req, res) => {
     review: review.toObject(),
     canMerge: isOwner(req.admin),
     mine: String(review.author) === String(req.admin._id),
+    repo: REPO(),
     pr: { state: pr.state, merged: pr.merged, mergeable: pr.mergeable, additions: pr.additions, deletions: pr.deletions, url: pr.html_url, headSha: pr.head.sha },
     files: fileList,
     risk: fileList.some((f) => f.risks.some((r) => r.level === 'high')) ? 'high' : fileList.some((f) => f.risks.length) ? 'medium' : 'none',
@@ -238,6 +242,71 @@ async function checksFor(sha) {
     const c = await gh(`/commits/${sha}/check-runs`);
     return c.check_runs.map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }));
   } catch { return []; }
+}
+
+// ---------- Preview ----------
+// GitHub's build check also builds a preview copy of the website (check.yml).
+// We download it on demand into PREVIEW_DIR/pr-N and serve it at /__preview/pr-N/
+// on the Render address (index.js), a different origin from chatnet.co.in, so the
+// preview can't read anyone's chatnet.co.in login. Only website files: no secrets.
+const PREVIEW_DIR = path.join(require('os').tmpdir(), 'chatnet-previews');
+const previewHost = (req) => process.env.RENDER_EXTERNAL_HOSTNAME || req.get('host');
+async function fetchPreview(number, sha) {
+  const dir = path.join(PREVIEW_DIR, `pr-${number}`);
+  const mark = path.join(dir, '.sha');
+  if (fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === sha) return true;
+  const runs = await gh(`/actions/runs?head_sha=${sha}&event=pull_request&per_page=10`);
+  for (const run of runs.workflow_runs || []) {
+    const arts = await gh(`/actions/runs/${run.id}/artifacts`);
+    const art = (arts.artifacts || []).find((a) => a.name === `preview-pr-${number}` && !a.expired);
+    if (!art) continue;
+    const r = await fetch(art.archive_download_url, {
+      headers: { Authorization: `Bearer ${TOKEN()}`, Accept: 'application/vnd.github+json', 'User-Agent': 'chat-net-admin' },
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!r.ok) throw Object.assign(new Error(r.status === 403 || r.status === 401 ? 'GitHub: the token needs “Actions: Read-only” permission for previews.' : `GitHub: download failed (${r.status})`), { status: 502 });
+    const zip = new AdmZip(Buffer.from(await r.arrayBuffer()));
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    for (const e of zip.getEntries()) { // safe unpack: no paths outside dir
+      if (e.isDirectory) continue;
+      const out = path.join(dir, e.entryName);
+      if (!out.startsWith(dir + path.sep)) continue;
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, e.getData());
+    }
+    fs.writeFileSync(mark, sha);
+    // keep at most 5 previews on disk
+    const all = fs.readdirSync(PREVIEW_DIR).map((n) => ({ n, t: fs.statSync(path.join(PREVIEW_DIR, n)).mtimeMs })).sort((a, b) => b.t - a.t);
+    all.slice(5).forEach(({ n }) => fs.rmSync(path.join(PREVIEW_DIR, n), { recursive: true, force: true }));
+    return true;
+  }
+  return false;
+}
+
+router.post('/reviews/:n/preview', wrap(async (req, res) => {
+  const review = await reviewFor(req);
+  if (review.status !== 'open') return res.status(409).json({ error: 'Previews are only for open reviews.' });
+  const pr = await gh(`/pulls/${review.number}`);
+  if (!checksPassed(await checksFor(pr.head.sha))) return res.status(409).json({ error: 'The preview is ready when the build check passes.' });
+  if (!(await fetchPreview(review.number, pr.head.sha))) return res.status(404).json({ error: 'No preview found for this change yet. Try again in a minute.' });
+  await audit(req, 'code_previewed', 'code', review.number, { title: review.title });
+  res.json({ url: `https://${previewHost(req)}/__preview/pr-${review.number}/` });
+}));
+
+// Served by index.js
+function servePreview(req, res, next) {
+  const m = /^\/(pr-\d{1,6})(\/.*)?$/.exec(req.path);
+  if (!m) return next();
+  const host = process.env.RENDER_EXTERNAL_HOSTNAME;
+  if (host && req.hostname !== host) return res.redirect(`https://${host}/__preview${req.path}`); // never on chatnet.co.in
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  const dir = path.join(PREVIEW_DIR, m[1]);
+  if (!fs.existsSync(path.join(dir, 'index.html'))) return res.status(404).send('This preview isn’t loaded. Open it again from the admin panel (Code reviews → Preview).');
+  const rel = decodeURIComponent(m[2] || '/');
+  const file = path.join(dir, rel);
+  if (file.startsWith(dir) && fs.existsSync(file) && fs.statSync(file).isFile()) return res.sendFile(file);
+  res.sendFile(path.join(dir, /^\/admin(\/|$)/.test(rel) ? 'admin.html' : 'index.html'));
 }
 
 const note = (review, req, text) => review.notes.push({ byName: req.admin.name, byRole: req.admin.role, text });
@@ -303,3 +372,4 @@ router.post('/reviews/:n/close', wrap(async (req, res) => {
 module.exports.router = router;
 module.exports.paths = { badPath, secretPath, lockedPath };
 module.exports.risksFor = risksFor;
+module.exports.servePreview = servePreview;

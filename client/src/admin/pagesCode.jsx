@@ -397,6 +397,15 @@ function ReviewDetail({ n, me, toast, go }) {
               if (!confirm(`Merge #${r.number} “${r.title}” into main?\n\nRender will deploy it to the live site in a few minutes.`)) return;
               act('merge', { checkedRisks }, 'Merged. Render is deploying it.');
             }}>Merge and deploy</button>}
+            {d.checksPassed && <button className="ghost" disabled={busy} title="Open the website with this change in a new tab" onClick={async () => {
+              const w = window.open('about:blank', '_blank'); // open now, so pop-up blockers allow it
+              try {
+                const p = await adminApi(`/code/reviews/${r.number}/preview`, { method: 'POST' });
+                if (w) w.location.href = p.url; else window.open(p.url, '_blank');
+              } catch (e) { w?.close(); toast(e.message, 'error'); }
+            }}>▶ Preview</button>}
+            <a className="adm-btn ghost" target="_blank" rel="noreferrer" title="Full editor with a terminal, running in your own browser (not on our server)"
+              href={`https://stackblitz.com/github/${d.repo}/tree/${pr.headSha}/client`}>Open in StackBlitz ↗</a>
             {d.mine && <button className="ghost" onClick={() => go(`/code?review=${r.number}`)}>Keep editing</button>}
             {d.canMerge && !d.mine && <button className="danger ghost" disabled={busy} onClick={() => {
               const reason = prompt('Why are you rejecting it? (the developer sees this)'); if (reason === null) return;
@@ -406,6 +415,7 @@ function ReviewDetail({ n, me, toast, go }) {
           </div>
         )}
         {r.status === 'open' && d.canMerge && mergeBlock && <p className="adm-muted code-block-why">🔒 {mergeBlock}</p>}
+        {r.status === 'open' && <p className="adm-muted code-block-why">▶ <b>Preview</b> opens the website with this change in a new tab, on a separate address with real data (use a test account). <b>StackBlitz</b> gives a full editor and terminal in your own browser, without our server (logins and data won’t work there).</p>}
       </div>
 
       <div className="adm-card">

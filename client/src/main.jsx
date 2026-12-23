@@ -11,7 +11,13 @@ applyMode(readMode());
 createRoot(document.getElementById('root')).render(<App />);
 
 // Installable app: register the service worker (public/sw.js) on the live site only
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Admin-panel previews of a code review (VITE_PREVIEW = review number): show a banner, no service worker
+if (import.meta.env.VITE_PREVIEW) {
+  const bar = document.createElement('div');
+  bar.textContent = `Preview of code review #${import.meta.env.VITE_PREVIEW} — real data, so use a test account`;
+  bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:6px 10px;text-align:center;font:600 12px system-ui;background:#f59e0b;color:#1c1b29';
+  document.body.appendChild(bar);
+} else if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 // Chrome / Edge / Android offer "Install app": keep the offer so Profile → Install the app can show it

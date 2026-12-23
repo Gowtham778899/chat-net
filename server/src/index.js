@@ -100,6 +100,8 @@ app.use('/api/admin/code', require('./admin/code').router);
 app.use('/api/admin/meetings', adminMeetings.router);
 app.use('/api/admin', adminRoutes);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '7d' }));
+// Previews of code reviews from the admin Code page (only on the Render address)
+app.use('/__preview', require('./admin/code').servePreview);
 
 // In production, the same server also serves the built React app
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');

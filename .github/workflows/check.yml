@@ -25,6 +25,18 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      # A copy for the admin panel's Preview button (served at /__preview/pr-N/ on the
+      # Render address, never on chatnet.co.in). It's only website files, no secrets.
+      - name: Build the preview copy
+        working-directory: client
+        env:
+          VITE_PREVIEW: ${{ github.event.pull_request.number }}
+        run: npx vite build --base=/__preview/pr-${{ github.event.pull_request.number }}/ --outDir preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-pr-${{ github.event.pull_request.number }}
+          path: client/preview
+          retention-days: 7
       - name: Check the server code
         working-directory: server
         run: |
