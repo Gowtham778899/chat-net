@@ -61,7 +61,8 @@ function Tile({ p, stream, me, speaking, big, pinned, onPin, reactions }) {
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream || null; }, [stream]);
   return (
     <div className={`mt-tile ${big ? 'big' : ''} ${speaking ? 'speaking' : ''} ${p.screen ? 'screen' : ''}`} data-name={me ? `${p.name} (you)` : p.name} data-off={show ? '' : '1'}>
-      <video ref={ref} autoPlay playsInline muted={me} className={me && !p.screen ? 'mirror' : ''} style={{ visibility: show ? 'visible' : 'hidden' }} />
+      {/* Always muted: everyone's sound plays from <RemoteAudio> below, which never moves */}
+      <video ref={ref} autoPlay playsInline muted className={me && !p.screen ? 'mirror' : ''} style={{ visibility: show ? 'visible' : 'hidden' }} />
       {!show && <div className="mt-tile-av"><Avatar user={{ _id: p.userId, name: p.name, avatarColor: p.avatarColor, avatarUrl: p.avatarUrl }} size={big ? 110 : 64} /></div>}
       <div className="mt-tile-name">
         <span className={p.mic ? '' : 'off'}>{p.mic ? ic.mic : ic.micOff}</span>
@@ -72,6 +73,24 @@ function Tile({ p, stream, me, speaking, big, pinned, onPin, reactions }) {
       {reactions?.map((r) => <span key={r.id} className="mt-float" aria-hidden="true">{r.emoji}</span>)}
     </div>
   );
+}
+
+// ---------- Other people's sound ----------
+// One hidden <audio> per person, outside the tile layout, so it keeps playing when
+// tiles move (speaker view, pin, screen share). If the browser blocks sound until
+// a tap, onBlocked() shows a "Tap to turn on sound" button.
+function RemoteAudio({ stream, onBlocked }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.srcObject !== stream) el.srcObject = stream || null;
+    const play = () => el.play?.().catch((e) => { if (e?.name === 'NotAllowedError') onBlocked(); });
+    play();
+    stream?.addEventListener?.('addtrack', play);
+    return () => stream?.removeEventListener?.('addtrack', play);
+  }, [stream, onBlocked]);
+  return <audio ref={ref} autoPlay playsInline className="mt-audio" />;
 }
 
 // ======================================================================
@@ -100,6 +119,8 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
   const [pinned, setPinned] = useState(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const [levels, setLevels] = useState({});
+  const [soundBlocked, setSoundBlocked] = useState(false); // browser wants a tap before playing sound
+  const onSoundBlocked = useCallback(() => setSoundBlocked(true), []);
   const [active, setActive] = useState(null);       // who talked last
   const [floats, setFloats] = useState([]);         // reactions flying up
   const [captions, setCaptions] = useState({});     // sid -> { name, text, at }
@@ -204,7 +225,7 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
 
   // What I send: screen, else (blurred) camera when the camera is on
   const videoOut = screenTrack || (camOn ? blur?.track || camTrack : null);
-  const streams = useMesh({ socket, meSid: phase === 'in' ? state?.me : null, peersInMyRoom: others.map((p) => p.sid), audioTrack: micTrack, videoTrack: videoOut });
+  const { streams, remoteLevels } = useMesh({ socket, meSid: phase === 'in' ? state?.me : null, peersInMyRoom: others.map((p) => p.sid), audioTrack: micTrack, videoTrack: videoOut });
   const localStream = useMemo(() => new MediaStream([micTrack, videoOut].filter(Boolean)), [micTrack, videoOut]);
 
   // Tell the room when my mic / camera changes
@@ -212,21 +233,27 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
   useEffect(() => { if (phase === 'in') socket.emit('meet:media', { mic: micOn && !!micTrack, cam: !!videoOut && !screenTrack ? camOn : false }); }, [phase, micOn, camOn, videoOut, screenTrack, micTrack, socket]);
 
   // ---------- 5. Who is talking ----------
+  // My level from my own mic; everyone else's from the connection stats.
   useEffect(() => {
     if (phase !== 'in') return undefined;
     meter.current = meter.current || new LevelMeter();
-    const t = setInterval(() => {
-      const m = meter.current;
-      if (state?.me && micTrack) m.watch(state.me, localStream);
-      for (const [sid, s] of Object.entries(streams)) m.watch(sid, s);
-      const lv = m.levels();
-      if (!micOn && state?.me) lv[state.me] = 0;
-      setLevels(lv);
-      const loud = Object.entries(lv).filter(([, v]) => v > 0.12).sort((a, b) => b[1] - a[1])[0];
-      if (loud) setActive(loud[0]);
+    let busy = false;
+    const t = setInterval(async () => {
+      if (busy) return; busy = true;
+      try {
+        const m = meter.current;
+        if (state?.me && micTrack) m.watch(state.me, localStream);
+        const remote = await remoteLevels();
+        for (const k of Object.keys(remote)) remote[k] = Math.min(1, remote[k] * 2); // stats are quieter than the mic meter
+        const lv = { ...m.levels(), ...remote };
+        if (!micOn && state?.me) lv[state.me] = 0;
+        setLevels(lv);
+        const loud = Object.entries(lv).filter(([, v]) => v > 0.12).sort((a, b) => b[1] - a[1])[0];
+        if (loud) setActive(loud[0]);
+      } finally { busy = false; }
     }, 400);
     return () => clearInterval(t);
-  }, [phase, streams, localStream, micTrack, micOn, state?.me]);
+  }, [phase, remoteLevels, localStream, micTrack, micOn, state?.me]);
 
   // ---------- 6. Captions: when the host turns them on, my browser captions my own voice ----------
   const captionsOk = captionsSupported();
@@ -384,6 +411,14 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
 
         {breakoutName && <div className="mt-banner">You’re in {breakoutName}. <button className="link-btn" onClick={() => { socket.emit('meet:help'); toast('The host was told you need help.'); }}>Ask for help</button></div>}
 
+        {/* Everyone's sound (see RemoteAudio) */}
+        {others.map((p) => streams[p.sid] && <RemoteAudio key={p.sid} stream={streams[p.sid]} onBlocked={onSoundBlocked} />)}
+        {soundBlocked && (
+          <button className="mt-sound-btn" onClick={() => {
+            document.querySelectorAll('audio.mt-audio').forEach((a) => a.play().catch(() => {}));
+            setSoundBlocked(false);
+          }}>🔊 Tap to turn on sound</button>
+        )}
         <main className="mt-main">
           {boardOpen ? (
             <>

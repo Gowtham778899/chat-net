@@ -19,7 +19,15 @@ export default function useMesh({ socket, meSid, peersInMyRoom, audioTrack, vide
   const tracks = useRef({ audio: audioTrack, video: videoTrack });
   const [streams, setStreams] = useState({}); // sid -> MediaStream of what they send
 
-  useEffect(() => { api('/ice').then((d) => { if (d.iceServers?.length) ice.current = d.iceServers; }).catch(() => {}); }, []);
+  // Load the STUN/TURN servers first, so connections can use the TURN relay
+  // (needed when people are on different networks). Connections wait for it (max 4 s).
+  const iceReady = useRef(null);
+  if (!iceReady.current) {
+    iceReady.current = Promise.race([
+      api('/ice').then((d) => { if (d.iceServers?.length) ice.current = d.iceServers; }).catch(() => {}),
+      new Promise((r) => setTimeout(r, 4000)),
+    ]);
+  }
 
   const signal = useCallback((to, data) => socket.emit('meet:signal', { to, data }), [socket]);
 
@@ -58,14 +66,18 @@ export default function useMesh({ socket, meSid, peersInMyRoom, audioTrack, vide
     for (const sid of [...pcs.current.keys()]) if (!want.has(sid)) drop(sid);
     for (const sid of want) {
       if (pcs.current.has(sid) || !(meSid < sid)) continue; // the other side will call me
-      const pc = connect(sid, true);
-      pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => signal(sid, { sdp: pc.localDescription.toJSON() })).catch(() => {});
+      iceReady.current.then(() => {
+        if (pcs.current.has(sid)) return;
+        const pc = connect(sid, true);
+        pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => signal(sid, { sdp: pc.localDescription.toJSON() })).catch(() => {});
+      });
     }
   }, [meSid, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Offers, answers and ICE candidates from others
   useEffect(() => {
     const onSignal = async ({ from, data }) => {
+      await iceReady.current;
       const pc = connect(from);
       try {
         if (data.sdp) {
@@ -108,5 +120,19 @@ export default function useMesh({ socket, meSid, peersInMyRoom, audioTrack, vide
   // Close everything when leaving
   useEffect(() => () => { for (const pc of pcs.current.values()) pc.close(); pcs.current.clear(); }, []);
 
-  return streams;
+  // How loud each person is right now (0–1), from the connection's own stats.
+  // (Reading other people's audio through Web Audio can silence it on Safari and
+  // some phones, so we never do that.)
+  const remoteLevels = useCallback(async () => {
+    const out = {};
+    await Promise.all([...pcs.current].map(async ([sid, pc]) => {
+      try {
+        const st = await pc.getStats();
+        st.forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') out[sid] = r.audioLevel; });
+      } catch { /* closed */ }
+    }));
+    return out;
+  }, []);
+
+  return { streams, remoteLevels };
 }

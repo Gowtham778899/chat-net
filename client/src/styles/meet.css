@@ -320,3 +320,7 @@
 .mt-email .btn-primary { justify-self: start; }
 .mt-ok { margin: 0; color: var(--success-text); font-size: var(--fs-sm); }
 .meet .mt-ok { color: #86efac; }
+
+/* Other people's sound plays from hidden <audio> elements (MeetRoom → RemoteAudio) */
+.mt-audio { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.mt-sound-btn { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 30; padding: 12px 22px; border-radius: var(--r-pill); background: var(--accent-grad, var(--accent)); color: var(--on-accent); font-weight: 700; box-shadow: var(--shadow-lg); }
