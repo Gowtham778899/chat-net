@@ -297,7 +297,7 @@ export default function AuthPage({ onAuth }) {
       <footer className="auth-footer">
         <span>from</span>
         <b>Chat Net</b>
-                <small style={{ opacity: 0.6, marginTop: 4 }}>Version 2.0 · Made in India 🇮🇳</small>
+                <small style={{ opacity: 0.6, marginTop: 4 }}>Version 2.0 · Made in china 🇮🇳</small>
       </footer>
       {concern && <GuestConcern onClose={() => setConcern(false)} />}
     </div>
