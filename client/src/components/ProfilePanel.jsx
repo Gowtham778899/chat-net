@@ -7,6 +7,7 @@ import { BlockedPanel, PrivacyPanel, SecurityPanel } from './AccountPanels';
 import { FocusPanel, MoodPanel, SecretChatsPanel } from './VibePanels';
 import { moodLine, whenText } from '../utils';
 import InstallApp from './InstallApp';
+import { MyQrDialog, QrScanner } from './QrCode';
 import Avatar from './Avatar';
 import { api } from '../api';
 import { BackIcon, CheckIcon, EditIcon, LogoutIcon } from './Icons';
@@ -63,6 +64,7 @@ function EditableField({ label, value, maxLength, onSave }) {
 
 export default function ProfilePanel({ me, conversations = [], initialSub, onClose, onUserUpdate, onLogout, onSupport, onStarred, getSocketId }) {
   const [sub, setSub] = useState(initialSub || null); // privacy | blocked | security …
+  const [qr, setQr] = useState(null); // 'mine' | 'scan' | 'link'
   useEffect(() => { if (initialSub) setSub(initialSub); }, [initialSub]);
   const [file, setFile] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -146,6 +148,17 @@ export default function ProfilePanel({ me, conversations = [], initialSub, onClo
           <Row icon="🛡️" title="Security" hint="Password and logged-in devices" onClick={() => setSub('security')} />
           <Row icon="⭐" title="Starred messages" hint="Messages you saved" onClick={onStarred} />
           <Row icon="🛟" title="Help & support" hint="Raise a concern with the Chat Net team" onClick={onSupport} />
+          <Row icon="📱" title="My QR code" hint="Let friends scan it to chat with you" onClick={() => setQr('mine')} />
+          <Row icon="💻" title="Link a device" hint="Log in on a computer by scanning its QR code" onClick={() => setQr('link')} />
+          {qr === 'mine' && <MyQrDialog me={me} onClose={() => setQr(null)} onScan={() => setQr('scan')} />}
+          {(qr === 'scan' || qr === 'link') && (
+            <QrScanner
+              title={qr === 'link' ? 'Link a device' : 'Scan a QR code'}
+              hint={qr === 'link' ? 'On the computer, open chatnet.co.in, tap “Log in with a QR code”, and point your camera at the code.' : 'Scan a friend’s Chat Net code, a meeting code, or a computer login code.'}
+              onClose={() => setQr(null)}
+              onResult={(text) => { setQr(null); window.dispatchEvent(new CustomEvent('chatnet:qr', { detail: text })); }}
+            />
+          )}
           <Row icon="🤖" title="Make a bot" hint="Create your own chat bots (opens Chat Net Bots)" onClick={() => window.open('/bots', '_blank')} />
           <InstallApp Row={Row} />
         </div>

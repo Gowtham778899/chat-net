@@ -64,6 +64,44 @@ async function postCard(req, m, target) {
   return message;
 }
 
+// ---------- Group call (the call button in a group) ----------
+// Starts a meeting for the group with no waiting room, posts its card in the group and
+// rings the members. If the group already has a call going, you join that one instead.
+const groupCalls = new Map(); // groupId -> meeting code
+router.post('/group-call', safe(async (req, res) => {
+  const kind = req.body.kind === 'voice' ? 'voice' : 'video';
+  const target = await resolveTarget(req.userId, { group: req.body.group });
+  if (target.error) return res.status(400).json({ error: target.error });
+  const g = target.groupDoc;
+  const running = groupCalls.get(String(g._id));
+  if (running && live.isLive(running)) {
+    const m = await findByCode(running);
+    if (m && !m.endedAt && !m.cancelled) {
+      if (!m.invitees.map(String).includes(String(req.userId)) && String(m.host) !== String(req.userId)) { m.invitees.push(req.userId); await m.save(); }
+      return res.json({ meeting: await meetOut(m, req.userId), joined: true });
+    }
+  }
+  let m = null;
+  for (let i = 0; i < 5 && !m; i++) {
+    try {
+      m = await Meet.create({
+        code: makeCode(), title: `${g.name} call`.slice(0, 100), host: req.userId, durationMin: 60,
+        invitees: g.members.filter((u) => String(u) !== String(req.userId)),
+        passcode: makePasscode(), waitingRoom: false,
+      });
+    } catch (err) { if (err.code !== 11000) throw err; }
+  }
+  groupCalls.set(String(g._id), m.code);
+  const message = await postCard(req, m, target);
+  m.cards.push(message._id); await m.save();
+  // Ring everyone else in the group (their app shows Join / Decline)
+  const me = await User.findById(req.userId).select('name avatarUrl avatarColor').lean();
+  const io = req.app.get('io');
+  const ring = { code: m.code, kind, group: { _id: String(g._id), name: g.name, avatarUrl: g.avatarUrl }, from: { _id: String(req.userId), name: me?.name, avatarUrl: me?.avatarUrl, avatarColor: me?.avatarColor } };
+  for (const u of g.members) if (String(u) !== String(req.userId)) io.to(String(u)).emit('call:group', ring);
+  res.status(201).json({ meeting: await meetOut(m, req.userId), message: forUser(message, req.userId) });
+}));
+
 // ---------- New meeting ----------
 router.post('/', safe(async (req, res) => {
   const title = clean(req.body.title, 100) || 'Meeting';

@@ -61,6 +61,7 @@ export function callLabel(msg, myId) {
 
 export function previewText(msg, myId) {
   if (!msg) return '';
+  if (msg.gone) return '⏱️ Message disappeared';
   if (msg.removedByAdmin) return '🚫 Message removed';
   if (msg.deleted) return msg.from === myId ? '🚫 You deleted this message' : '🚫 This message was deleted';
   if (msg.masked) return msg.text;
@@ -162,6 +163,20 @@ export function chime() {
   } catch { /* no sound available */ }
 }
 // Desktop notification when the tab is in the background
+// Soft "pop" for a new message in a chat that isn't open
+let popCtx = null;
+export function pop() {
+  try {
+    popCtx = popCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (popCtx.state === 'suspended') popCtx.resume();
+    const t = popCtx.currentTime;
+    const o = popCtx.createOscillator(); const g = popCtx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1320, t + 0.08);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(popCtx.destination); o.start(t); o.stop(t + 0.2);
+  } catch { /* no sound */ }
+}
+
 export function notifyBrowser(title, body) {
   try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') new Notification(title, { body, icon: '/icon-512.png' }); } catch { /* ignore */ }
 }

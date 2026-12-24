@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api, API_BASE, getToken, hasChatLock, setChatLock, setLockedHandler } from '../api';
 import MeetRoom from './meet/MeetRoom';
-import { chime, notifyBrowser } from '../utils';
+import { chime, notifyBrowser, pop, previewText } from '../utils';
+import { GroupCallRing, isMuted } from './ChatSettings';
+import { QrApproveDialog, readCode } from './QrCode';
 import { UnlockDialog } from './VibePanels';
 import { makeId } from '../utils';
 import Sidebar from './Sidebar';
@@ -32,7 +34,18 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
   const [catchUp, setCatchUp] = useState(null); // { chatId, unread } when you open a chat with lots of new messages
   const [toastMsg, setToastMsg] = useState('');
   // Open meeting (code). A link like chatnet.co.in/meet/abc-defg-hij opens it straight away.
-  const [meetCode, setMeetCode] = useState(() => (location.pathname.match(/^\/meet\/([a-z0-9-]{6,20})$/i) || [])[1] || null);
+  const [meetCode, setMeetCodeRaw] = useState(() => (location.pathname.match(/^\/meet\/([a-z0-9-]{6,20})$/i) || [])[1] || null);
+  const [meetStart, setMeetStart] = useState(null); // { voice, auto } for group calls
+  const setMeetCode = useCallback((code, start = null) => { setMeetStart(start); setMeetCodeRaw(code); }, []);
+  // Per-chat extras: my prefs (pin / mute / archive / wallpaper) and the disappearing timer,
+  // for chats that aren't in the list yet (the list items carry their own copy)
+  const [extra, setExtra] = useState({}); // chatId -> { prefs, disappear }
+  const [defaultWallpaper, setDefaultWallpaper] = useState(null);
+  const [ring, setRing] = useState(null);       // incoming group call
+  const [qrApprove, setQrApprove] = useState(null); // a computer asking to log in (QR code id)
+  const extraRef = useRef({});
+  extraRef.current = extra;
+  const declineRing = useCallback(() => setRing(null), []);
   const toastTimer = useRef(null);
   const notify = useCallback((t) => { setToastMsg(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToastMsg(''), 4000); }, []);
   const meRef = useRef(me);
@@ -154,6 +167,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     try {
       const d = await api('/messages/conversations');
       setConversations(d.conversations);
+      setDefaultWallpaper(d.defaultWallpaper || null);
       setOnline((o) => {
         const next = { ...o };
         d.conversations.forEach((c) => {
@@ -189,7 +203,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     (chat) => {
       if (!socket || !chat) return;
       socket.emit('messages:read', chat.isGroup ? { group: chat._id } : { from: chat._id });
-      setConversations((cs) => cs.map((c) => (c.user._id === chat._id ? { ...c, unread: 0 } : c)));
+      setConversations((cs) => cs.map((c) => (c.user._id === chat._id ? { ...c, unread: 0, mentions: 0 } : c)));
     },
     [socket]
   );
@@ -204,10 +218,12 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       setConversations((cs) => {
         const existing = cs.find((c) => c.user._id === pid);
         if (!existing) return cs;
+        const away = incoming && !(isActive && document.visibilityState === 'visible');
         const updated = {
           ...existing,
           lastMessage: msg,
-          unread: incoming && !(isActive && document.visibilityState === 'visible') ? existing.unread + 1 : existing.unread,
+          unread: away ? existing.unread + 1 : existing.unread,
+          mentions: away && (msg.mentions || []).includes(me._id) ? (existing.mentions || 0) + 1 : existing.mentions || 0,
         };
         return [updated, ...cs.filter((c) => c.user._id !== pid)];
       });
@@ -243,7 +259,28 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         if (msg.from !== me._id && document.visibilityState === 'visible') markRead(peerRef.current);
       }
       if (msg.from !== me._id) setTyping((t) => (t[pid] === true || t[pid] === msg.from ? { ...t, [pid]: false } : t));
+      alertNew(msg, pid);
       bumpConversation(msg);
+    };
+
+    // Sound + pop-up for a new message, unless the chat is open, muted (an @mention still
+    // gets through) or Focus mode is on
+    const alertNew = (msg, pid) => {
+      if (msg.from === me._id || msg.type === 'system' || msg.auto) return;
+      const conv = convRef.current.find((c) => c.user._id === pid);
+      const viewing = peerRef.current?._id === pid && document.visibilityState === 'visible';
+      const mentioned = (msg.mentions || []).includes(me._id);
+      const focus = meRef.current.focus;
+      if (viewing || (isMuted(conv?.prefs || extraRef.current[pid]?.prefs) && !mentioned)) return;
+      if (focus && !(focus.allowed || []).includes(pid) && !mentioned) return;
+      pop();
+      const chat = conv?.user;
+      const sender = chat?.isGroup ? chat.members?.find((u) => u._id === msg.from)?.name.split(' ')[0] : chat?.name;
+      const locked = (meRef.current.lockedChats || []).includes(pid);
+      const body = locked ? 'New message' : previewText(msg, me._id);
+      if (!chat) notifyBrowser('Chat Net', 'New message');
+      else if (chat.isGroup) notifyBrowser(chat.name, mentioned ? `${sender || 'Someone'} mentioned you: ${body}` : `${sender || 'Someone'}: ${body}`);
+      else notifyBrowser(chat.name, body);
     };
 
     const setStatus = (match, status) => {
@@ -312,6 +349,13 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       const msg = `📹 “${mt.title}” starts ${mt.inMin > 0 ? `in ${mt.inMin} min` : 'now'}. Open Meet to join.`;
       notify(msg); chime(); notifyBrowser('Chat Net meeting', msg);
     };
+    // Disappearing-messages timer changed in a chat (server: routes/chats.js)
+    const onChatSettings = ({ chat, disappearSeconds }) => {
+      setConversations((cs) => cs.map((c) => (c.user._id === chat ? { ...c, disappear: disappearSeconds } : c)));
+      setExtra((x) => ({ ...x, [chat]: { ...x[chat], disappear: disappearSeconds } }));
+    };
+    // Someone started a group call (server: routes/meet.js group-call)
+    const onGroupCall = (r) => { if (r.from._id !== me._id) setRing(r); };
     const onMood = ({ userId, mood }) => userId !== me._id && patchUser(userId, { mood: mood || undefined });
     const onFocus = ({ userId, focusUntil }) => userId !== me._id && patchUser(userId, { focusUntil: focusUntil || undefined });
 
@@ -321,7 +365,7 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     const handlers = {
       'message:new': onNew, 'messages:delivered': onDelivered, 'messages:read': onRead, presence: onPresence, typing: onTyping,
       'conversation:read': onConvRead, 'message:patch': onPatch, 'message:removed': onRemoved, 'group:update': onGroup,
-      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'meet:reminder': onMeetReminder, 'support:update': onSupport, 'status:new': onStatus, 'status:viewed': onStatus,
+      'group:removed': onGroupRemoved, 'scheduled:failed': onSchedFailed, 'user:mood': onMood, 'user:focus': onFocus, 'meet:reminder': onMeetReminder, 'support:update': onSupport, 'chat:settings': onChatSettings, 'call:group': onGroupCall, 'status:new': onStatus, 'status:viewed': onStatus,
     };
     Object.entries(handlers).forEach(([e, h]) => socket.on(e, h));
     return () => Object.entries(handlers).forEach(([e, h]) => socket.off(e, h));
@@ -348,6 +392,9 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
       const unread = convRef.current.find((c) => c.user._id === chat._id)?.unread || 0;
       setCatchUp(unread >= 10 ? { chatId: chat._id, unread } : null);
       setPeer(chat);
+      if (!convRef.current.some((c) => c.user._id === chat._id)) {
+        api(`/chats/settings/${chat._id}`).then((d) => setExtra((x) => ({ ...x, [chat._id]: { ...x[chat._id], disappear: d.disappearSeconds } }))).catch(() => {});
+      }
       if (!chat.isGroup) {
         // Get the latest online / last seen status (the list may be out of date)
         api(`/users/${chat._id}`)
@@ -385,6 +432,79 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
     history.replaceState(null, '', location.pathname);
     api(`/users/${id}`).then(({ user: u }) => openChat(u)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Links from QR codes: chatnet.co.in/u/<username> (chat with them), /qr/<id> (log in a computer)
+  const openUsername = useCallback((username) => {
+    api(`/users/by-username/${username}`)
+      .then(({ user: u }) => (u._id === me._id ? notify('That’s your own QR code 🙂') : openChat(u)))
+      .catch((e) => notify(e.message));
+  }, [me._id, notify, openChat]);
+  const handleCode = useCallback((text) => {
+    const c = readCode(text);
+    if (c.type === 'user') openUsername(c.username);
+    else if (c.type === 'qr') setQrApprove(c.id);
+    else if (c.type === 'meet') setMeetCode(c.code);
+    else if (c.type === 'link') { if (confirm(`Open this link?\n\n${c.url}`)) window.open(c.url, '_blank', 'noopener'); }
+    else notify(`QR code says: ${c.text.slice(0, 200)}`);
+  }, [openUsername, notify, setMeetCode]);
+  useEffect(() => {
+    const u = location.pathname.match(/^\/u\/([a-z0-9_.]{3,20})\/?$/i);
+    const q = location.pathname.match(/^\/qr\/([A-Za-z0-9_-]{20,40})\/?$/);
+    if (u || q) history.replaceState(null, '', '/');
+    if (u) openUsername(u[1].toLowerCase());
+    if (q) setQrApprove(q[1]);
+    const onScan = (e) => handleCode(e.detail);
+    const onUser = (e) => { if (e.detail !== meRef.current.username) openUsername(e.detail); };
+    window.addEventListener('chatnet:qr', onScan);
+    window.addEventListener('chatnet:user', onUser);
+    return () => { window.removeEventListener('chatnet:qr', onScan); window.removeEventListener('chatnet:user', onUser); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Disappearing messages: hide them the moment their time is up (the server deletes them soon after)
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = Date.now();
+      const gone = (m) => m?.expiresAt && new Date(m.expiresAt).getTime() <= now;
+      setMessages((ms) => (ms.some(gone) ? ms.filter((m) => !gone(m)) : ms));
+      setConversations((cs) => (cs.some((c) => gone(c.lastMessage) && !c.lastMessage.gone)
+        ? cs.map((c) => (gone(c.lastMessage) ? { ...c, lastMessage: { ...c.lastMessage, gone: true } } : c)) : cs));
+    }, 10000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ---------- Chat settings ----------
+  const prefsOf = (id) => extra[id]?.prefs || conversations.find((c) => c.user._id === id)?.prefs || {};
+  const disappearOf = (id) => extra[id]?.disappear ?? conversations.find((c) => c.user._id === id)?.disappear ?? 0;
+  const setChatPref = useCallback(async (chatId, patch) => {
+    try {
+      const d = await api(`/chats/prefs/${chatId}`, { method: 'PATCH', body: patch });
+      if (chatId === 'default') {
+        setDefaultWallpaper(d.pref.wallpaper || null);
+        if (patch.applyToAll) {
+          setConversations((cs) => cs.map((c) => ({ ...c, prefs: { ...c.prefs, wallpaper: null } })));
+          setExtra((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, { ...v, prefs: v.prefs && { ...v.prefs, wallpaper: null } }])));
+        }
+      } else {
+        setConversations((cs) => cs.map((c) => (c.user._id === chatId ? { ...c, prefs: d.pref } : c)));
+        setExtra((x) => ({ ...x, [chatId]: { ...x[chatId], prefs: d.pref } }));
+      }
+      return d.pref;
+    } catch (e) { alert(e.message); return null; }
+  }, []);
+  const setDisappear = async (chat, seconds) => {
+    const d = await api(`/chats/settings/${chat._id}`, { method: 'PUT', body: { disappearSeconds: seconds } });
+    setExtra((x) => ({ ...x, [chat._id]: { ...x[chat._id], disappear: d.disappearSeconds } }));
+    setConversations((cs) => cs.map((c) => (c.user._id === chat._id ? { ...c, disappear: d.disappearSeconds } : c)));
+    if (d.message) addMessage(d.message);
+  };
+  // Call button in a group: start (or join) the group's call
+  const startGroupCall = async (kind) => {
+    if (!peer?.isGroup) return;
+    try {
+      const d = await api('/meet/group-call', { method: 'POST', body: { group: peer._id, kind } });
+      setMeetCode(d.meeting.code, { voice: kind === 'voice', auto: true });
+    } catch (e) { alert(e.message); }
+  };
 
   // The server says a chat is locked again (token expired): ask for the PIN
   useEffect(() => {
@@ -540,6 +660,8 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onOpenLocked={(chat) => setUnlockFor({ chat })}
         onJoinMeet={setMeetCode}
         getSocketId={() => socket?.id}
+        onPref={setChatPref}
+        onMarkRead={markRead}
       />
       <ChatWindow
         me={me}
@@ -568,6 +690,15 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
         onGroupUpdate={(g) => { setPeer(g); setConversations((cs) => cs.map((c) => (c.user._id === g._id ? { ...c, user: g } : c))); }}
         onLeftGroup={(id) => { setConversations((cs) => cs.filter((c) => c.user._id !== id)); setPeer(null); }}
         onCall={(kind) => peer && !peer.isGroup && callApi.startCall(peer, kind)}
+        onGroupCall={startGroupCall}
+        socket={socket}
+        prefs={peer ? prefsOf(peer._id) : {}}
+        disappear={peer ? disappearOf(peer._id) : 0}
+        defaultWallpaper={defaultWallpaper}
+        onPref={(patch) => peer && setChatPref(peer._id, patch)}
+        onDefaultWallpaper={(w, applyToAll) => setChatPref('default', { wallpaper: w, applyToAll })}
+        onSetDisappear={(s) => setDisappear(peer, s)}
+        onOpenUsername={openUsername}
         onBack={() => setPeer(null)}
         callBusy={!!callApi.call}
       />
@@ -580,9 +711,19 @@ export default function ChatApp({ me, onLogout, onUserUpdate }) {
           me={me}
           socket={socket}
           conversations={conversations}
+          start={meetStart}
           onClose={() => { setMeetCode(null); if (location.pathname.startsWith('/meet/')) history.replaceState(null, '', '/'); }}
         />
       )}
+      {ring && !meetCode && (
+        <GroupCallRing
+          ring={ring}
+          muted={isMuted(prefsOf(ring.group._id))}
+          onJoin={() => { const r = ring; setRing(null); setMeetCode(r.code, { voice: r.kind === 'voice', auto: true }); }}
+          onDecline={declineRing}
+        />
+      )}
+      {qrApprove && <QrApproveDialog id={qrApprove} notify={notify} onClose={() => setQrApprove(null)} />}
       {toastMsg && <div className="app-toast" role="status" onClick={() => setToastMsg('')}>{toastMsg}</div>}
     </div>
   );

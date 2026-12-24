@@ -16,6 +16,7 @@
      call screen + call history ................... calls.css
      Meet tab + meeting room (Zoom-style) ......... meet.css
      AI button, AI panel, AI dialogs .............. ai.css
+     pin/mute/archive, wallpapers, music, QR ...... extras.css
 
    The admin panel (/admin) does not use these files; see src/admin/.
    ===================================================================== */
@@ -31,3 +32,4 @@
 @import './calls.css';
 @import './meet.css';
 @import './ai.css';
+@import './extras.css';

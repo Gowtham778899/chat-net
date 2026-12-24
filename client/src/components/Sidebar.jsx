@@ -1,6 +1,7 @@
 // Left side of the app: chat list with search, and the panels opened from the tab bar
 // (new chat, status, calls, meet, profile, support, starred). Styles: styles/layout.css and styles/panels.css
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MuteDialog, RowMenu, isMuted } from './ChatSettings';
 import Avatar from './Avatar';
 import { api } from '../api';
 import { inFocus, listTime, moodLine, previewText, whenText } from '../utils';
@@ -70,8 +71,48 @@ function NewChatPanel({ onClose, onPick, online, onNewGroup }) {
   );
 }
 
-export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId, onJoinMeet }) {
+// Long-press (phones) or right-click (computers) on a chat opens its menu
+function useLongPress(onOpen) {
+  const t = useRef(null);
+  const fired = useRef(false);
+  const clear = () => { clearTimeout(t.current); t.current = null; };
+  return {
+    onPointerDown: (e) => {
+      if (e.pointerType === 'mouse') return;
+      fired.current = false;
+      const at = { x: e.clientX, y: e.clientY };
+      t.current = setTimeout(() => { fired.current = true; onOpen(at); }, 500);
+    },
+    onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear, onPointerMove: (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clear(); },
+    onContextMenu: (e) => { e.preventDefault(); clear(); onOpen({ x: e.clientX, y: e.clientY }); },
+    onClickCapture: (e) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } },
+  };
+}
+
+function ChatRow({ conv, children, onMenu, ...rest }) {
+  const press = useLongPress((at) => onMenu(conv, at));
+  return <button {...rest} {...press}>{children}</button>;
+}
+
+// "Turn on notifications" (only while the browser hasn't been asked yet)
+function NotifBanner() {
+  const [show, setShow] = useState(() => 'Notification' in window && Notification.permission === 'default' && !localStorage.getItem('chatnet_notif_dismissed'));
+  if (!show) return null;
+  const hide = () => { localStorage.setItem('chatnet_notif_dismissed', '1'); setShow(false); };
+  return (
+    <div className="notif-banner">
+      🔔 Get a pop-up for new messages.
+      <button onClick={() => Notification.requestPermission().finally(() => setShow(false))}>Turn on</button>
+      <button className="x" onClick={hide} aria-label="Not now">✕</button>
+    </div>
+  );
+}
+
+export default function Sidebar({ me, conversations, activeId, onSelect, online, typing, onLogout, hidden, onCall, callBusy, onUserUpdate, supportKey, statusKey, getSocketId, onJoinMeet, onPref, onMarkRead }) {
   const [filter, setFilter] = useState('');
+  const [archivedView, setArchivedView] = useState(false);
+  const [rowMenu, setRowMenu] = useState(null); // { conv, at }
+  const [muteFor, setMuteFor] = useState(null);  // conversation being muted
   // chats | new | status | calls | meet | profile … (the app icon's "New meeting" shortcut opens with ?open=meet)
   const [view, setView] = useState(() => (new URLSearchParams(location.search).get('open') === 'meet' ? 'meet' : 'chats'));
   const showNew = view === 'new';
@@ -95,10 +136,25 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
   }, [statusKey, view]);
   useEffect(() => { if (view === 'support') setSeenSupport(supportKey); }, [view, supportKey]);
 
-  const shown = conversations.filter((c) => {
-    const f = filter.trim().toLowerCase();
-    return !f || c.user.name.toLowerCase().includes(f) || (c.user.username || '').includes(f);
-  });
+  const f = filter.trim().toLowerCase();
+  const matches = (c) => !f || c.user.name.toLowerCase().includes(f) || (c.user.username || '').includes(f);
+  const archived = conversations.filter((c) => c.prefs?.archived);
+  // Search looks through everything; otherwise archived chats live in their own folder
+  const base = f ? conversations.filter(matches) : archivedView ? archived : conversations.filter((c) => !c.prefs?.archived);
+  // Pinned chats first (newest pin on top), then by latest message
+  const pinnedAt = (c) => (c.prefs?.pinnedAt && !c.prefs?.archived ? new Date(c.prefs.pinnedAt).getTime() : 0);
+  const shown = [...base].sort((a, b) => pinnedAt(b) - pinnedAt(a));
+  const archivedUnread = archived.filter((c) => c.unread > 0).length;
+  useEffect(() => { if (archivedView && !archived.length) setArchivedView(false); }, [archivedView, archived.length]);
+
+  const rowAction = (action) => {
+    const c = rowMenu.conv;
+    setRowMenu(null);
+    if (action === 'pin') onPref(c.user._id, { pinned: !c.prefs?.pinnedAt });
+    if (action === 'archive') onPref(c.user._id, { archived: !c.prefs?.archived });
+    if (action === 'read') onMarkRead(c.user);
+    if (action === 'mute') { if (isMuted(c.prefs)) onPref(c.user._id, { mute: 'off' }); else setMuteFor(c); }
+  };
 
   return (
     <aside className={`sidebar ${hidden ? 'mobile-hidden' : ''}`}>
@@ -157,14 +213,31 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
             <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search chats" />
           </div>
 
+          <NotifBanner />
           <div className="list">
+            {archivedView && !f && (
+              <div className="archived-head">
+                <button onClick={() => setArchivedView(false)} aria-label="Back to chats">← Chats</button>
+                <span>Archived chats stay here when new messages arrive. Long-press or right-click to unarchive.</span>
+              </div>
+            )}
+            {!archivedView && !f && archived.length > 0 && (
+              <button className="archived-row" onClick={() => setArchivedView(true)}>
+                <span className="arch-ic" aria-hidden="true">🗂️</span>
+                Archived
+                {archivedUnread > 0 ? <span className="badge muted">{archivedUnread}</span> : <small className="row-time">{archived.length}</small>}
+              </button>
+            )}
             {conversations.length === 0 && (
               <div className="empty-note">
                 <p>No chats yet.</p>
                 <button className="btn-primary small" onClick={() => setShowNew(true)}>Start a new chat</button>
               </div>
             )}
-            {shown.map(({ user, lastMessage, unread }) => {
+            {shown.map((conv) => {
+              const { user, lastMessage, unread, prefs, mentions } = conv;
+              const muted = isMuted(prefs);
+              const pinned = !!prefs?.pinnedAt && !prefs?.archived;
               const mine = lastMessage?.from === me._id;
               const isTyping = typing[user._id];
               const typingWho = user.isGroup && isTyping ? user.members?.find((u) => u._id === isTyping)?.name.split(' ')[0] : null;
@@ -173,7 +246,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
               const lockedChat = (me.lockedChats || []).includes(user._id) || lastMessage?.masked;
               const mood = !user.isGroup && moodLine(user);
               return (
-                <button key={user._id} className={`row ${activeId === user._id ? 'active' : ''}`} onClick={() => onSelect(user)}>
+                <ChatRow key={user._id} conv={conv} onMenu={(c, at) => setRowMenu({ conv: c, at })} className={`row ${activeId === user._id ? 'active' : ''} ${pinned ? 'pinned' : ''}`} onClick={() => onSelect(user)}>
                   <Avatar user={user} online={!user.isGroup && online[user._id]} />
                   <div className="row-body">
                     <div className="row-top">
@@ -191,13 +264,20 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
                           {lastMessage ? previewText(lastMessage, me._id) : mood || (user.isGroup ? 'Group created' : '')}
                         </span>
                       )}
-                      {unread > 0 && <span className={`badge ${me.focus && !(me.focus.allowed || []).includes(user._id) ? 'muted' : ''}`}>{unread}</span>}
+                      <span className="row-icons">
+                        {muted && <span title="Muted" aria-label="Muted">🔕</span>}
+                        {pinned && <span title="Pinned" aria-label="Pinned">📌</span>}
+                      </span>
+                      {mentions > 0 && <span className="badge mention" title="You were mentioned">@</span>}
+                      {unread > 0 && <span className={`badge ${muted || (me.focus && !(me.focus.allowed || []).includes(user._id)) ? 'muted' : ''}`}>{unread}</span>}
                     </div>
                   </div>
-                </button>
+                </ChatRow>
               );
             })}
           </div>
+          {rowMenu && <RowMenu conv={rowMenu.conv} at={rowMenu.at} onAction={rowAction} onClose={() => setRowMenu(null)} />}
+          {muteFor && <MuteDialog name={muteFor.user.name} prefs={muteFor.prefs} onClose={() => setMuteFor(null)} onPick={(v) => { onPref(muteFor.user._id, { mute: v }); setMuteFor(null); }} />}
         </>
       )}
       <Dock view={['newgroup'].includes(view) ? 'new' : ['starred', 'support'].includes(view) ? 'profile' : view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} statusDot={statusUnseen && view !== 'status'} />

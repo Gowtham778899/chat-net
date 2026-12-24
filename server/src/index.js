@@ -94,6 +94,8 @@ app.use('/api/secret', requireAuth, secretRoutes);
 app.use('/api/meet', requireAuth, require('./routes/meet'));             // Zoom-style meetings
 app.use('/api/vibe', requireAuth, vibeRoutes);
 app.use('/api/bots', requireAuth, require('./routes/bots'));   // Chat Net Bots console (/bots)
+app.use('/api/chats', requireAuth, require('./routes/chats')); // pin / mute / archive / wallpaper / disappearing / music search
+app.use('/api/qr-login', require('./routes/qrLogin'));         // log in on a computer by scanning a QR code
 app.use('/api/bot', require('./routes/botApi'));                  // Bot API for programmers (token in the address)
 app.use('/api/support/public', supportRoutes.publicRouter); // raise a concern without logging in
 app.use('/api/support', requireAuth, supportRoutes);
@@ -140,6 +142,7 @@ mongoose
     adminLogin.bootstrapOwner();
     require('./migrations').runMigrations(); // one-time clean-ups (migrations.js)
     scheduler.start(io);
+    require('./disappear').startSweeper(); // disappearing messages
     server.listen(PORT, () => console.log(`🚀 Chat Net server running on http://localhost:${PORT}`));
   })
   .catch((err) => {

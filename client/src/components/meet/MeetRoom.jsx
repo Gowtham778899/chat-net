@@ -94,7 +94,8 @@ function RemoteAudio({ stream, onBlocked }) {
 }
 
 // ======================================================================
-export default function MeetRoom({ code, me: user, socket, conversations = [], onClose }) {
+// start: { voice: true } starts with the camera off and the mic on (group voice call); { auto: true } joins straight away
+export default function MeetRoom({ code, me: user, socket, conversations = [], onClose, start = null }) {
   const [phase, setPhase] = useState('loading');   // loading | prejoin | joining | waiting | in | ended | error
   const [info, setInfo] = useState(null);          // meeting details from the server
   const [error, setError] = useState('');
@@ -105,6 +106,7 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
   const [micTrack, setMicTrack] = useState(null);
   const [camTrack, setCamTrack] = useState(null);
   const [micOn, setMicOn] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false); // camera / mic question answered
   const [camOn, setCamOn] = useState(true);
   const [screenTrack, setScreenTrack] = useState(null);
   const [blur, setBlur] = useState(null);           // { track, stop } while blur is on
@@ -151,8 +153,10 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
       catch { try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { stream = null; } }
       if (!alive) { stream?.getTracks().forEach((t) => t.stop()); return; }
       const a = stream?.getAudioTracks()[0] || null; const v = stream?.getVideoTracks()[0] || null;
-      if (a) a.enabled = false;
-      setMicTrack(a); setCamTrack(v); setCamOn(!!v);
+      const call = !!start; // group calls start with the mic on
+      if (a) a.enabled = call;
+      setMicTrack(a); setCamTrack(v); setCamOn(!!v && !start?.voice); setMicOn(call && !!a);
+      setMediaReady(true);
     })();
     return () => { alive = false; };
   }, [code]);
@@ -175,6 +179,11 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
   }, []);
 
   // ---------- 2. Join ----------
+  // Group calls (start.auto) join as soon as the camera / mic question is answered
+  const autoJoined = useRef(false);
+  useEffect(() => {
+    if (start?.auto && phase === 'prejoin' && mediaReady && !autoJoined.current) { autoJoined.current = true; join(); }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const join = () => {
     setError(''); setPhase('joining');
     socket.emit('meet:join', { code, passcode }, (r) => {
@@ -230,6 +239,8 @@ export default function MeetRoom({ code, me: user, socket, conversations = [], o
 
   // Tell the room when my mic / camera changes
   useEffect(() => { if (micTrack) micTrack.enabled = micOn; }, [micTrack, micOn]);
+  // Camera off = track paused, so the camera light goes off too (voice calls start like this)
+  useEffect(() => { if (camTrack) camTrack.enabled = camOn; }, [camTrack, camOn]);
   useEffect(() => { if (phase === 'in') socket.emit('meet:media', { mic: micOn && !!micTrack, cam: !!videoOut && !screenTrack ? camOn : false }); }, [phase, micOn, camOn, videoOut, screenTrack, micTrack, socket]);
 
   // ---------- 5. Who is talking ----------

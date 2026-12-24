@@ -29,6 +29,15 @@ router.patch('/me', async (req, res) => {
   res.json({ user: user.toSelf() });
 });
 
+// Profile links and QR codes: chatnet.co.in/u/<username>
+router.get('/by-username/:username', async (req, res) => {
+  const username = String(req.params.username || '').toLowerCase().replace(/^@/, '');
+  if (!/^[a-z0-9_.]{3,20}$/.test(username)) return res.status(404).json({ error: 'No one has that username.' });
+  const user = await User.findOne({ username, $nor: [{ isBot: true, banned: true }] });
+  if (!user) return res.status(404).json({ error: 'No one has that username.' });
+  res.json({ user: user.toCard() });
+});
+
 router.get('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found' });
   const user = await User.findById(req.params.id);

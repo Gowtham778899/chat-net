@@ -17,13 +17,22 @@ import { PollDialog, TodoDialog, ExpenseDialog, LocationDialog, BalancesSheet } 
 import { SetPinDialog } from './VibePanels';
 import { moodLine, inFocus, whenText } from '../utils';
 import AIAgent from './AIAgent';
+import ListenTogether from './ListenTogether';
+import { DisappearDialog, MuteDialog, WallpaperDialog, disappearLabel, isMuted, muteText } from './ChatSettings';
+import { useDarkMode, wallpaperStyle } from '../wallpapers';
 import ReportDialog from './ReportDialog';
 import useVoiceRecorder, { MAX_SECONDS } from '../hooks/useVoiceRecorder';
 import { dayLabel, formatDuration, lastSeenText, memberNames, nameColor, shrinkImage } from '../utils';
 import { AttachIcon, CameraIcon, BackIcon, ChevronIcon, CloseIcon, EditIcon, MicIcon, PhoneIcon, ReplyIcon, SearchIcon, SendIcon, SmileIcon, TrashIcon, VideoIcon } from './Icons';
 
-export default function ChatWindow({ me, peer, messages, loading, online, onlineMap = {}, typing, conversations = [], notify = () => {}, tools, onJoinMeet, catchUp, onDismissCatchUp, jumpTo, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate, actions, onOpenChat, onGroupUpdate, onLeftGroup }) {
+export default function ChatWindow({ me, peer, messages, loading, online, onlineMap = {}, typing, conversations = [], notify = () => {}, tools, onJoinMeet, catchUp, onDismissCatchUp, jumpTo, onSend, onSendImage, onSendGif, onSendSticker, onSendVoice, onTyping, onCall, onBack, callBusy, onUserUpdate, actions, onOpenChat, onGroupUpdate, onLeftGroup,
+  onGroupCall, socket, prefs = {}, disappear = 0, defaultWallpaper, onPref, onDefaultWallpaper, onSetDisappear }) {
   const isGroup = !!peer?.isGroup;
+  const [xDialog, setXDialog] = useState(null); // 'mute' | 'disappear' | 'wallpaper'
+  const [musicKey, setMusicKey] = useState(0);   // bump to open Listen together
+  const [mention, setMention] = useState(null);  // { q, start, end, idx } while typing @name in a group
+  const dark = useDarkMode();
+  const wallpaper = prefs.wallpaper || defaultWallpaper || null;
   const [menu, setMenu] = useState(null); // { m, anchor }
   const [reactFor, setReactFor] = useState(null);
   const [forwardMsg, setForwardMsg] = useState(null);
@@ -218,6 +227,12 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
 
   const handleChange = (e) => {
     setText(e.target.value);
+    // "@pri" in a group → suggest members
+    if (isGroup) {
+      const caret = e.target.selectionStart ?? e.target.value.length;
+      const m = /(^|\s)@([a-z0-9_.]{0,20})$/i.exec(e.target.value.slice(0, caret));
+      setMention(m ? { q: m[2].toLowerCase(), start: caret - m[2].length - 1, end: caret, idx: 0 } : null);
+    }
     if (!isTypingRef.current) {
       isTypingRef.current = true;
       onTyping(true);
@@ -227,6 +242,21 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   };
 
   useEffect(() => () => clearTimeout(typingTimer.current), []);
+
+  const mentionList = useMemo(() => {
+    if (!mention || !isGroup) return [];
+    const q = mention.q;
+    const list = (peer.members || []).filter((u) => u._id !== me._id && (!q || u.username?.startsWith(q) || u.name.toLowerCase().split(' ').some((w) => w.startsWith(q))));
+    const all = peer.admins?.includes(me._id) && 'everyone'.startsWith(q) ? [{ _id: 'everyone', name: 'Everyone in this group', username: 'everyone' }] : [];
+    return [...all, ...list].slice(0, 6);
+  }, [mention, isGroup, peer, me._id]);
+  const insertMention = (u) => {
+    const next = `${text.slice(0, mention.start)}@${u.username} ${text.slice(mention.end)}`;
+    const caret = mention.start + u.username.length + 2;
+    setText(next);
+    setMention(null);
+    requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(caret, caret); });
+  };
 
   const send = (e) => {
     e?.preventDefault();
@@ -326,6 +356,12 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
   return (
     <section className={`chat-window ${(replyTo || editing) ? 'has-reply' : ''}`}>
       {reporting && <ReportDialog user={peer} onClose={() => setReporting(false)} />}
+      {xDialog === 'mute' && <MuteDialog name={peer.name} prefs={prefs} onClose={() => setXDialog(null)} onPick={(v) => { onPref({ mute: v }); setXDialog(null); }} />}
+      {xDialog === 'disappear' && <DisappearDialog seconds={disappear} isGroup={isGroup} canChange={!isGroup || !!peer.admins?.includes(me._id)} onPick={onSetDisappear} onClose={() => setXDialog(null)} />}
+      {xDialog === 'wallpaper' && (
+        <WallpaperDialog chatName={peer.name} current={prefs.wallpaper} defaultWallpaper={defaultWallpaper} onClose={() => setXDialog(null)}
+          onSave={async (w, scope) => { if (scope === 'all') { await onDefaultWallpaper(w === 'none' ? null : w, true); } else { await onPref({ wallpaper: w }); } }} />
+      )}
       {search ? (
         <header className="chat-header search-head">
           <button className="icon-btn back-btn show" onClick={() => setSearch(null)} aria-label="Close search"><BackIcon /></button>
@@ -347,9 +383,12 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
             <small className={typing ? 'typing' : online ? 'is-online' : ''}>{status}</small>
             {!isGroup && inFocus(peer) && <small className="focus-tag">🎯 In focus mode · may reply late</small>}
             {!isGroup && moodLine(peer) && <small className="mood-tag">{moodLine(peer)}</small>}
+            {disappear > 0 && <small className="disappear-tag">⏱️ Disappearing messages: {disappearLabel(disappear)}</small>}
           </div>
         </button>
         <div className="header-actions">
+          {isGroup && <button className="icon-btn" onClick={() => onGroupCall('video')} disabled={callBusy} aria-label="Group video call" title="Group video call"><VideoIcon size={22} /></button>}
+          {isGroup && <button className="icon-btn" onClick={() => onGroupCall('voice')} disabled={callBusy} aria-label="Group voice call" title="Group voice call"><PhoneIcon size={20} /></button>}
           {!isGroup && !peer.isBot && <button className="icon-btn" onClick={() => onCall('video')} disabled={callBusy} aria-label="Video call" title="Video call"><VideoIcon size={22} /></button>}
           {!isGroup && !peer.isBot && <button className="icon-btn" onClick={() => onCall('voice')} disabled={callBusy} aria-label="Voice call" title="Voice call"><PhoneIcon size={20} /></button>}
           <div className="chat-menu-wrap">
@@ -359,6 +398,12 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
                 <div className="chat-menu-back" onClick={() => setMenuOpen(false)} />
                 <div className="chat-menu" role="menu">
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setSearch({ q: '', idx: 0 }); }}>🔍 Search</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setMusicKey((k) => k + 1); }}>🎵 Listen together</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); if (isMuted(prefs)) onPref({ mute: 'off' }); else setXDialog('mute'); }}>{isMuted(prefs) ? `🔔 Unmute (${muteText(prefs).toLowerCase()})` : '🔕 Mute notifications'}</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setXDialog('disappear'); }}>⏱️ Disappearing messages{disappear ? ` (${disappearLabel(disappear)})` : ''}</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setXDialog('wallpaper'); }}>🎨 Wallpaper</button>
+                  {!prefs.archived && <button role="menuitem" onClick={() => { setMenuOpen(false); onPref({ pinned: !prefs.pinnedAt }); }}>📌 {prefs.pinnedAt ? 'Unpin chat' : 'Pin chat'}</button>}
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); onPref({ archived: !prefs.archived }); notify(prefs.archived ? 'Chat unarchived' : '🗂️ Chat archived. Find it under “Archived” at the top of your chats.'); }}>🗂️ {prefs.archived ? 'Unarchive chat' : 'Archive chat'}</button>
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setDialog('catchup'); }}>✨ Catch me up</button>
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setDialog('scheduled'); }}>⏰ Scheduled messages{schedCount ? ` (${schedCount})` : ''}</button>
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setDialog('balances'); }}>💸 Who owes whom</button>
@@ -387,7 +432,8 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
           <button className="x" onClick={onDismissCatchUp} aria-label="Dismiss">✕</button>
         </div>
       )}
-      <div className="messages" ref={listRef} onScroll={onListScroll} onLoadCapture={stickOnLoad}>
+      {socket && <ListenTogether key={peer._id} socket={socket} chat={peer} notify={notify} openKey={musicKey} />}
+      <div className={`messages ${wallpaper && wallpaper !== 'none' ? 'has-wall' : ''}`} style={wallpaperStyle(wallpaper, dark)} ref={listRef} onScroll={onListScroll} onLoadCapture={stickOnLoad}>
         {loading && <div className="system-pill">Loading messages…</div>}
         {/* Security note at the top of every chat (styles: chat.css, .secure-note).
             Keep the wording honest: messages are encrypted on the way (HTTPS),
@@ -491,6 +537,16 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
         <div className="blocked-bar">Only admins can send messages to this group.</div>
       ) : (
       <form className={`composer ${voice.recording ? 'recording' : ''}`} onSubmit={send}>
+        {mention && mentionList.length > 0 && (
+          <div className="mention-pop" role="listbox" aria-label="Mention someone">
+            {mentionList.map((u, i) => (
+              <button type="button" key={u._id} role="option" aria-selected={i === mention.idx} className={i === mention.idx ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); insertMention(u); }}>
+                {u._id === 'everyone' ? <span className="arch-ic">👥</span> : <Avatar user={u} size={30} />}
+                <span><b>{u.name}</b> <small>@{u.username}</small></span>
+              </button>
+            ))}
+          </div>
+        )}
         {voice.recording ? (
           <>
             <button type="button" className="icon-btn rec-cancel" onClick={voice.cancel} aria-label="Delete recording" title="Delete"><TrashIcon /></button>
@@ -548,7 +604,15 @@ export default function ChatWindow({ me, peer, messages, loading, online, online
               value={text}
               onChange={handleChange}
               placeholder={uploading ? 'Sending photo…' : sendingVoice ? 'Sending voice message…' : editing ? 'Edit message' : 'Type a message'}
-              onKeyDown={(e) => { if (e.key === 'Escape') { if (editing) cancelEdit(); else setReplyTo(null); } }}
+              onKeyDown={(e) => {
+                if (mention && mentionList.length) {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setMention({ ...mention, idx: (mention.idx + (e.key === 'ArrowDown' ? 1 : mentionList.length - 1)) % mentionList.length }); return; }
+                  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); insertMention(mentionList[mention.idx] || mentionList[0]); return; }
+                  if (e.key === 'Escape') { setMention(null); return; }
+                }
+                if (e.key === 'Escape') { if (editing) cancelEdit(); else setReplyTo(null); }
+              }}
+              onBlur={() => setTimeout(() => setMention(null), 150)}
               maxLength={4000}
             />
             {text.trim() && !editing && <button type="button" className="icon-btn sched-btn" onClick={() => { setScheduleText(text.trim()); setDialog('schedule'); }} aria-label="Schedule this message" title="Send later">⏰</button>}

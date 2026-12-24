@@ -9,6 +9,7 @@ const photoSchema = new mongoose.Schema(
     data: { type: Buffer, required: true },
     expiresAt: Date, // status photos disappear with the status
     private: { type: Boolean, default: false }, // view-once photos: never served by the public photo link
+    kind: String, // 'wallpaper' for chat wallpapers (tidied up when no chat uses them)
   },
   { timestamps: true }
 );

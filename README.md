@@ -312,6 +312,21 @@ Notes:
 
 Also free for everyone: **documents** up to 25 MB, **voice notes** up to 30 minutes, **voice-note transcripts** (20 a day per person, needs `GEMINI_API_KEY`) and **Export chat to PDF**.
 
+## Chat extras
+
+| Feature | Where | Notes |
+|---|---|---|
+| **Pin, mute, archive** | Long-press / right-click a chat, or chat ⋮ menu | Up to 3 pinned chats. Mute for 8 hours, a week or always (no sound or pop-up; @mentions still get through). Archived chats live under **Archived** at the top of the list. |
+| **New-message alerts** | Automatic | A soft sound when a message arrives in a chat that isn't open, and a browser pop-up when Chat Net is in the background (after **Turn on** in the chat list banner). |
+| **@mentions** | Type `@` in a group | Suggests members; `@everyone` for group admins. Mentioned people get an alert even if they muted the group, and an **@** badge in the list. |
+| **Group calls** | 📹 / 📞 in a group's header | Starts a meeting for the group (no waiting room), posts a Join card and rings the members. Tapping again while a call is going joins it. |
+| **Disappearing messages** | Chat ⋮ → Disappearing messages | Off / 24 hours / 7 days / 90 days. Either person in a private chat, admins in a group. New messages (and their photos, voice notes and files) are deleted after the time; a sweeper runs every minute. |
+| **Wallpapers** | Chat ⋮ → Wallpaper | Colours, gradients, doodles or your own photo, for one chat or all chats. Only you see it; it dims in dark mode. |
+| **Listen together** | Chat ⋮ → Listen together | A shared YouTube player for the chat: anyone can add songs (a queue), play, pause, seek and skip for everyone who joined. Paste YouTube links; set `YOUTUBE_API_KEY` (free, YouTube Data API v3) to search by song name. |
+| **QR codes** | Profile → My QR code / Link a device | Your code opens `chatnet.co.in/u/<username>` (a chat with you). **Log in with a QR code** on the login page signs a computer in after you approve it on your phone; codes last 2 minutes, work once, and you get an email after each QR login. |
+
+Code: `server/src/routes/chats.js` (prefs, timer, music search), `disappear.js`, `mentions.js`, `music.js`, `routes/qrLogin.js`, `routes/meet.js` (`/group-call`); client `components/ChatSettings.jsx`, `ListenTogether.jsx`, `QrCode.jsx`, `wallpapers.js`, `styles/extras.css`.
+
 ## Chat Net Bots (`/bots`)
 
 Like Telegram's BotFather, as a website. Any logged-in user opens **chatnet.co.in/bots** (or Profile → Make a bot), picks a name and a username ending in `bot`, and chooses a type:

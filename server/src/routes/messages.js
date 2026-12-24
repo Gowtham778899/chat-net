@@ -14,6 +14,8 @@ const { maybeAutoReply } = require('../focus');
 const { scanMessage } = require('../admin/moderation');
 const { isConnected } = require('../presence');
 const StoredFile = require('../models/StoredFile');
+const ChatPref = require('../models/ChatPref');
+const { notExpired, keyFor, secondsFor } = require('../disappear');
 const FileChunk = require('../models/FileChunk');
 
 const router = express.Router();
@@ -44,7 +46,7 @@ const Photo = require('../models/Photo');
 router.get('/conversations', async (req, res) => {
   const me = new mongoose.Types.ObjectId(req.userId);
   const rows = await Message.aggregate([
-    { $match: { $or: [{ from: me }, { to: me }], group: { $exists: false }, hiddenFor: { $ne: me } } },
+    { $match: { $or: [{ from: me }, { to: me }], group: { $exists: false }, hiddenFor: { $ne: me }, $and: [notExpired()] } },
     { $sort: { createdAt: -1 } },
     {
       $group: {
@@ -68,10 +70,12 @@ router.get('/conversations', async (req, res) => {
   // Groups I'm in
   const groups = await Group.find({ members: req.userId }).lean();
   for (const g of groups) {
-    const last = await Message.findOne({ group: g._id, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).lean();
+    const last = await Message.findOne({ group: g._id, hiddenFor: { $ne: req.userId }, $and: [notExpired()] }).sort({ createdAt: -1 }).lean();
     const readAt = (g.reads || []).find((r) => String(r.user) === String(req.userId))?.at || new Date(0);
-    const unread = await Message.countDocuments({ group: g._id, from: { $ne: req.userId }, type: { $ne: 'system' }, createdAt: { $gt: readAt } });
-    conversations.push({ user: await groupCard(g), lastMessage: forUser(last, req.userId), unread });
+    const unread = await Message.countDocuments({ group: g._id, from: { $ne: req.userId }, type: { $ne: 'system' }, createdAt: { $gt: readAt }, $and: [notExpired()] });
+    // Unread messages that @mention me (shown as an @ badge, even when the group is muted)
+    const mentions = unread ? await Message.countDocuments({ group: g._id, from: { $ne: req.userId }, createdAt: { $gt: readAt }, mentions: req.userId, $and: [notExpired()] }) : 0;
+    conversations.push({ user: await groupCard(g), lastMessage: forUser(last, req.userId), unread, mentions });
   }
   // Secret chats: no preview in the list
   const locked = new Set(await lockedChatIds(req.userId));
@@ -80,9 +84,16 @@ router.get('/conversations', async (req, res) => {
     const l = c.lastMessage;
     return { ...c, locked: true, lastMessage: l && { _id: l._id, from: l.from, createdAt: l.createdAt, type: 'text', text: '🔒 Secret chat', masked: true, status: l.status } };
   });
+  // My pin / mute / archive / wallpaper for each chat, and its disappearing-messages timer
+  const prefs = new Map((await ChatPref.find({ user: req.userId }).lean()).map((p) => [p.chat, p]));
+  const { prefOut } = require('./chats');
+  for (const c of shown) {
+    c.prefs = prefOut(prefs.get(String(c.user._id)));
+    c.disappear = await secondsFor(c.user.isGroup ? keyFor({ group: c.user._id }) : keyFor({ from: req.userId, to: c.user._id }));
+  }
   const at = (c) => new Date(c.lastMessage?.createdAt || c.user.createdAt || 0).getTime();
   shown.sort((a, b) => at(b) - at(a));
-  res.json({ conversations: shown });
+  res.json({ conversations: shown, defaultWallpaper: prefs.get('default')?.wallpaper || null });
 });
 
 // A group, shaped like a contact so the chat screens can show it
@@ -145,6 +156,7 @@ router.get('/with/:userId', async (req, res) => {
       { from: other, to: req.userId },
     ],
     hiddenFor: { $ne: req.userId },
+    $and: [notExpired()],
   })
     .sort({ createdAt: -1 })
     .limit(300);
@@ -157,7 +169,7 @@ router.get('/group/:groupId', async (req, res) => {
   const g = await Group.findById(req.params.groupId).lean();
   if (!g || !g.members.map(String).includes(String(req.userId))) return res.status(404).json({ error: 'Not found' });
   if (!(await chatReadable(req, res, g._id))) return;
-  const messages = await Message.find({ group: g._id, hiddenFor: { $ne: req.userId } }).sort({ createdAt: -1 }).limit(300);
+  const messages = await Message.find({ group: g._id, hiddenFor: { $ne: req.userId }, $and: [notExpired()] }).sort({ createdAt: -1 }).limit(300);
   res.json({ messages: messages.reverse().map((m) => forUser(m, req.userId)), group: await groupCard(g) });
 });
 

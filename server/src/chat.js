@@ -74,7 +74,7 @@ function forUser(doc, me) {
 function patchOf(m) {
   const o = m.toObject ? m.toObject() : m;
   const p = { _id: sid(o._id), to: sid(o.to), from: sid(o.from), group: sid(o.group), reactions: o.reactions || [], editedAt: o.editedAt, deleted: !!o.deleted };
-  if (!o.deleted) p.text = o.text;
+  if (!o.deleted) { p.text = o.text; if (o.group) p.mentions = (o.mentions || []).map(String); }
   else { p.text = ''; p.type = ['image', 'audio', 'gif', 'sticker', 'poll', 'todo', 'expense', 'location', 'file', 'meet'].includes(o.type) ? 'text' : o.type;
     p.file = undefined; p.meet = undefined; p.transcript = undefined;
     p.viewOnce = undefined; p.poll = undefined; p.todo = undefined; p.expense = undefined; p.location = undefined; p.reactions = []; }

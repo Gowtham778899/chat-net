@@ -10,6 +10,7 @@ const Photo = require('./models/Photo');
 const { groupRoom, emitTo, resolveTarget, canSee, forUser, patchOf, replySnapshot, sameChat, sid, isViewOnce } = require('./chat');
 const { maybeAutoReply, focusBlocksCall } = require('./focus');
 const bots = require('./bots/engine');
+const { mentionsIn } = require('./mentions');
 const { endLocation, patchFor } = require('./liveLocation');
 const mongoose = require('mongoose');
 const meet = require('./meet');
@@ -115,6 +116,9 @@ module.exports = function setupSocket(io) {
       }
     }
 
+    // Listen together (shared YouTube player per chat): music.js
+    require('./music').attach(io, socket, me);
+
     // ---------- Chat ----------
     socket.on('message:send', async ({ to, group, text, type = 'text', gif, sticker, replyTo, forwardOf }, ack = () => {}) => {
       try {
@@ -158,6 +162,7 @@ module.exports = function setupSocket(io) {
           if (orig && sameChat(orig, data)) data.replyTo = replySnapshot(orig);
         }
 
+        if (target.group && data.type === 'text' && data.text && !forwardOf) data.mentions = await mentionsIn(data.text, target.groupDoc, me);
         data.status = target.group ? 'delivered' : isConnected(target.to) ? 'delivered' : 'sent';
         const message = await Message.create(data);
         const out = forUser(message, me);
@@ -204,6 +209,7 @@ module.exports = function setupSocket(io) {
         if (text === m.text) return ack({ ok: true });
         m.text = text;
         m.editedAt = new Date();
+        if (m.group) { const g = await Group.findById(m.group).select('members admins').lean(); if (g) m.mentions = await mentionsIn(text, g, me); }
         await m.save();
         emitTo(io, m, 'message:patch', patchOf(m));
         ack({ ok: true });

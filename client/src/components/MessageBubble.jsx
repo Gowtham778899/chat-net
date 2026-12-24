@@ -27,6 +27,21 @@ function Highlight({ text, q }) {
   return parts;
 }
 
+// @mentions in group messages: tap one to open a chat with that person (ChatApp listens for chatnet:user)
+function MentionText({ text, q, people }) {
+  const names = new Set([...people.values()].map((u) => u.username).filter(Boolean));
+  return text.split(/(@[a-z0-9_.]{3,20})/gi).map((part, i) => {
+    const name = part.startsWith('@') ? part.slice(1).toLowerCase() : null;
+    if (name && (names.has(name) || name === 'everyone' || name === 'all')) {
+      return (
+        <span key={i} className="mention" role={name === 'everyone' || name === 'all' ? undefined : 'link'}
+          onClick={(e) => { e.stopPropagation(); if (names.has(name)) window.dispatchEvent(new CustomEvent('chatnet:user', { detail: name })); }}>{part}</span>
+      );
+    }
+    return <Highlight key={i} text={part} q={q} />;
+  });
+}
+
 // Long-press (phones) or right-click / hover arrow (computers) opens the message menu
 function usePress(onOpen) {
   const t = useRef(null);
@@ -108,6 +123,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
   const meta = (
     <span className="meta">
       {m.starred && <span className="star-mark" title="Starred"><StarIcon size={11} filled /></span>}
+      {m.expiresAt && <span className="timer-mark" title={`Disappears ${new Date(m.expiresAt).toLocaleString()}`}>⏱️</span>}
       {m.editedAt && !m.deleted && <span className="edited">edited</span>}
       {timeOf(m.createdAt)}
       {mine && !isGroup && <Ticks status={m.status} />}
@@ -120,7 +136,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
   const menuBtn = !m.deleted && !pending && (
     <button type="button" className="msg-menu-btn" onClick={(e) => { e.stopPropagation(); onMenu(m, e.currentTarget.closest('.msg-wrap')); }} aria-label="Message options"><ChevronIcon size={16} /></button>
   );
-  const rowCls = `msg-row ${mine ? 'mine' : ''} ${flash ? 'flash' : ''} ${m.reactions?.length ? 'has-react' : ''}`;
+  const rowCls = `msg-row ${mine ? 'mine' : ''} ${flash ? 'flash' : ''} ${m.reactions?.length ? 'has-react' : ''} ${!mine && m.mentions?.includes(me?._id) ? 'mentions-me' : ''}`;
 
   if (m.deleted) {
     return (
@@ -228,7 +244,7 @@ export default function Bubble({ m, mine, me, peer, people, sender, showName, on
           {m.type === 'sticker' && <Sticker id={m.sticker} size={120} />}
           {m.type === 'gif' && <img src={m.imageUrl} alt="GIF" loading="lazy" />}
           {m.auto && <div className="auto-label">🤖 Auto-reply</div>}
-          {m.text && <span className="text"><Highlight text={m.text} q={q} /></span>}
+          {m.text && <span className="text">{isGroup && m.mentions?.length ? <MentionText text={m.text} q={q} people={people} /> : <Highlight text={m.text} q={q} />}</span>}
           {translation && (
             <div className="translation">
               <small>🌐 {translation.to}{translation.from && translation.from !== translation.to ? ` · from ${translation.from}` : ''}</small>

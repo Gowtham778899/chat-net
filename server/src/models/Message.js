@@ -72,6 +72,8 @@ const messageSchema = new mongoose.Schema(
     meet: { type: meetSchema },           // meeting invite card (Meet tab / attach menu)
     transcript: { type: transcriptSchema }, // voice note → text
     auto: { type: Boolean, default: false }, // sent by Focus mode auto-reply
+    mentions: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: undefined }, // @username in groups
+    expiresAt: { type: Date, index: true }, // disappearing messages (disappear.js)
     // Buttons under a bot's message: tap to send that text, or open a link
     buttons: [{ _id: false, text: { type: String, maxlength: 40 }, url: { type: String, maxlength: 300 } }],
     reactions: [{ _id: false, user: { type: ObjectId, ref: 'User' }, emoji: String }],
@@ -88,5 +90,16 @@ const messageSchema = new mongoose.Schema(
 
 messageSchema.index({ from: 1, to: 1, createdAt: -1 });
 messageSchema.index({ group: 1, createdAt: -1 });
+
+// Disappearing messages: if the chat has a timer, new messages get an expiry date.
+// System notices (like "turned on disappearing messages") stay.
+messageSchema.pre('save', async function () {
+  if (!this.isNew || this.expiresAt || this.type === 'system') return;
+  try {
+    const { keyFor, secondsFor } = require('../disappear');
+    const s = await secondsFor(keyFor(this));
+    if (s) this.expiresAt = new Date(Date.now() + s * 1000);
+  } catch { /* never block sending */ }
+});
 
 module.exports = mongoose.model('Message', messageSchema);

@@ -9,10 +9,13 @@ import { BackIcon } from './Icons';
 import { api, setToken } from '../api';
 import PasswordRules from './PasswordRules';
 import ThemeToggle from './ThemeToggle';
+import { QrLoginBox } from './QrCode';
 
 // Screens: login · register · verify (sign-up code) · forgot (ask for code) · reset (code + new password)
 export default function AuthPage({ onAuth }) {
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState('login'); // also 'qr' (log in by scanning with your phone)
+  // Opened from someone's QR code / profile link (chatnet.co.in/u/<username>)
+  const invitedBy = (location.pathname.match(/^\/u\/([a-z0-9_.]{3,20})\/?$/i) || [])[1];
   const [form, setForm] = useState({ name: '', username: '', email: '', password: '' });
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -176,6 +179,8 @@ export default function AuthPage({ onAuth }) {
           </div>
         </div>
 
+        {invitedBy && showTabs && <p className="u-banner">👋 <b>@{invitedBy}</b> wants to chat with you. Log in or create an account to start.</p>}
+        {mode === 'qr' && <QrLoginBox onAuth={onAuth} onCancel={() => setMode('login')} />}
         {showTabs && (
           <div className="auth-tabs">
             <button className={!isRegister ? 'active' : ''} onClick={() => go('login')} type="button">Log in</button>
@@ -287,6 +292,7 @@ export default function AuthPage({ onAuth }) {
         )}
 
         {showTabs && <GoogleButton onCredential={google} disabled={busy} />}
+        {mode === 'login' && <button type="button" className="qr-or" onClick={() => setMode('qr')}>📱 Log in with a QR code instead</button>}
 
         <button type="button" className="concern-link" onClick={() => setConcern(true)}>
           <span aria-hidden="true">🛟</span> Need help? <b>Raise a concern</b>
