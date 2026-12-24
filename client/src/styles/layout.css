@@ -1,9 +1,10 @@
 /* =====================================================================
    LAYOUT — the app frame (ChatApp.jsx), the left sidebar (Sidebar.jsx)
-   and the bottom tab bar (Dock.jsx).
+   and the tab bar (Dock.jsx): a column on the left on computers, a bar at the bottom on phones.
 
-   Desktop:  [ sidebar | chat window ]
-   Phone:    one at a time — the sidebar hides when a chat is open
+   Desktop:  [ tab column | sidebar | chat window ]
+   Phone:    one at a time — the sidebar hides when a chat is open,
+             and the tabs are a bar at the bottom.
              (.sidebar.mobile-hidden) and the chat shows a back button.
    ===================================================================== */
 
@@ -64,7 +65,7 @@
 
 
 /* ---------------------------------------------------------------------
-   Sidebar: header, search, chat list, then the tab bar at the bottom
+   Sidebar: header, search, chat list, plus the tab bar
    --------------------------------------------------------------------- */
 .sidebar {
   position: relative;
@@ -78,10 +79,11 @@
   overflow: hidden;
   background: var(--surface);
 }
-/* Whatever fills the sidebar (chat list or a panel) takes the free space;
-   the tab bar keeps its own height at the bottom. */
-.sidebar > .list,
-.sidebar > .panel { flex: 1; min-height: 0; height: auto; }
+/* .sidebar-main holds the header + chat list (or a panel); the tab bar is next to it.
+   Whatever fills it (chat list or a panel) takes the free space. */
+.sidebar-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.sidebar-main > .list,
+.sidebar-main > .panel { flex: 1; min-height: 0; height: auto; }
 .sidebar .list { overscroll-behavior: contain; padding: 4px 0 12px; }
 
 .sidebar-header {
@@ -146,7 +148,8 @@
 
 
 /* ---------------------------------------------------------------------
-   Tab bar at the bottom of the sidebar (Dock.jsx)
+   Tab bar (Dock.jsx): a bar at the bottom on phones (below),
+   a column on the left of the sidebar on computers (at the end of this section)
    --------------------------------------------------------------------- */
 .dock {
   flex-shrink: 0;
@@ -206,6 +209,29 @@
   border-radius: 50%;
   background: var(--accent);
   border: 2px solid var(--surface);
+}
+
+/* Computers (the website): the tabs move up into a column on the left, like WhatsApp Web.
+   Profile sits at the bottom of the column. Only on screens with a mouse, so phones,
+   tablets and the Android app keep the bottom bar. */
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+  .sidebar { flex-direction: row; width: calc(30% + 76px); min-width: 396px; max-width: 496px; }
+  .dock {
+    order: -1;                 /* before the chat list */
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 76px;
+    flex-shrink: 0;
+    gap: 6px;
+    padding: 16px 8px;
+    border-top: none;
+    border-right: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .dock-item { flex: 0 0 auto; padding: 10px 2px 8px; }
+  .dock-item.active { background: var(--accent-soft); }
+  .dock-item.dock-profile { margin-top: auto; }
+  .dock-label { font-size: 10.5px; }
 }
 
 

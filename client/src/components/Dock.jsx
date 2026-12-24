@@ -1,4 +1,5 @@
-// Bottom tab bar of the sidebar. Styles: .dock in styles/layout.css
+// Tab bar of the sidebar: a column on the left on computers, a bar at the bottom on phones.
+// Styles: .dock in styles/layout.css
 import { NewChatIcon, PhoneIcon, StatusIcon, UserIcon } from './Icons';
 
 // Video-camera icon for the Meet tab
@@ -16,7 +17,7 @@ const ITEMS = [
   { id: 'profile', label: 'Profile', Icon: UserIcon },
 ];
 
-// Tab bar at the bottom of the sidebar: New chat, Status, Calls, Meet, Profile.
+// Tab bar: New chat, Status, Calls, Meet, Profile.
 // Tapping the active item again goes back to the chat list.
 export default function Dock({ view, onChange, missed = 0, helpDot = false, statusDot = false }) {
   return (
@@ -24,10 +25,11 @@ export default function Dock({ view, onChange, missed = 0, helpDot = false, stat
       {ITEMS.map(({ id, label, Icon }) => (
         <button
           key={id}
-          className={`dock-item ${view === id ? 'active' : ''}`}
+          className={`dock-item dock-${id} ${view === id ? 'active' : ''}`}
           onClick={() => onChange(view === id ? 'chats' : id)}
           aria-label={label}
           aria-pressed={view === id}
+          title={label}
         >
           <span className="dock-icon">
             <Icon size={22} />

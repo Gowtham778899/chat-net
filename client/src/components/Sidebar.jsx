@@ -158,6 +158,9 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
 
   return (
     <aside className={`sidebar ${hidden ? 'mobile-hidden' : ''}`}>
+      {/* Everything except the tab bar. Computers: the tab bar is a column on the left;
+          phones: it stays at the bottom (styles/layout.css) */}
+      <div className="sidebar-main">
       {view === 'calls' ? (
         <CallsPanel
           me={me}
@@ -280,6 +283,7 @@ export default function Sidebar({ me, conversations, activeId, onSelect, online,
           {muteFor && <MuteDialog name={muteFor.user.name} prefs={muteFor.prefs} onClose={() => setMuteFor(null)} onPick={(v) => { onPref(muteFor.user._id, { mute: v }); setMuteFor(null); }} />}
         </>
       )}
+      </div>
       <Dock view={['newgroup'].includes(view) ? 'new' : ['starred', 'support'].includes(view) ? 'profile' : view} onChange={setView} helpDot={supportKey > seenSupport && view !== 'support'} statusDot={statusUnseen && view !== 'status'} />
     </aside>
   );

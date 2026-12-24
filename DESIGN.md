@@ -43,7 +43,7 @@ the same.
 | `base.css` | Page reset, font, scrollbars, focus ring, shared animations, reduced motion | The whole page scrolls, fonts look wrong, or the focus ring is missing |
 | `components.css` | Buttons, form fields, avatar, badges, chips, switches, dialogs, pop-up menus, list rows, panel header, toast, photo viewer, cookie notice | Any button, input, dialog or menu looks wrong |
 | `auth.css` | Login / sign-up card, captcha, code boxes, password rules, Google button, "Raise a concern" | The login page |
-| `layout.css` | App frame, sidebar, sidebar header, bottom tab bar, phone layout | Columns, the tab bar, or phone vs desktop layout |
+| `layout.css` | App frame, sidebar, sidebar header, tab bar (left column on computers, bottom bar on phones and tablets), phone layout | Columns, the tab bar, or phone vs desktop layout |
 | `chat.css` | Open chat: header, message list, bubbles, voice messages, stickers, reactions, message menu, reply bar, composer, recording | Anything inside an open chat |
 | `chat-attachments.css` | Emoji/GIF/sticker picker, camera, view-once, cropper, polls, to-dos, expense split, location, files, scheduled messages, forward and report dialogs | Something you send or attach |
 | `panels.css` | Profile and settings, support, new group and group info, status/stories, starred, mood/focus/PIN | Any screen that opens in the sidebar |
